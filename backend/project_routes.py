@@ -8,6 +8,7 @@ files. Contract for spec 00's Home screen (all JSON):
 | ``GET /projects`` | ``{projects: [card]}``; card = id, title, ratio, style, duration, status, lastRender, poster, chat, updatedAt |
 | ``POST /projects`` | ``{title, ratio?, style?}`` -> ``{project}`` (owner) |
 | ``GET /projects/{project_id}`` | ``project_read``'s answer |
+| ``GET /projects/by-chat/{slot_key}`` | ``{project: <project_read answer> or null}``, newest match (spec 07 Video tab) |
 | ``PUT /projects/{project_id}/chat`` | ``{slotKey, agent?}`` -> ``{project}`` (owner); Home stores the ``createChat`` key |
 | ``GET /projects/{project_id}/changed`` | ``{changed: n}``; poll while visible, reload the preview when it moves |
 | ``GET /projects/{project_id}/jobs`` | ``{jobs: [state]}`` newest first |
@@ -75,6 +76,22 @@ async def read_project(request: Any, ctx: Any) -> web.Response:
         data[key] = _host.scrub(data[key])
     data.pop("path", None)
     return web.json_response(data)
+
+
+async def project_by_chat(request: Any, ctx: Any) -> web.Response:
+    """Spec 07 Video tab: ``{project: <project_read answer> | null}`` for one chat."""
+    _host.bind(ctx)
+    try:
+        data = await asyncio.to_thread(
+            projects.by_chat, paths.projects_dir(), request.match_info.get("slot_key", ""))
+    except ValueError as exc:
+        return _refuse(str(exc), 400, "bad_chat")
+    if data is not None:
+        for key in ("brief", "storyboard"):
+            data[key] = _host.scrub(data[key])
+        data["project"]["title"] = _host.scrub(str(data["project"].get("title", "")))
+        data.pop("path", None)
+    return web.json_response({"project": data})
 
 
 async def set_chat(request: Any, ctx: Any) -> web.Response:
@@ -148,6 +165,8 @@ async def cancel_job(request: Any, ctx: Any) -> web.Response:
 
 
 ROUTES = (
+    # Spec 07. Listed before /projects/{project_id}/... because "by-chat" is a valid project id.
+    ("GET", "/projects/by-chat/{slot_key}", project_by_chat),
     ("GET", "/projects", list_projects),
     ("POST", "/projects", create_project),
     ("GET", "/projects/{project_id}", read_project),

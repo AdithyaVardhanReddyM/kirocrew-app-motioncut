@@ -3,6 +3,31 @@
   "version": "0.0.1",
   "displayName": "Motioncut",
   "iconPath": "assets/icon.png",
+  "heroImage": "assets/hero-light.png",
+  "heroImageDark": "assets/hero-dark.png",
+  "heroImageDetail": "assets/hero-detail-light.png",
+  "heroImageDetailDark": "assets/hero-detail-dark.png",
+  "screenshots": [
+    "assets/screenshots/home-light.png",
+    "assets/screenshots/editor-light.png"
+  ],
+  "screenshotsDark": [
+    "assets/screenshots/home-dark.png",
+    "assets/screenshots/editor-dark.png"
+  ],
+  "highlights": [
+    "Describe a video in chat: Guided interviews you first, Quick builds a first cut from text, a link or numbers",
+    "Watch scenes build in a live preview, then fix text, timing and order by hand in the editor",
+    "Leave notes on a scene and send them back to the agent in one batch",
+    "Four built-in styles plus Learn a style: drop in a video and save its look as your own style",
+    "Optional ElevenLabs narration, captions, music and sound effects with your own key",
+    "Renders MP4 on your own machine with HyperFrames, FFmpeg and a local browser, installed by the setup card"
+  ],
+  "useCases": [
+    "Turn a product feature into a short walkthrough video for a launch post",
+    "Make a data story from a few numbers, like a quarterly update in 60 seconds",
+    "Copy the look of a video you like and reuse it for your own explainers"
+  ],
   "description": "Describe an explainer, data story or product video in chat and watch it get built. Fix it in a real editor view and render an MP4, all on your own machine. Runs on HyperFrames.",
   "author": "AdithyaVardhanReddyM",
   "license": "Apache-2.0",
