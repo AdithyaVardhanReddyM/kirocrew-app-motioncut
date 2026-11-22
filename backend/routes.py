@@ -29,7 +29,9 @@ from . import project_routes as _project_routes  # noqa: E402 - kept inside this
 PROJECT_ROUTES: tuple[tuple[str, str, _Handler], ...] = _project_routes.ROUTES
 
 # ── 03-editor: /projects/{project_id}/files/..., /timeline, /notes, /render ─
-EDITOR_ROUTES: tuple[tuple[str, str, _Handler], ...] = ()
+from . import editor_routes as _editor_routes  # noqa: E402 - kept inside this section
+
+EDITOR_ROUTES: tuple[tuple[str, str, _Handler], ...] = _editor_routes.ROUTES
 
 # ── 04-voice-music: /settings/voice, /settings/elevenlabs/* ────────────────
 VOICE_ROUTES: tuple[tuple[str, str, _Handler], ...] = ()

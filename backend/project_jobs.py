@@ -15,7 +15,7 @@ from typing import Any
 from . import hf_runner, job_files, procs, projects
 from .runner import FileKinds, Job
 
-QUALITIES = ("draft", "looks", "delivery")
+QUALITIES = ("draft", "standard", "high", "looks", "delivery")  # standard/high: HyperFrames' aliases
 _REPORT = re.compile(r"report saved to (\S+\.json)")
 MAX_FINDINGS = 60
 MAX_STILLS = 8
@@ -130,38 +130,75 @@ def snapshot(job: Job) -> dict[str, Any]:
 
 
 def _next_number(renders: Path) -> int:
-    nums = [int(p.stem) for p in renders.glob("*.mp4") if p.stem.isdigit()]
+    nums = [int(m.group(1)) for p in renders.iterdir() if (m := re.match(r"^(\d+)[.-]", p.name))]
     return max(nums, default=0) + 1
 
 
-def render(job: Job) -> dict[str, Any]:
-    quality = str(job.args.get("quality") or "draft")
+# ── 03-editor: render options and the report ──
+#: format -> (HyperFrames --format, output suffix; "" = a folder of frames)
+FORMATS = {"mp4": ("mp4", ".mp4"), "webm": ("webm", ".webm"), "gif": ("gif", ".gif"),
+           "png": ("png-sequence", "")}
+FPS = (30, 60)
+
+
+def render_options(args: dict[str, Any]) -> tuple[str, str, int | None]:
+    """``(format, quality, fps)`` from a job's args, or ``ValueError``. Defaults: mp4, draft, the video's own."""
+    fmt = str(args.get("format") or "mp4")
+    quality = str(args.get("quality") or "draft")
+    fps = args.get("fps")
+    if fmt not in FORMATS:
+        raise ValueError(f"format must be one of {', '.join(FORMATS)}")
     if quality not in QUALITIES:
         raise ValueError(f"quality must be one of {', '.join(QUALITIES)}")
+    if fps is not None and fps not in FPS:
+        raise ValueError("fps must be 30 or 60")
+    return fmt, quality, fps
+
+
+def _size(path: Path) -> int:
+    return sum(p.stat().st_size for p in path.rglob("*") if p.is_file()) if path.is_dir() else path.stat().st_size
+
+
+def render(job: Job) -> dict[str, Any]:
+    fmt, quality, fps = render_options(job.args)
+    hf_format, suffix = FORMATS[fmt]
     renders = job.project / "renders"
     renders.mkdir(exist_ok=True)
     n = _next_number(renders)
     name = f"{n:03d}"
-    tmp = renders / f".{name}.part.mp4"
+    out_name = f"{name}{suffix}" if suffix else f"{name}-frames"
+    tmp = renders / f".{name}.part{suffix}"
     procs.delete(tmp)
     started = job_files.now()
     job.progress(0.01, "Starting the render")
+    tools = _tools()
+    args = ["render", str(job.project), "-o", str(tmp), "--format", hf_format, "--refuse-outside-files",
+            "-q", quality]
+    if fps:
+        args += ["--fps", str(fps)]
     hf_runner.run(
-        _tools(),
-        ["render", str(job.project), "-o", str(tmp), "--format", "mp4", "--refuse-outside-files", "-q", quality],
-        key=job.key, cwd=job.project, writable=(job.project,), timeout=3600, chrome=True,
-        on_progress=lambda pct: job.progress(pct * 0.98, f"Rendering {int(pct * 100)}%"),
+        tools, args, key=job.key, cwd=job.project, writable=(job.project,), timeout=3600, chrome=True,
+        on_progress=lambda pct: job.progress(pct * 0.9, f"Rendering {int(pct * 100)}%"),
     )
-    if not tmp.is_file():
+    if not tmp.exists():
         raise hf_runner.Refusal("HyperFrames finished but wrote no video")
-    final = renders / f"{name}.mp4"
+    final = renders / out_name
     procs.replace(tmp, final)
     meta = projects.meta(job.project)
-    report = {
-        "n": n, "file": f"renders/{name}.mp4", "quality": quality, "sizeBytes": final.stat().st_size,
-        "duration": projects.duration(job.project), "ratio": meta.get("ratio"), "style": meta.get("style"),
-        "lastCheck": meta.get("lastCheck"), "job": job.id, "startedAt": started, "endedAt": job_files.now(),
+    report: dict[str, Any] = {
+        "n": n, "file": f"renders/{out_name}", "format": fmt, "quality": quality, "fps": fps,
+        "sizeBytes": _size(final), "duration": projects.duration(job.project), "ratio": meta.get("ratio"),
+        "style": meta.get("style"), "lastCheck": meta.get("lastCheck"), "job": job.id, "startedAt": started,
     }
+    if fmt in ("mp4", "webm"):
+        job.progress(0.92, "Checking the video")
+        from . import report as checks
+
+        try:
+            report["checks"] = checks.build(tools, final, job.key)
+        except (hf_runner.Refusal, OSError) as exc:  # a check that fails never loses the render
+            report["checks"] = {"error": str(exc)}
+    report["endedAt"] = job_files.now()
     job_files.write_json(renders / f"{name}.report.json", report)
     projects.update_meta(job.project, lastRender={"file": report["file"], "n": n, "at": report["endedAt"],
                                                   "quality": quality}, status="rendered")

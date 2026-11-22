@@ -1,0 +1,271 @@
+"""Handlers for the editor (spec 03). Listed in ``routes.py`` ``EDITOR_ROUTES``.
+
+The route table and payload shapes the UI calls are in
+``.kiro/specs/03-editor/design.md`` ("Routes for the UI"). Read routes scrub
+agent text; every mutating route calls the owner gate first, then audits.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import subprocess
+import sys
+from typing import Any, Awaitable, Callable
+
+from aiohttp import web
+
+from . import _host, editor, hf_runner, job_files, paths, project_jobs, projects, safe_path, timeline
+
+NO_STORE = "no-store"
+#: Served HTML and SVG are agent-written documents. Script may run (the composition
+#: needs it), but only from this origin: no web loads, no forms, no plugins.
+FILE_CSP = ("default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; "
+            "form-action 'none'; base-uri 'self'; frame-ancestors 'self'")
+
+#: The player and its runtime, served from the installed engine so preview needs no network.
+#: Set ``runtime-src`` on ``<hyperframes-player>`` to the second URL.
+PLAYER_FILES = {
+    "hyperframes-player.js": ("@hyperframes/player/dist/hyperframes-player.global.js", "text/javascript"),
+    "hyperframe.runtime.iife.js": ("@hyperframes/core/dist/hyperframe.runtime.iife.js", "text/javascript"),
+}
+
+
+def _refuse(message: str, status: int, code: str) -> web.Response:
+    return web.json_response({"error": _host.scrub(message), "code": code}, status=status)
+
+
+def _clean(value: Any) -> Any:
+    """Every string in a JSON answer through the scrubber."""
+    if isinstance(value, str):
+        return _host.scrub(value)
+    if isinstance(value, dict):
+        return {k: _clean(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_clean(v) for v in value]
+    return value
+
+
+async def _body(request: Any) -> dict[str, Any]:
+    try:
+        data = await request.json()
+    except Exception:  # noqa: BLE001 - any bad body is the same refusal
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+Work = Callable[[Any], Any]
+
+
+async def _do(request: Any, ctx: Any, operation: str | None, work: Work) -> web.Response:
+    """Bind, gate (when *operation*), find the project, run *work* off the loop, answer.
+
+    *work* gets the project folder and returns the JSON answer.
+    """
+    _host.bind(ctx)
+    if operation and (denied := await _host.require_owner(ctx, request, operation)) is not None:
+        return denied
+    try:
+        project = safe_path.project_dir(paths.projects_dir(), request.match_info.get("project_id", ""))
+    except safe_path.PathRefused as exc:
+        return _refuse(str(exc), 404, "no_project")
+    try:
+        answer = await asyncio.to_thread(work, project)
+    except editor.Conflict as exc:
+        return _refuse(str(exc), 409, "changed")
+    except safe_path.PathRefused as exc:
+        return _refuse(str(exc), 400, "bad_path")
+    except (ValueError, hf_runner.Refusal, _host.SandboxUnavailableError) as exc:
+        if operation:
+            _host.audit(operation, "error", resources=project.name, error=str(exc))
+        return _refuse(str(exc), 400, "refused")
+    if operation:
+        _host.audit(operation, "ok", resources=project.name)
+    return web.json_response(_clean(answer))
+
+
+# ── preview files and the player ────────────────────────────────────────────
+
+
+async def serve_file(request: Any, ctx: Any) -> web.StreamResponse:
+    _host.bind(ctx)
+    parts = [request.match_info[f"p{i}"] for i in range(1, editor.MAX_DEPTH + 1) if f"p{i}" in request.match_info]
+    try:
+        project = safe_path.project_dir(paths.projects_dir(), request.match_info.get("project_id", ""))
+        path, ctype = editor.file_for(project, parts)
+    except safe_path.PathRefused:
+        return _refuse("not found", 404, "no_file")
+    headers = {"Cache-Control": NO_STORE, "X-Content-Type-Options": "nosniff"}
+    if ctype in ("text/html", "image/svg+xml"):
+        headers["Content-Security-Policy"] = FILE_CSP
+    if not editor.is_text(ctype):
+        return web.FileResponse(path, headers={**headers, "Content-Type": ctype})
+    if path.stat().st_size > editor.MAX_TEXT_BYTES:
+        return _refuse("That text file is too large to preview", 413, "too_large")
+    text = await asyncio.to_thread(path.read_text, encoding="utf-8", errors="replace")
+    headers["Content-Type"] = f"{ctype}; charset=utf-8"
+    return web.Response(body=_host.scrub(text).encode("utf-8"), headers=headers)
+
+
+async def serve_player(request: Any, ctx: Any) -> web.StreamResponse:
+    _host.bind(ctx)
+    entry = PLAYER_FILES.get(request.match_info.get("name", ""))
+    if entry is None:
+        return _refuse("not found", 404, "no_file")
+    path = paths.engine_dir() / "node_modules" / entry[0]
+    if not path.is_file():
+        return _refuse("The video engine is not installed yet", 404, "no_engine")
+    # Vendor code from the pinned engine, not agent text: served as is.
+    return web.FileResponse(path, headers={"Content-Type": entry[1], "Cache-Control": "max-age=3600",
+                                           "X-Content-Type-Options": "nosniff"})
+
+
+# ── variables, scenes, text ─────────────────────────────────────────────────
+
+
+async def get_variables(request: Any, ctx: Any) -> web.Response:
+    return await _do(request, ctx, None, lambda p: {"variables": editor.variables(p)})
+
+
+async def put_variables(request: Any, ctx: Any) -> web.Response:
+    body = await _body(request)
+    return await _do(request, ctx, "editor_variables",
+                     lambda p: {"variables": editor.set_variables(p, body.get("values"))})
+
+
+async def put_scene_order(request: Any, ctx: Any) -> web.Response:
+    body = await _body(request)
+    return await _do(request, ctx, "editor_scene_order",
+                     lambda p: {"scenes": editor.reorder(p, body.get("order")), "duration": projects.duration(p)})
+
+
+async def put_text(request: Any, ctx: Any) -> web.Response:
+    body = await _body(request)
+
+    def work(p: Any) -> dict[str, Any]:
+        editor.set_text(p, str(body.get("file") or ""), str(body.get("id") or ""), body.get("text"))
+        return {"ok": True}
+
+    return await _do(request, ctx, "editor_text", work)
+
+
+# ── timeline and undo ───────────────────────────────────────────────────────
+
+
+async def get_timeline(request: Any, ctx: Any) -> web.Response:
+    return await _do(request, ctx, None, lambda p: {**timeline.read(p), "undo": editor.undo_info(p)})
+
+
+async def post_timeline(request: Any, ctx: Any) -> web.Response:
+    body = await _body(request)
+    return await _do(request, ctx, "editor_timeline",
+                     lambda p: {**timeline.edit(p, body), "undo": editor.undo_info(p)})
+
+
+async def post_undo(request: Any, ctx: Any) -> web.Response:
+    return await _do(request, ctx, "editor_undo", lambda p: {"undone": editor.undo(p)})
+
+
+# ── notes ───────────────────────────────────────────────────────────────────
+
+
+async def get_notes(request: Any, ctx: Any) -> web.Response:
+    return await _do(request, ctx, None, lambda p: {"notes": projects.notes(p)})
+
+
+async def post_note(request: Any, ctx: Any) -> web.Response:
+    body = await _body(request)
+    return await _do(request, ctx, "editor_note_add", lambda p: {"note": editor.add_note(p, body)})
+
+
+async def remove_note(request: Any, ctx: Any) -> web.Response:
+    note_id = request.match_info.get("note_id", "")
+
+    def work(p: Any) -> dict[str, Any]:
+        editor.remove_note(p, note_id)
+        return {"removed": note_id}
+
+    return await _do(request, ctx, "editor_note_remove", work)
+
+
+async def send_notes(request: Any, ctx: Any) -> web.Response:
+    return await _do(request, ctx, "editor_notes_send", editor.send)
+
+
+# ── render queue ────────────────────────────────────────────────────────────
+
+
+async def post_render(request: Any, ctx: Any) -> web.Response:
+    body = await _body(request)
+
+    def work(p: Any) -> dict[str, Any]:
+        fmt, quality, fps = project_jobs.render_options(body)
+        return {"job": job_files.submit(p, "render", {"format": fmt, "quality": quality, "fps": fps})}
+
+    return await _do(request, ctx, "editor_render", work)
+
+
+def _reports(p: Any) -> dict[str, Any]:
+    out = []
+    for path in sorted((p / "renders").glob("*.report.json"), reverse=True):
+        data = job_files.read_json(path)
+        if isinstance(data, dict):
+            out.append({**data, "path": str(p / str(data.get("file", "")))})
+    return {"renders": out, "folder": str(p / "renders")}
+
+
+async def get_renders(request: Any, ctx: Any) -> web.Response:
+    return await _do(request, ctx, None, _reports)
+
+
+async def reveal_render(request: Any, ctx: Any) -> web.Response:
+    """Show in folder: the OS file manager with the render selected. Fixed argv, no shell."""
+    n = request.match_info.get("n", "")
+
+    def work(p: Any) -> dict[str, Any]:
+        if not n.isdigit() or len(n) > 6:
+            raise ValueError("n must be a render number")
+        data = job_files.read_json(p / "renders" / f"{int(n):03d}.report.json")
+        if not isinstance(data, dict):
+            raise ValueError(f"No render {n}")
+        target = safe_path.inside(p, str(data.get("file", "")))
+        if not target.exists():
+            raise ValueError("That render file is gone")
+        if sys.platform == "darwin":
+            argv = ["open", "-R", str(target)]
+        elif sys.platform.startswith("win"):
+            argv = ["explorer", f"/select,{target}"]
+        else:
+            argv = ["xdg-open", str(target.parent)]
+        # shortcut: a plain launch of the OS file manager; swap for a host seam if Kiro Crew adds one.
+        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"shown": data.get("file")}
+
+    return await _do(request, ctx, "editor_reveal", work)
+
+
+def _file_paths() -> list[str]:
+    return ["/projects/{project_id}/files/" + "/".join(f"{{p{i}}}" for i in range(1, d + 1))
+            for d in range(1, editor.MAX_DEPTH + 1)]
+
+
+_Handler = Callable[[Any, Any], Awaitable[Any]]
+
+ROUTES: tuple[tuple[str, str, _Handler], ...] = (
+    ("GET", "/player/{name}", serve_player),
+    *(("GET", path, serve_file) for path in _file_paths()),
+    ("GET", "/projects/{project_id}/variables", get_variables),
+    ("PUT", "/projects/{project_id}/variables", put_variables),
+    ("PUT", "/projects/{project_id}/scenes/order", put_scene_order),
+    ("PUT", "/projects/{project_id}/text", put_text),
+    ("GET", "/projects/{project_id}/timeline", get_timeline),
+    ("POST", "/projects/{project_id}/timeline", post_timeline),
+    ("POST", "/projects/{project_id}/undo", post_undo),
+    ("GET", "/projects/{project_id}/notes", get_notes),
+    ("POST", "/projects/{project_id}/notes", post_note),
+    ("POST", "/projects/{project_id}/notes/send", send_notes),
+    ("POST", "/projects/{project_id}/notes/{note_id}/remove", remove_note),
+    ("POST", "/projects/{project_id}/render", post_render),
+    ("GET", "/projects/{project_id}/renders", get_renders),
+    ("POST", "/projects/{project_id}/renders/{n}/reveal", reveal_render),
+)
