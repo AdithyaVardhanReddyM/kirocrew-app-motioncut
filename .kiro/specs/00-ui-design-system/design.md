@@ -80,7 +80,7 @@ A 4×4 Bayer ordered dither on a square grid (`ui/src/px/pixels.ts`, ported from
 - `useTheme()` returns `{ mode: 'dark' | 'light', accent, colorTheme }`; the root writes `mode` as `data-theme` and the CSS switches token sets. `useAppApi().raw` is the transport.
 - `createChat` is not in this host's `kirocrew-app-sdk.d.ts` (only `useChatLauncher().openChat`). The page reads it off a namespace import and falls back to `openChat({ agent })` when it is missing (`ui/src/host.ts`).
 - The app's CSS and the Urbanist font are imported `?inline` and injected once under a `.mc` root, so nothing depends on the dashboard's Tailwind.
-- Screens call spec 01's `setup/*` routes and the spec 02/03/05 route shapes; a missing route (404) falls back to stand-in data (`ui/src/data/fake.ts`) with a status line saying so.
+- Screens call spec 01's `setup/*` routes and the spec 02/03/05 route shapes; a missing route (404) falls back to stand-in data (`ui/src/model/fake.ts`) with a status line saying so.
 - Local harness: `cd ui && npm run dev` serves the page in a mock host frame (`?s=home|editor|setup|parts|panel&t=light|dark`).
 
 ## Testing

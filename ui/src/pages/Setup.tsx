@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isHarness, setup, type Answer } from '../data/api'
-import type { SetupRow, SetupStatus } from '../data/types'
+import { isHarness, setup, type Answer } from '../model/api'
+import type { SetupRow, SetupStatus } from '../model/types'
 import { Button, Panel, Progress, Px, StatusLine } from '../parts'
 
 /** What each row is for, when the backend's message has nothing better to say. */

@@ -1,6 +1,6 @@
 import { createElement, useRef, useState, type MouseEvent } from 'react'
 import { SampleComposition } from '../art/Art'
-import type { Note, Ratio } from '../data/types'
+import type { Note, Ratio } from '../model/types'
 import { Button, Panel } from '../parts'
 import { timecode } from '../pages/format'
 

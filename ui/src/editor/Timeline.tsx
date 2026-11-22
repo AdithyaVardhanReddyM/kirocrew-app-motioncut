@@ -1,5 +1,5 @@
 import { useMemo, type MouseEvent } from 'react'
-import type { Project } from '../data/types'
+import type { Project } from '../model/types'
 import { Button, Panel } from '../parts'
 
 /**

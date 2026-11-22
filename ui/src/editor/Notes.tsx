@@ -1,5 +1,5 @@
 import { Art } from '../art/Art'
-import type { Note, Scene } from '../data/types'
+import type { Note, Scene } from '../model/types'
 import { Button, Panel } from '../parts'
 import { stamp } from '../pages/format'
 

@@ -11,7 +11,7 @@
 import * as sdk from '@kirocrew/app-sdk'
 import { useChatLauncher } from '@kirocrew/app-sdk'
 import { useCallback } from 'react'
-import { projects } from './data/api'
+import { projects } from './model/api'
 
 export const AGENTS = {
   guided: 'motioncut-director',

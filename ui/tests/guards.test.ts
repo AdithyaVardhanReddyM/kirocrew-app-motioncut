@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { shownStyles } from '../src/data/api'
+import { shownStyles } from '../src/model/api'
 
 const SRC = join(__dirname, '..', 'src')
 

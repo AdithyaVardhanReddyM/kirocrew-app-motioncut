@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Project, Scene } from '../data/types'
+import type { Project, Scene } from '../model/types'
 import { Panel, Select, Tabs, TextArea } from '../parts'
 import { stamp } from '../pages/format'
 

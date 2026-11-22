@@ -1,4 +1,4 @@
-import type { RenderFormat, RenderJob, RenderQuality } from '../data/types'
+import type { RenderFormat, RenderJob, RenderQuality } from '../model/types'
 import { Button, Panel, Progress, Segmented } from '../parts'
 
 export interface RenderOptions {

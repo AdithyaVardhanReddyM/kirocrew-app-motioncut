@@ -403,7 +403,7 @@ function BrandMark({ className = "brand" }) {
 		})]
 	});
 }
-// src/data/fake.ts
+// src/model/fake.ts
 var FAKE_SETUP_BUSY = {
 	ready: false,
 	readyLine: "",
@@ -901,7 +901,7 @@ var FAKE_PROJECT = {
 		}
 	}]
 };
-// src/data/api.ts
+// src/model/api.ts
 var API_BASE = "/api/apps/motioncut";
 var sameOrigin = { async raw(path, init) {
 	const r = await fetch(path, {

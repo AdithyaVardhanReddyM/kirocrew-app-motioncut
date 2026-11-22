@@ -5,7 +5,7 @@
  * shortcut: real posters and samples come from spec 05 / 03 files; these go then.
  */
 
-import type { ArtKey, Scene } from '../data/types'
+import type { ArtKey, Scene } from '../model/types'
 
 const GREEN = ['#9ED3A3', '#3C6E47']
 const bar = (h: number, i: number) => <i key={i} className="grow-y" style={{ height: `${h}%`, background: i > 3 ? GREEN[1] : GREEN[0] }} />

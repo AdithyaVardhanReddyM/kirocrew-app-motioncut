@@ -2,7 +2,7 @@ import { useAppApi, useTheme } from "@kirocrew/app-sdk";
 import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import "react-dom";
-// src/data/fake.ts
+// src/model/fake.ts
 var FAKE_SETUP_BUSY = {
 	ready: false,
 	readyLine: "",

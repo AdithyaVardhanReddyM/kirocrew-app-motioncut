@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { editor, isHarness, projects } from '../data/api'
-import type { Note, Project, Ratio } from '../data/types'
+import { editor, isHarness, projects } from '../model/api'
+import type { Note, Project, Ratio } from '../model/types'
 import { useOpenProjectChat } from '../host'
 import { Button, Panel, Segmented, StatusLine } from '../parts'
 import { Inspector } from './Inspector'

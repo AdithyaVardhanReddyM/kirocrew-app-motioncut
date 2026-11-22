@@ -6,7 +6,7 @@
 
 import { useAppApi } from '@kirocrew/app-sdk'
 import App from './App'
-import { setTransport } from './data/api'
+import { setTransport } from './model/api'
 
 export default function MotioncutPage() {
   setTransport(useAppApi())

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { SceneArt } from '../art/Art'
-import type { Scene } from '../data/types'
+import type { Scene } from '../model/types'
 import { Panel, Px } from '../parts'
 import { clock } from '../pages/format'
 

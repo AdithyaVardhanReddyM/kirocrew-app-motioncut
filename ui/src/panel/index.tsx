@@ -5,7 +5,7 @@
  */
 
 import { useAppApi } from '@kirocrew/app-sdk'
-import { setTransport } from '../data/api'
+import { setTransport } from '../model/api'
 import { EmptyState } from '../parts'
 import { ensureStyles, useMcTheme } from '../theme/useMcTheme'
 
