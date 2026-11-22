@@ -69,3 +69,4 @@ Style learning tools answer "Not set up yet" in this version.
 - `references/blocks.md`: the block library and how `block_add` mounts a scene
 - `references/loop.md`: check, look, fix
 - `references/pacing.md`: words per minute, hold times, scene lengths
+- `references/style-learning.md`: reading `style_analyze` numbers into a style (stylist)
