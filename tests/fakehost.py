@@ -60,4 +60,20 @@ class FakeScrub:
 
 
 # ── 02-agents-mcp-jobs fakes ────────────────────────────────────────────────
+# ── 03-editor fakes ─────────────────────────────────────────────────────────
+
+
+@dataclass
+class FakeRequest:
+    """Just what the handlers read: ``match_info`` and ``await request.json()``."""
+
+    match_info: dict[str, str] = field(default_factory=dict)
+    body: Any = None
+
+    async def json(self) -> Any:
+        if self.body is None:
+            raise ValueError("no body")
+        return self.body
+
+
 # ── 04-voice-music fakes ────────────────────────────────────────────────────
