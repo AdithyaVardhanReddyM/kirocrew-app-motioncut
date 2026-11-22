@@ -89,3 +89,74 @@ async def require_owner(ctx: Any, request: Any, operation: str) -> Any | None:
             {"error": "owner authorization required", "code": "owner_only"}, status=403
         )
     return await gate(request, operation)
+
+
+# ── 01-engine-setup: scrub, audit, sandboxed spawn, verified download ────────
+
+#: What a text the gateway could not scan is replaced with. Never the text itself.
+WITHHELD = "[withheld: this Kiro Crew could not scan it]"
+
+NO_HOST_SANDBOX = (
+    "This Kiro Crew does not provide the sandboxed process launch Motioncut needs "
+    "to run the video engine safely, so nothing was run. Update Kiro Crew."
+)
+
+
+def scrub(text: str) -> str:
+    """*text* through ``ctx.scrub.outbound``; :data:`WITHHELD` when it cannot be scanned."""
+    outbound = getattr(getattr(bound(), "scrub", None), "outbound", None)
+    if not callable(outbound):
+        return WITHHELD
+    try:
+        cleaned = getattr(outbound(text), "text", None)
+    except Exception:  # noqa: BLE001 - fail closed: withhold, never serve unscanned
+        return WITHHELD
+    return cleaned if isinstance(cleaned, str) else WITHHELD
+
+
+def audit(operation: str, outcome: str, *, resources: str = "", error: str = "") -> None:
+    """One row through ``ctx.audit.record``. Never breaks the operation."""
+    record = getattr(getattr(bound(), "audit", None), "record", None)
+    if not callable(record):
+        return
+    try:
+        record(operation, outcome, resources=scrub(resources)[:200], error=scrub(error)[:200])
+    except Exception:  # noqa: BLE001 - auditing must never break the operation
+        pass
+
+
+class SandboxUnavailableError(RuntimeError):
+    """No child was started: the gateway could not (or cannot) sandbox it."""
+
+
+def sandboxed_spawn_argv(
+    argv: list[str], mode: str = "strict", **kwargs: Any
+) -> tuple[list[str], dict[str, str], str | None]:
+    """The gateway's sandbox chokepoint: ``(wrapped argv, scrubbed env, cleanup path)``."""
+    impl = _host_attr("kiro_crew.sandbox", "sandboxed_spawn_argv")
+    if not callable(impl):
+        raise SandboxUnavailableError(NO_HOST_SANDBOX)
+    err = _host_attr("kiro_crew.sandbox", "SandboxUnavailableError")
+    errors = (err,) if isinstance(err, type) and issubclass(err, BaseException) else ()
+    try:
+        result: tuple[list[str], dict[str, str], str | None] = impl(argv, mode, **kwargs)
+    except errors as exc:
+        raise SandboxUnavailableError(str(exc)) from exc
+    return result
+
+
+def popen_limited(argv: list[str], **kwargs: Any) -> Any:
+    """``subprocess.Popen`` with the gateway's resource limits. Refused without it."""
+    impl = _host_attr("kiro_crew.sandbox", "popen_limited")
+    if not callable(impl):
+        raise SandboxUnavailableError(NO_HOST_SANDBOX)
+    return impl(argv, **kwargs)
+
+
+def download_to(dest: Path, url: str, **kwargs: Any) -> tuple[bool, str]:
+    """The gateway's sha256-verifying, https-only downloader: ``(ok, error)``."""
+    impl = _host_attr("kiro_crew.asset_downloader", "download_to")
+    if not callable(impl):
+        return False, "this Kiro Crew has no verified downloader (update Kiro Crew)"
+    result: tuple[bool, str] = impl(dest, url, **kwargs)
+    return result
