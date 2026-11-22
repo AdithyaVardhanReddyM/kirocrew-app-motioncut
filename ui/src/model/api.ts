@@ -10,8 +10,10 @@
  */
 
 import type { AppApi } from '@kirocrew/app-sdk'
-import { BUILTIN_STYLE_IDS, FAKE_PROJECT, FAKE_PROJECTS, FAKE_SETUP_BUSY, FAKE_STYLES } from './fake'
-import type { Project, ProjectSummary, Ratio, RenderFormat, RenderQuality, SetupStatus, StyleSummary } from './types'
+import { BUILTIN_STYLE_IDS, FAKE_PROJECTS, FAKE_SETUP_BUSY, FAKE_STYLES } from './fake'
+import type {
+  Host, Job, Note, ProjectRead, ProjectSummary, Ratio, RenderFormat, RenderQuality, RenderReport, SetupStatus, StyleSummary, Timeline, Variable,
+} from './types'
 
 export const API_BASE = '/api/apps/motioncut'
 
@@ -146,14 +148,6 @@ interface WireCard {
   lastRender?: { format?: string; quality?: string; at?: string } | string | null
 }
 
-/** Spec 02's `GET projects/{id}` (`backend/projects.py` `read`). */
-interface WireProject {
-  project?: { id?: string; title?: string; ratio?: string; style?: string; chat?: { slotKey?: string } | null }
-  duration?: number
-  scenes?: { id?: string; start?: number; duration?: number }[]
-  openNotes?: { id?: string; text?: string; at?: number; scene?: string; x?: number; y?: number }[]
-}
-
 const RATIOS: Ratio[] = ['16:9', '9:16', '1:1', '4:5']
 const asRatio = (r: unknown): Ratio => (RATIOS.includes(r as Ratio) ? (r as Ratio) : '16:9')
 const styleName = (id: string) => id.split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
@@ -169,51 +163,82 @@ export function fromCard(c: WireCard): ProjectSummary {
   return { id: c.id, title: c.title || c.id, length: c.duration ?? 0, ratio: asRatio(c.ratio), style: styleName(c.style ?? ''), lastRender: renderLine(c.lastRender) }
 }
 
-/** Fill the editor shape from spec 02's read; spec 03 adds variables, tracks and renders. */
-export function fromWire(id: string, w: WireProject): Project {
-  const meta = w.project ?? {}
-  const hosts = (w.scenes ?? []).filter((h) => h.id)
-  const scenes = hosts.map((h) => ({ id: h.id!, text: h.id!, length: h.duration ?? 0, state: 'ready' as const }))
-  return {
-    id,
-    title: meta.title || id,
-    ratio: asRatio(meta.ratio),
-    style: { id: meta.style ?? '', name: styleName(meta.style ?? '') || 'No style', swatch: 'transparent' },
-    slotKey: meta.chat?.slotKey || undefined,
-    length: w.duration ?? 0,
-    scenes,
-    variables: [],
-    tracks: scenes.length
-      ? [{ name: 'Scenes', kind: 'clips', clips: hosts.map((h, i) => ({ id: `c-${h.id}`, start: h.start ?? 0, end: (h.start ?? 0) + (h.duration ?? 0), label: `${i + 1} ${h.id}`, tone: 'n' as const, scene: h.id })) }]
-      : [],
-    cuts: hosts.slice(1).map((h) => h.start ?? 0),
-    notes: (w.openNotes ?? []).filter((n) => n.id && n.text).map((n) => ({ id: n.id!, text: n.text!, at: n.at ?? 0, scene: n.scene ?? '', x: n.x ?? 50, y: n.y ?? 50 })),
-    renders: [],
-    saved: true,
-  }
-}
-
 export const projects = {
   list: async (): Promise<Answer<ProjectSummary[]>> => {
     const a = await withFallback<{ projects: WireCard[] } | ProjectSummary[]>('/projects', () => clone(fakeProjects))
     return a.demo ? (a as Answer<ProjectSummary[]>) : { demo: false, data: ((a.data as { projects?: WireCard[] }).projects ?? []).map(fromCard) }
   },
-  get: async (id: string): Promise<Answer<Project>> => {
-    const a = await withFallback<WireProject | Project>(`/projects/${encodeURIComponent(id)}`, () => ({ ...clone(FAKE_PROJECT), id }))
-    return a.demo ? (a as Answer<Project>) : { demo: false, data: fromWire(id, a.data as WireProject) }
-  },
 }
 
 // ── spec 03: editor ────────────────────────────────────────────────────────
 
+type FakeRoute = (method: string, path: string, body?: unknown) => unknown
+
+let fakeRoute: FakeRoute | null = null
+
+/** The local harness answers the editor's JSON routes from memory. */
+export function setFakeRoute(next: FakeRoute | null): void {
+  fakeRoute = next
+}
+
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (fakeMode && fakeRoute) {
+    try {
+      return structuredClone(fakeRoute(method, path, body)) as T
+    } catch (err) {
+      throw new ApiError((err as Error).message, 400)
+    }
+  }
+  return call<T>(path, body === undefined && method === 'GET' ? undefined : {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+}
+
+const at = (id: string) => `/projects/${encodeURIComponent(id)}`
+
+/** URL of a project file, for the player and stills (read only, served by the app). */
+export const fileUrl = (id: string, rel: string) =>
+  `${API_BASE}${at(id)}/files/${rel.split('/').map(encodeURIComponent).join('/')}`
+export const PLAYER_URL = `${API_BASE}/player/hyperframes-player.js`
+export const RUNTIME_URL = `${API_BASE}/player/hyperframe.runtime.iife.js`
+
+/** Spec 03's routes. Each write answers with the new state, so the page re-reads less. */
 export const editor = {
-  render: (demo: boolean, id: string, body: { format: RenderFormat; quality: RenderQuality; fps: number }) =>
-    act(demo, `/projects/${encodeURIComponent(id)}/render`, body),
-  cancelRender: (demo: boolean, id: string, job: string) =>
-    act(demo, `/projects/${encodeURIComponent(id)}/render`, { cancel: job }),
-  notes: (demo: boolean, id: string, body: unknown) => act(demo, `/projects/${encodeURIComponent(id)}/notes`, body),
-  variables: (demo: boolean, id: string, body: unknown) => act(demo, `/projects/${encodeURIComponent(id)}/variables`, body),
-  timeline: (demo: boolean, id: string, body: unknown) => act(demo, `/projects/${encodeURIComponent(id)}/timeline`, body),
+  read: (id: string) => send<ProjectRead>('GET', at(id)),
+  changed: (id: string) => send<{ changed: number }>('GET', `${at(id)}/changed`),
+  timeline: (id: string) => send<Timeline>('GET', `${at(id)}/timeline`),
+  edit: (id: string, body: { op: 'move' | 'trim' | 'split' | 'delete'; ref: string; time?: number; start?: number; end?: number; duration?: number }) =>
+    send<Timeline>('POST', `${at(id)}/timeline`, body),
+  undo: (id: string) => send<{ undone: string }>('POST', `${at(id)}/undo`),
+  variables: (id: string) => send<{ variables: Variable[] }>('GET', `${at(id)}/variables`),
+  setVariables: (id: string, values: Record<string, Variable['default']>) =>
+    send<{ variables: Variable[] }>('PUT', `${at(id)}/variables`, { values }),
+  order: (id: string, order: string[]) => send<{ scenes: Host[]; duration: number }>('PUT', `${at(id)}/scenes/order`, { order }),
+  text: (id: string, file: string, element: string, text: string) =>
+    send<{ ok: true }>('PUT', `${at(id)}/text`, { file, id: element, text }),
+  notes: (id: string) => send<{ notes: Note[] }>('GET', `${at(id)}/notes`),
+  addNote: (id: string, body: { time: number; text: string; spot: { x: number; y: number }; circle?: { x: number; y: number; r: number } }) =>
+    send<{ note: Note }>('POST', `${at(id)}/notes`, body),
+  removeNote: (id: string, note: string) => send<{ removed: string }>('POST', `${at(id)}/notes/${encodeURIComponent(note)}/remove`),
+  sendNotes: (id: string) => send<{ message: string; notes: Note[]; stills: string[] }>('POST', `${at(id)}/notes/send`),
+  render: (id: string, body: { format: RenderFormat; quality: RenderQuality; fps: number }) =>
+    send<{ job: string }>('POST', `${at(id)}/render`, body),
+  renders: (id: string) => send<{ renders: RenderReport[]; folder: string }>('GET', `${at(id)}/renders`),
+  reveal: (id: string, n: number) => send<{ shown: string }>('POST', `${at(id)}/renders/${n}/reveal`),
+  jobs: (id: string) => send<{ jobs: Job[] } | Job[]>('GET', `${at(id)}/jobs`).then((a) => (Array.isArray(a) ? a : a.jobs ?? [])),
+  job: (id: string, job: string) => send<Job>('GET', `${at(id)}/jobs/${encodeURIComponent(job)}`),
+  cancel: (id: string, job: string) => send<unknown>('POST', `${at(id)}/jobs/${encodeURIComponent(job)}/cancel`),
+  /** The raw text of a project file (index.html, a scene), for scene lines and text edits. */
+  source: async (id: string, rel: string): Promise<string> => {
+    if (fakeMode) {
+      const r = await fetch(fileUrl(id, rel))
+      return r.ok ? r.text() : ''
+    }
+    const r = await transport.raw(fileUrl(id, rel))
+    return r.text()
+  },
 }
 
 // ── spec 05: styles ────────────────────────────────────────────────────────

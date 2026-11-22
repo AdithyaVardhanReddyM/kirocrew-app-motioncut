@@ -71,6 +71,9 @@ def test_files_serve_scrubbed_html_with_csp(ctx: Any, project: Path) -> None:
     assert "script-src 'self'" in resp.headers["Content-Security-Policy"]
     binary = call(editor_routes.serve_file, ctx, p1="assets", p2="x.png")
     assert isinstance(binary, web.FileResponse)
+    root = call(editor_routes.serve_file, ctx, p1="index.html").text
+    assert root.startswith(editor_routes.TIMELINES_SHIM) and "<html" in root
+    assert editor_routes.TIMELINES_SHIM not in resp.text
 
 
 @pytest.mark.parametrize("parts", [["..", "x"], ["jobs", "a.json"], [".undo", "index.html"], ["nope.html"]])
@@ -114,6 +117,15 @@ def test_scene_reorder_rewrites_starts(ctx: Any, project: Path) -> None:
     scenes = answer(call(editor_routes.put_scene_order, ctx, {"order": ["b", "a"]}))["scenes"]
     assert [(s["id"], s["start"], s["duration"]) for s in scenes] == [("b", 0, 4), ("a", 4, 2)]
     assert call(editor_routes.put_scene_order, ctx, {"order": ["a"]}).status == 400
+
+
+def test_scene_reorder_keeps_overlay_tracks(ctx: Any, project: Path) -> None:
+    caps = ('<div id="caps" data-composition-src="compositions/b.html" data-track-kind="captions" '
+            'data-start="0" data-duration="6"></div>\n</div></html>')
+    index = project / "index.html"
+    index.write_text(index.read_text(encoding="utf-8").replace("</div></html>", caps), encoding="utf-8")
+    scenes = answer(call(editor_routes.put_scene_order, ctx, {"order": ["b", "a"]}))["scenes"]
+    assert [(s["id"], s["start"]) for s in scenes] == [("b", 0), ("a", 4), ("caps", 0)]
 
 
 def test_text_edit_escapes(ctx: Any, project: Path) -> None:

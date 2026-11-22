@@ -2,13 +2,15 @@
  * Local harness: the page inside a mock host frame, on stand-in data.
  *   ?s=home|editor|setup|parts|panel   ?t=light|dark
  *   ?setup=busy|ready                   ?projects=empty
+ *   editor: ?render=running  ?agent=busy  (files and player are real, see vite.harness.config.ts)
  */
 
 import { createRoot } from 'react-dom/client'
 import App from '../src/App'
 import Parts from '../src/dev/Parts'
 import Panel from '../src/panel/index'
-import { setFakeProjects, setFakeSetup, useFakeData } from '../src/model/api'
+import { setFakeProjects, setFakeRoute, setFakeSetup, useFakeData } from '../src/model/api'
+import { fakeEditorRoute } from './fakeEditor'
 import { FAKE_SETUP_BUSY, FAKE_SETUP_READY } from '../src/model/fake'
 import { BrandMark } from '../src/art/BrandMark'
 import { ReadyLine, SetupCard } from '../src/pages/Setup'
@@ -17,9 +19,10 @@ import { ensureStyles, useMcTheme } from '../src/theme/useMcTheme'
 const q = new URLSearchParams(location.search)
 const screen = q.get('s') ?? 'home'
 useFakeData(true)
+setFakeRoute(fakeEditorRoute)
 setFakeSetup(q.get('setup') === 'busy' || screen === 'setup' ? FAKE_SETUP_BUSY : FAKE_SETUP_READY)
 if (q.get('projects') === 'empty') setFakeProjects([])
-if (screen === 'editor' && !q.get('project')) history.replaceState(null, '', `${location.pathname}?${q}&project=solar`)
+if (screen === 'editor' && !q.get('project')) history.replaceState(null, '', `${location.pathname}?${q}&project=week`)
 document.body.dataset.t = q.get('t') === 'dark' ? 'dark' : 'light'
 
 /** The lab's Setup screen: the card while installing, then the collapsed line. */

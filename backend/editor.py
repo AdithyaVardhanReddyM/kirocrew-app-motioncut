@@ -198,14 +198,15 @@ def reorder(project: Path, order: Any) -> list[dict[str, Any]]:
     fades) are dropped; keep per-gap offsets once transitions overlap scenes.
     """
     text = _index(project)
-    found = list(_HOST.finditer(text))
+    # Overlay tracks (captions: ``data-track-kind``) span the film and keep their place.
+    found = [m for m in _HOST.finditer(text) if "data-track-kind=" not in m.group(0)]
     by_id: dict[str, str] = {}
     for m in found:
         attrs = dict(re.findall(r'\b([a-z-]+)="([^"]*)"', m.group(0)))
         by_id[attrs.get("id", "")] = m.group(0)
     if not isinstance(order, list) or sorted(map(str, order)) != sorted(by_id):
         raise ValueError("order must list every scene id once")
-    scenes = {s["id"]: s for s in projects.hosts(text)}
+    scenes = {s["id"]: s for s in projects.hosts(text) if s["id"] in by_id}
     at = min((s["start"] for s in scenes.values()), default=0.0)
     new_hosts = []
     for sid in order:

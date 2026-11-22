@@ -8,6 +8,7 @@ agent text; every mutating route calls the owner gate first, then audits.
 from __future__ import annotations
 
 import asyncio
+import re
 import subprocess
 import sys
 from typing import Any, Awaitable, Callable
@@ -22,6 +23,18 @@ NO_STORE = "no-store"
 FILE_CSP = ("default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; "
             "style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; "
             "form-action 'none'; base-uri 'self'; frame-ancestors 'self'")
+
+#: Compositions write ``window.__timelines[id]`` from inline scripts, but the player
+#: injects the runtime (which makes that object) only after the page loads. HyperFrames'
+#: own preview adds it first; so does this route, for the root index.html only.
+TIMELINES_SHIM = "<script>window.__timelines = window.__timelines || {};</script>"
+_HEAD = re.compile(r"<head\b[^>]*>", re.I)
+
+
+def with_timelines(text: str) -> str:
+    m = _HEAD.search(text)
+    return f"{text[:m.end()]}{TIMELINES_SHIM}{text[m.end():]}" if m else TIMELINES_SHIM + text
+
 
 #: The player and its runtime, served from the installed engine so preview needs no network.
 #: Set ``runtime-src`` on ``<hyperframes-player>`` to the second URL.
@@ -103,6 +116,8 @@ async def serve_file(request: Any, ctx: Any) -> web.StreamResponse:
     if path.stat().st_size > editor.MAX_TEXT_BYTES:
         return _refuse("That text file is too large to preview", 413, "too_large")
     text = await asyncio.to_thread(path.read_text, encoding="utf-8", errors="replace")
+    if parts == ["index.html"]:
+        text = with_timelines(text)
     headers["Content-Type"] = f"{ctype}; charset=utf-8"
     return web.Response(body=_host.scrub(text).encode("utf-8"), headers=headers)
 
