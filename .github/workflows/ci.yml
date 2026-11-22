@@ -26,5 +26,18 @@ jobs:
       - run: mypy backend
       - run: python -m pytest
       # ── 00-ui-design-system: npm ci, tsc, vitest, build, dist drift check (adds steps here) ──
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+        working-directory: ui
+      - run: npm run typecheck
+        working-directory: ui
+      - run: npm test
+        working-directory: ui
+      - run: npm run build
+        working-directory: ui
+      - name: ui/dist matches a fresh build
+        run: git diff --exit-code -- ui/dist
       # ── 02-agents-mcp-jobs: ruff/mypy over mcp/ (adds steps here) ──
       - run: ruff check mcp && mypy mcp

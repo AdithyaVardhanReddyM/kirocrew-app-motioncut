@@ -44,6 +44,11 @@ Fonts
     Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).
     SIL Open Font License 1.1; licence text in samples/hello/assets/OFL-inter.txt.
 
+  Urbanist (ui/src/theme/fonts/urbanist-latin.woff2, latin subset), bundled
+  into the app's UI for titles. Copyright 2024 The Urbanist Project Authors
+  (https://github.com/coreyhu/Urbanist). SIL Open Font License 1.1, see
+  ui/src/theme/fonts/OFL-urbanist.txt.
+
 Music and sound effects
   Tracks in music/ and sfx/ are CC0. Each is listed here with its source
   when it is added.
