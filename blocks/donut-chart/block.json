@@ -1,0 +1,36 @@
+{
+  "name": "donut-chart",
+  "use": "Parts of a whole as a donut with a legend.",
+  "prefix": "mcb-donut-chart",
+  "duration": 4,
+  "params": [
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Title",
+      "default": "Where a workday goes",
+      "maxLength": 50
+    },
+    {
+      "id": "data",
+      "type": "string",
+      "label": "Parts (Label:value with |)",
+      "default": "Deep work:38|Meetings:27|Messages:21|Admin:14",
+      "maxLength": 300
+    },
+    {
+      "id": "center",
+      "type": "string",
+      "label": "Center label",
+      "default": "8 h",
+      "maxLength": 10
+    },
+    {
+      "id": "unit",
+      "type": "string",
+      "label": "Unit",
+      "default": "%",
+      "maxLength": 6
+    }
+  ]
+}

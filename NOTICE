@@ -23,7 +23,22 @@ GSAP (https://gsap.com)
 
 Fonts
   Bundled fonts in fonts/ are under the SIL Open Font License 1.1. Each font
-  is listed here with its copyright line when it is added.
+  is listed here with its copyright line when it is added. Each folder keeps
+  its OFL.txt. Files are subset to Latin and converted to WOFF2 from the
+  upstream variable TTFs in github.com/google/fonts (ofl/).
+
+  Bricolage Grotesque (fonts/BricolageGrotesque/)
+    Copyright 2022 The Bricolage Grotesque Project Authors
+    (https://github.com/ateliertriay/bricolage). SIL Open Font License 1.1.
+  Inter (fonts/Inter/)
+    Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter).
+    SIL Open Font License 1.1.
+  Sora (fonts/Sora/)
+    Copyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font).
+    SIL Open Font License 1.1.
+  Urbanist (fonts/Urbanist/)
+    Copyright 2021 The Urbanist Project Authors (https://github.com/coreyhu/Urbanist).
+    SIL Open Font License 1.1.
 
   Inter (samples/hello/assets/Inter-700.woff2)
     Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).

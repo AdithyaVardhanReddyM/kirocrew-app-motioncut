@@ -1,0 +1,22 @@
+{
+  "name": "process-steps",
+  "use": "Numbered steps in a row, joined by arrows.",
+  "prefix": "mcb-process-steps",
+  "duration": 6,
+  "params": [
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Title",
+      "default": "Three steps to start",
+      "maxLength": 50
+    },
+    {
+      "id": "steps",
+      "type": "string",
+      "label": "Steps (Name:Detail with |)",
+      "default": "Write:Say what the video is about|Pick:Choose a style and a length|Share:Render and send it",
+      "maxLength": 400
+    }
+  ]
+}

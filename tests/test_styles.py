@@ -1,0 +1,145 @@
+"""Spec 05 part A: style tokens schema, starters, blocks and the deny-name scan."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+STYLES = ROOT / "styles"
+BLOCKS = ROOT / "blocks"
+SCHEMA = json.loads((STYLES / "schema.json").read_text(encoding="utf-8"))
+STYLE_IDS = sorted(p.parent.name for p in STYLES.glob("*/tokens.json"))
+BLOCK_NAMES = sorted(p.parent.name for p in BLOCKS.glob("*/block.json"))
+VARS_RE = re.compile(r"data-composition-variables='(\[.*?\])'", re.S)
+
+_TYPES: dict[str, Any] = {
+    "object": dict, "array": list, "string": str, "boolean": bool, "integer": int, "number": (int, float),
+}
+
+
+def validate(value: Any, schema: dict, path: str = "$") -> list[str]:
+    """Check *value* against the JSON Schema subset styles/schema.json uses.
+
+    shortcut: hand-rolled subset (no jsonschema dependency in CI); switch to
+    jsonschema if the schema starts using oneOf/if/then or remote refs.
+    """
+    if "$ref" in schema:
+        schema = SCHEMA["$defs"][schema["$ref"].rsplit("/", 1)[-1]]
+    errs: list[str] = []
+    t = schema.get("type")
+    if t:
+        ok = isinstance(value, _TYPES[t]) and not (t in ("integer", "number") and isinstance(value, bool))
+        if not ok:
+            return [f"{path}: expected {t}"]
+    if "enum" in schema and value not in schema["enum"]:
+        errs.append(f"{path}: {value!r} not in {schema['enum']}")
+    if isinstance(value, str):
+        if "pattern" in schema and not re.search(schema["pattern"], value):
+            errs.append(f"{path}: {value!r} does not match {schema['pattern']}")
+        if len(value) < schema.get("minLength", 0) or len(value) > schema.get("maxLength", 10**9):
+            errs.append(f"{path}: bad length")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if value < schema.get("minimum", -(10**12)) or value > schema.get("maximum", 10**12):
+            errs.append(f"{path}: {value} out of range")
+    if isinstance(value, list):
+        if len(value) < schema.get("minItems", 0) or len(value) > schema.get("maxItems", 10**9):
+            errs.append(f"{path}: bad item count")
+        for i, item in enumerate(value):
+            errs += validate(item, schema.get("items", {}), f"{path}[{i}]")
+    if isinstance(value, dict):
+        props = schema.get("properties", {})
+        errs += [f"{path}: missing {k}" for k in schema.get("required", []) if k not in value]
+        if schema.get("additionalProperties") is False:
+            errs += [f"{path}: unknown {k}" for k in value if k not in props]
+        for k, v in value.items():
+            if k in props:
+                errs += validate(v, props[k], f"{path}.{k}")
+    return errs
+
+
+def _tokens(sid: str) -> dict:
+    return json.loads((STYLES / sid / "tokens.json").read_text(encoding="utf-8"))
+
+
+def _declared(html: str) -> list[dict]:
+    m = VARS_RE.search(html)
+    assert m, "no data-composition-variables"
+    return json.loads(m.group(1))
+
+
+def test_there_are_built_in_styles_and_blocks() -> None:
+    assert STYLE_IDS, "no styles"
+    assert len(BLOCK_NAMES) == 17
+
+
+def test_validator_catches_a_bad_token() -> None:
+    bad = _tokens(STYLE_IDS[0])
+    bad["palette"]["bg"] = "red"
+    bad["extra"] = 1
+    errs = validate(bad, SCHEMA)
+    assert any("palette.bg" in e for e in errs) and any("unknown extra" in e for e in errs)
+
+
+@pytest.mark.parametrize("sid", STYLE_IDS)
+def test_tokens_validate(sid: str) -> None:
+    tokens = _tokens(sid)
+    assert validate(tokens, SCHEMA) == []
+    assert tokens["id"] == sid
+    for section in ("Palette roles", "Type", "Layout", "Motion", "Graphics kit", "Captions", "Sound", "Never"):
+        assert f"\n## {section}\n" in (STYLES / sid / "style.md").read_text(encoding="utf-8"), section
+
+
+@pytest.mark.parametrize("sid", STYLE_IDS)
+def test_fonts_are_bundled_ofl_and_credited(sid: str) -> None:
+    notice = (ROOT / "NOTICE").read_text(encoding="utf-8")
+    for font in _tokens(sid)["fonts"]:
+        path = ROOT / "fonts" / font["file"]
+        assert path.is_file(), path
+        assert "SIL Open Font License" in (path.parent / "OFL.txt").read_text(encoding="utf-8")
+        assert font["family"] in notice, font["family"]
+
+
+@pytest.mark.parametrize("sid", STYLE_IDS)
+def test_starter_carries_the_tokens_every_block_reads(sid: str) -> None:
+    starter = STYLES / sid / "starter"
+    declared = {v["id"]: v["default"] for v in _declared((starter / "index.html").read_text(encoding="utf-8"))}
+    used: set[str] = set()
+    for f in [*BLOCKS.glob("*/block.html"), *(starter / "compositions").glob("*.html")]:
+        used |= set(re.findall(r"--(mc-[a-z0-9-]*[a-z0-9])\b(?![-\"])", f.read_text(encoding="utf-8")))
+    assert used <= set(declared), used - set(declared)
+    tokens = _tokens(sid)
+    for role, hexv in tokens["palette"].items():
+        if role != "series":
+            assert declared["mc-" + role.replace("_", "-")] == hexv, role
+    assert [declared[f"mc-series-{i}"] for i in range(1, 7)] == tokens["palette"]["series"]
+    assert declared["mc-size-display"] == tokens["type"]["sizes"]["16:9"]["display"]
+    for f in (starter / "compositions").glob("*.html"):
+        assert f'data-composition-src="compositions/{f.name}"' in (starter / "index.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", BLOCK_NAMES)
+def test_block_reads_style_only_from_tokens(name: str) -> None:
+    meta = json.loads((BLOCKS / name / "block.json").read_text(encoding="utf-8"))
+    html = (BLOCKS / name / "block.html").read_text(encoding="utf-8")
+    assert meta["name"] == name and meta["prefix"] == f"mcb-{name}" and meta["use"]
+    assert _declared(html) == meta["params"]
+    assert f'data-composition-id="{meta["prefix"]}"' in html
+    style = html.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert not re.search(r"#[0-9a-fA-F]{3,6}\b(?![-\w])", re.sub(r"#mcb-[\w-]+", "", style)), "hard-coded colour"
+    assert "font-family:" not in style.replace("font-family: var(--mc-", "")
+
+
+def test_no_real_creator_channel_or_brand_names() -> None:
+    names = [n.strip().lower() for n in (ROOT / "tests/data/deny_names.txt").read_text(encoding="utf-8").splitlines()
+             if n.strip() and not n.startswith("#")]
+    pattern = re.compile(r"\b(" + "|".join(re.escape(n) for n in names) + r")\b", re.I)
+    for base in (STYLES, BLOCKS):
+        for f in base.rglob("*"):
+            if f.is_file() and f.suffix in {".json", ".md", ".html"}:
+                hit = pattern.search(f.read_text(encoding="utf-8"))
+                assert not hit, f"{f.relative_to(ROOT)} names {hit.group(0)!r}"

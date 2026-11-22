@@ -1,0 +1,114 @@
+<template>
+  <!-- Motioncut block: donut-chart. Parts of a whole as a donut with a legend.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "donut"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #donut-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
+      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+    .donut-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
+      text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
+    .donut-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
+      box-shadow: var(--mc-shadow); border: calc(var(--mc-stroke) * 1px) solid var(--mc-line); }
+    .donut-heading { font-size: calc(var(--mc-size-title) * 1px); margin: 0 0 calc(var(--mc-margin) * 0.4px); }
+    .donut-muted { color: var(--mc-muted); }
+    .donut-frame { position: absolute; inset: calc(var(--mc-margin) * 1px); display: flex; flex-direction: column; }
+
+    #donut-title { font-size: calc(var(--mc-size-title) * 1px); }
+    #donut-row { flex: 1; display: flex; align-items: center; gap: calc(var(--mc-margin) * 0.8px); }
+    #donut-wrap { position: relative; height: 82%; aspect-ratio: 1; }
+    #donut-svg { width: 100%; height: 100%; }
+    #donut-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: calc(var(--mc-size-title) * 1.3px); }
+    #donut-legend { display: flex; flex-direction: column; gap: 0.7em; }
+    .donut-li { display: flex; align-items: center; gap: 0.6em; }
+    .donut-sw { width: 0.8em; height: 0.8em; border-radius: 50%; flex: none; }
+    .donut-pv { font-weight: 700; margin-left: auto; padding-left: 1.4em; font-variant-numeric: tabular-nums; }
+  </style>
+  <div id="root" data-composition-id="donut" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "title", "type": "string", "label": "Title", "default": "Where a workday goes", "maxLength": 50}, {"id": "data", "type": "string", "label": "Parts (Label:value with |)", "default": "Deep work:38|Meetings:27|Messages:21|Admin:14", "maxLength": 300}, {"id": "center", "type": "string", "label": "Center label", "default": "8 h", "maxLength": 10}, {"id": "unit", "type": "string", "label": "Unit", "default": "%", "maxLength": 6}]'>
+    <div id="donut-stage" class="clip" data-start="0" data-duration="4.5" data-track-index="0">
+      <div class="donut-frame">
+        <div id="donut-title" class="donut-display" data-var-text="title">Where a workday goes</div>
+        <div id="donut-row">
+          <div id="donut-wrap"><svg id="donut-svg" viewBox="0 0 120 120"></svg><div id="donut-center" class="donut-display" data-var-text="center">8 h</div></div>
+          <div id="donut-legend"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "donut";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const list = (n, d) => tok(n, d).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const $ = (s) => stage.querySelector(s);
+      const $$ = (s) => Array.from(stage.querySelectorAll(s));
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.5)));
+      const EO = tok("mc-ease-out", "power3.out");
+      const EI = tok("mc-ease-in", "power2.in");
+      const ST = num("mc-stagger", 0.08);
+      const MODE = tok("mc-enter", "rise");
+      const FROM = {
+        rise: [{ opacity: 0, y: 60 }, { opacity: 1, y: 0 }],
+        pop: [{ opacity: 0, scale: 0.72 }, { opacity: 1, scale: 1 }],
+        slide: [{ opacity: 0, x: -120 }, { opacity: 1, x: 0 }],
+        fade: [{ opacity: 0 }, { opacity: 1 }],
+        scale: [{ opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1 }],
+        wipe: [{ clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)" }],
+      };
+      const D = (d) => d * k;
+      const enter = (tl, t, at, dur, mode) => {
+        const [a, b] = FROM[mode || MODE] || FROM.rise;
+        return tl.fromTo(t, { ...a }, { ...b, duration: D(dur || 0.6), ease: EO, stagger: ST }, at);
+      };
+      const EXIT = tok("mc-exit", "fade");
+      const exit = (tl, t, end) => {
+        if (EXIT === "none") return tl;
+        const to = EXIT === "drop" ? { opacity: 0, y: 40 } : EXIT === "slide" ? { opacity: 0, x: 120 } : { opacity: 0 };
+        return tl.fromTo(t, { opacity: 1, x: 0, y: 0 }, { ...to, duration: 0.3, ease: EI }, end - 0.34);
+      };
+      const tl = gsap.timeline({ paused: true });
+      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 4;
+
+      const parts = list("data", "").map((s) => { const [l, v] = pair(s); return [l, Number(v)]; });
+      const unit = tok("unit", "");
+      const total = parts.reduce((a, p) => a + p[1], 0) || 1;
+      const NS = "http://www.w3.org/2000/svg", svg = $("#donut-svg");
+      const R = 46, C = 2 * Math.PI * R, gap = 1.2;
+      const bg = document.createElementNS(NS, "circle");
+      for (const [kk, v] of Object.entries({ cx: 60, cy: 60, r: R, fill: "none", stroke: "var(--mc-line)", "stroke-width": 16 })) bg.setAttribute(kk, v);
+      svg.appendChild(bg);
+      let acc = 0;
+      const segs = parts.map((p, i) => {
+        const c = document.createElementNS(NS, "circle");
+        const len = Math.max(0, (p[1] / total) * C - gap);
+        for (const [kk, v] of Object.entries({ cx: 60, cy: 60, r: R, fill: "none", stroke: "var(--mc-series-" + ((i % 6) + 1) + ")",
+          "stroke-width": 16, transform: "rotate(" + (-90 + (acc / total) * 360) + " 60 60)" })) c.setAttribute(kk, v);
+        c.style.strokeDasharray = "0 " + C;
+        svg.appendChild(c);
+        acc += p[1];
+        const li = document.createElement("div");
+        li.className = "donut-li";
+        li.innerHTML = '<span class="donut-sw"></span><span class="donut-pl"></span><span class="donut-pv"></span>';
+        li.querySelector(".donut-sw").style.background = "var(--mc-series-" + ((i % 6) + 1) + ")";
+        li.querySelector(".donut-pl").textContent = p[0];
+        li.querySelector(".donut-pv").textContent = Math.round((p[1] / total) * 100) + unit;
+        $("#donut-legend").appendChild(li);
+        return [c, len];
+      });
+      enter(tl, "#donut-title", 0.05, 0.5);
+      segs.forEach(([c, len], i) => tl.fromTo(c, { strokeDasharray: "0 " + C }, { strokeDasharray: len + " " + C, duration: D(0.6), ease: EO }, 0.3 + i * D(0.35)));
+      enter(tl, "#donut-center", 0.5, 0.5, "pop");
+      enter(tl, ".donut-li", 0.5, 0.5);
+      exit(tl, "#donut-stage .donut-frame", DUR);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

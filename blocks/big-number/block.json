@@ -1,0 +1,29 @@
+{
+  "name": "big-number",
+  "use": "A huge figure that lands, with what it means.",
+  "prefix": "mcb-big-number",
+  "duration": 3,
+  "params": [
+    {
+      "id": "figure",
+      "type": "string",
+      "label": "Figure",
+      "default": "1 in 3",
+      "maxLength": 10
+    },
+    {
+      "id": "label",
+      "type": "string",
+      "label": "Label",
+      "default": "people skip breakfast on workdays",
+      "maxLength": 60
+    },
+    {
+      "id": "note",
+      "type": "string",
+      "label": "Source",
+      "default": "Source: example survey, 2026",
+      "maxLength": 60
+    }
+  ]
+}

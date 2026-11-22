@@ -1,0 +1,33 @@
+<template>
+  <!-- Kinetic Type scene: one word per beat, each with its own ground. Style-owned, reads --mc-* only. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    .hits-word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .hits-in { display: block; font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); text-transform: var(--mc-case);
+      letter-spacing: calc(var(--mc-tracking) * 1em); font-size: calc(var(--mc-size-figure) * 1px); line-height: 0.9; white-space: nowrap; }
+    #hits-w0 { background: var(--mc-bg); color: var(--mc-text); }
+    #hits-w1 { background: var(--mc-accent); color: var(--mc-on-accent); }
+    #hits-w2 { background: var(--mc-bg); color: var(--mc-accent); }
+    #hits-w3 { background: var(--mc-highlight); color: var(--mc-on-highlight); }
+    #hits-w4 { background: var(--mc-bg); color: var(--mc-text); }
+  </style>
+  <div id="root" data-composition-id="hits" data-width="1920" data-height="1080">
+      <div id="hits-w0" class="hits-word clip" data-start="0.00" data-duration="0.96" data-track-index="0"><span id="hits-t0" class="hits-in">WORDS</span></div>
+      <div id="hits-w1" class="hits-word clip" data-start="0.96" data-duration="0.96" data-track-index="0"><span id="hits-t1" class="hits-in">THAT</span></div>
+      <div id="hits-w2" class="hits-word clip" data-start="1.92" data-duration="0.96" data-track-index="0"><span id="hits-t2" class="hits-in">MOVE</span></div>
+      <div id="hits-w3" class="hits-word clip" data-start="2.88" data-duration="0.96" data-track-index="0"><span id="hits-t3" class="hits-in">ON THE</span></div>
+      <div id="hits-w4" class="hits-word clip" data-start="3.84" data-duration="0.96" data-track-index="0"><span id="hits-t4" class="hits-in">BEAT</span></div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#hits-t0", { scale: 1.6, opacity: 0 }, { ...{ scale: 1, opacity: 1 }, duration: 0.32, ease: "expo.out" }, 0.01);
+      tl.fromTo("#hits-t1", { x: -500 }, { ...{ x: 0 }, duration: 0.32, ease: "expo.out" }, 0.97);
+      tl.fromTo("#hits-t2", { y: 260 }, { ...{ y: 0 }, duration: 0.32, ease: "expo.out" }, 1.93);
+      tl.fromTo("#hits-t3", { x: 500 }, { ...{ x: 0 }, duration: 0.32, ease: "expo.out" }, 2.89);
+      tl.fromTo("#hits-t4", { scale: 0.5, opacity: 0 }, { ...{ scale: 1, opacity: 1 }, duration: 0.32, ease: "expo.out" }, 3.85);
+      tl.set({}, {}, 4.8);
+      window.__timelines["hits"] = tl;
+    })();
+  </script>
+</template>

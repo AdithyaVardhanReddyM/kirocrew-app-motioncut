@@ -1,0 +1,29 @@
+{
+  "name": "title-card",
+  "use": "Opening title: kicker, headline and one line under it.",
+  "prefix": "mcb-title-card",
+  "duration": 4,
+  "params": [
+    {
+      "id": "kicker",
+      "type": "string",
+      "label": "Kicker",
+      "default": "New series",
+      "maxLength": 32
+    },
+    {
+      "id": "headline",
+      "type": "string",
+      "label": "Headline",
+      "default": "Make the hard part simple",
+      "maxLength": 60
+    },
+    {
+      "id": "subline",
+      "type": "string",
+      "label": "Line under",
+      "default": "A short line that sets up the whole video",
+      "maxLength": 90
+    }
+  ]
+}

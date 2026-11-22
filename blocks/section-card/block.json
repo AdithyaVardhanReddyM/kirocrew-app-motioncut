@@ -1,0 +1,22 @@
+{
+  "name": "section-card",
+  "use": "Chapter break: a big number and the chapter name.",
+  "prefix": "mcb-section-card",
+  "duration": 2.5,
+  "params": [
+    {
+      "id": "number",
+      "type": "string",
+      "label": "Number",
+      "default": "01",
+      "maxLength": 4
+    },
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Chapter",
+      "default": "Where the time goes",
+      "maxLength": 40
+    }
+  ]
+}

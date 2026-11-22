@@ -1,0 +1,31 @@
+# Creator, channel and brand names a style or block must never carry (spec 05, req 1.4).
+# One per line, matched as whole words, case-insensitive. Add names; avoid plain English words.
+kurzgesagt
+veritasium
+vsauce
+3blue1brown
+mkbhd
+marques brownlee
+ali abdaal
+johnny harris
+wendover
+polymatter
+fireship
+mrbeast
+casey neistat
+vox
+the economist
+new york times
+nyt
+bloomberg
+cnn
+bbc
+pixar
+netflix
+notion
+figma
+stripe
+canva
+duolingo
+tiktok
+instagram

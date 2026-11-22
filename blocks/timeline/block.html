@@ -1,0 +1,104 @@
+<template>
+  <!-- Motioncut block: timeline. Dates along a line, each with a short note.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "mcb-timeline"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #mcb-timeline-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
+      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+    .mcb-timeline-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
+      text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
+    .mcb-timeline-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
+      box-shadow: var(--mc-shadow); border: calc(var(--mc-stroke) * 1px) solid var(--mc-line); }
+    .mcb-timeline-heading { font-size: calc(var(--mc-size-title) * 1px); margin: 0 0 calc(var(--mc-margin) * 0.4px); }
+    .mcb-timeline-muted { color: var(--mc-muted); }
+    .mcb-timeline-frame { position: absolute; inset: calc(var(--mc-margin) * 1px); display: flex; flex-direction: column; }
+
+    #mcb-timeline-title { font-size: calc(var(--mc-size-title) * 1px); }
+    #mcb-timeline-track { position: relative; flex: 1; }
+    #mcb-timeline-line { position: absolute; left: 0; right: 0; top: 46%; height: 6px; margin-top: -3px; background: var(--mc-line);
+      border-radius: 999px; transform-origin: left center; }
+    #mcb-timeline-fill { position: absolute; left: 0; right: 0; top: 46%; height: 6px; margin-top: -3px; background: var(--mc-accent);
+      border-radius: 999px; transform-origin: left center; }
+    .mcb-timeline-it { position: absolute; top: 0; bottom: 0; width: 0; }
+    .mcb-timeline-dot { position: absolute; left: -0.55em; top: 46%; margin-top: -0.55em; width: 1.1em; height: 1.1em; border-radius: 50%;
+      background: var(--mc-surface); border: 5px solid var(--mc-accent); box-sizing: border-box; }
+    .mcb-timeline-date { position: absolute; bottom: 58%; left: -4em; width: 8em; text-align: center; font-size: calc(var(--mc-size-title) * 0.9px); }
+    .mcb-timeline-note { position: absolute; top: 58%; left: -4.5em; width: 9em; text-align: center; color: var(--mc-muted); line-height: 1.25; }
+  </style>
+  <div id="root" data-composition-id="mcb-timeline" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "title", "type": "string", "label": "Title", "default": "How we got here", "maxLength": 50}, {"id": "items", "type": "string", "label": "Items (Date:Note with |)", "default": "2019:First sketch|2021:First thousand users|2023:Team of forty|2026:Used in 30 countries", "maxLength": 400}]'>
+    <div id="mcb-timeline-stage" class="clip" data-start="0" data-duration="6" data-track-index="0">
+      <div class="mcb-timeline-frame">
+        <div id="mcb-timeline-title" class="mcb-timeline-display" data-var-text="title">How we got here</div>
+        <div id="mcb-timeline-track"><div id="mcb-timeline-line"></div><div id="mcb-timeline-fill"></div></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "mcb-timeline";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const list = (n, d) => tok(n, d).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const $ = (s) => stage.querySelector(s);
+      const $$ = (s) => Array.from(stage.querySelectorAll(s));
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.5)));
+      const EO = tok("mc-ease-out", "power3.out");
+      const EI = tok("mc-ease-in", "power2.in");
+      const ST = num("mc-stagger", 0.08);
+      const MODE = tok("mc-enter", "rise");
+      const FROM = {
+        rise: [{ opacity: 0, y: 60 }, { opacity: 1, y: 0 }],
+        pop: [{ opacity: 0, scale: 0.72 }, { opacity: 1, scale: 1 }],
+        slide: [{ opacity: 0, x: -120 }, { opacity: 1, x: 0 }],
+        fade: [{ opacity: 0 }, { opacity: 1 }],
+        scale: [{ opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1 }],
+        wipe: [{ clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)" }],
+      };
+      const D = (d) => d * k;
+      const enter = (tl, t, at, dur, mode) => {
+        const [a, b] = FROM[mode || MODE] || FROM.rise;
+        return tl.fromTo(t, { ...a }, { ...b, duration: D(dur || 0.6), ease: EO, stagger: ST }, at);
+      };
+      const EXIT = tok("mc-exit", "fade");
+      const exit = (tl, t, end) => {
+        if (EXIT === "none") return tl;
+        const to = EXIT === "drop" ? { opacity: 0, y: 40 } : EXIT === "slide" ? { opacity: 0, x: 120 } : { opacity: 0 };
+        return tl.fromTo(t, { opacity: 1, x: 0, y: 0 }, { ...to, duration: 0.3, ease: EI }, end - 0.34);
+      };
+      const tl = gsap.timeline({ paused: true });
+      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 6;
+
+      const items = list("items", "").map(pair);
+      const n = items.length, track = $("#mcb-timeline-track");
+      const els = items.map(([d, t], i) => {
+        const e = document.createElement("div");
+        e.className = "mcb-timeline-it";
+        e.style.left = (n === 1 ? 50 : 9 + (i / (n - 1)) * 82) + "%";
+        e.innerHTML = '<div class="mcb-timeline-date mcb-timeline-display"></div><div class="mcb-timeline-dot"></div><div class="mcb-timeline-note"></div>';
+        e.querySelector(".mcb-timeline-date").textContent = d;
+        e.querySelector(".mcb-timeline-note").textContent = t;
+        track.appendChild(e);
+        return e;
+      });
+      enter(tl, "#mcb-timeline-title", 0.05, 0.5);
+      tl.fromTo("#mcb-timeline-line", { scaleX: 0 }, { scaleX: 1, duration: D(0.6), ease: EO }, 0.2);
+      const step = (DUR - 1.8) / n;
+      tl.fromTo("#mcb-timeline-fill", { scaleX: 0 }, { scaleX: 1, duration: step * n, ease: "none" }, 0.6);
+      els.forEach((e, i) => {
+        const t0 = 0.6 + step * (i + 0.15);
+        tl.fromTo(e.querySelector(".mcb-timeline-dot"), { scale: 0 }, { scale: 1, duration: 0.35, ease: "back.out(2.5)" }, t0);
+        enter(tl, e.querySelector(".mcb-timeline-date"), t0 + 0.05, 0.4);
+        enter(tl, e.querySelector(".mcb-timeline-note"), t0 + 0.15, 0.4, "fade");
+      });
+      exit(tl, "#mcb-timeline-stage .mcb-timeline-frame", DUR);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

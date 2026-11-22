@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- Motioncut starter for the "Kinetic Type" style.
+     The --mc-* variables below are this project's copy of styles/kinetic-type/tokens.json (16:9).
+     Switching style rewrites only this list. assets/ (fonts, gsap.min.js) is added by project_create. -->
+<html lang="en" data-composition-variables='[
+  {"id": "mc-bg", "type": "color", "label": "Colour: bg", "default": "#111111"},
+  {"id": "mc-surface", "type": "color", "label": "Colour: surface", "default": "#1d1d1d"},
+  {"id": "mc-text", "type": "color", "label": "Colour: text", "default": "#f6f5ef"},
+  {"id": "mc-muted", "type": "color", "label": "Colour: muted", "default": "#a8a79f"},
+  {"id": "mc-line", "type": "color", "label": "Colour: line", "default": "#333333"},
+  {"id": "mc-accent", "type": "color", "label": "Colour: accent", "default": "#c8ff3e"},
+  {"id": "mc-on-accent", "type": "color", "label": "Colour: on accent", "default": "#111111"},
+  {"id": "mc-highlight", "type": "color", "label": "Colour: highlight", "default": "#7fd8ff"},
+  {"id": "mc-on-highlight", "type": "color", "label": "Colour: on highlight", "default": "#111111"},
+  {"id": "mc-series-1", "type": "color", "label": "Chart series 1", "default": "#c8ff3e"},
+  {"id": "mc-series-2", "type": "color", "label": "Chart series 2", "default": "#7fd8ff"},
+  {"id": "mc-series-3", "type": "color", "label": "Chart series 3", "default": "#ffe066"},
+  {"id": "mc-series-4", "type": "color", "label": "Chart series 4", "default": "#b9a6ff"},
+  {"id": "mc-series-5", "type": "color", "label": "Chart series 5", "default": "#f6f5ef"},
+  {"id": "mc-series-6", "type": "color", "label": "Chart series 6", "default": "#6d6d6d"},
+  {"id": "mc-font-display", "type": "string", "label": "Display font", "default": "\"Bricolage Grotesque\", sans-serif"},
+  {"id": "mc-font-body", "type": "string", "label": "Body font", "default": "\"Bricolage Grotesque\", sans-serif"},
+  {"id": "mc-weight-display", "type": "number", "label": "Display weight", "default": 800},
+  {"id": "mc-weight-body", "type": "number", "label": "Body weight", "default": 500},
+  {"id": "mc-case", "type": "string", "label": "Display case", "default": "uppercase"},
+  {"id": "mc-tracking", "type": "number", "label": "Display tracking (em)", "default": -0.035},
+  {"id": "mc-size-display", "type": "number", "label": "Size: display (px)", "default": 150},
+  {"id": "mc-size-title", "type": "number", "label": "Size: title (px)", "default": 76},
+  {"id": "mc-size-body", "type": "number", "label": "Size: body (px)", "default": 38},
+  {"id": "mc-size-caption", "type": "number", "label": "Size: caption (px)", "default": 52},
+  {"id": "mc-size-figure", "type": "number", "label": "Size: figure (px)", "default": 330},
+  {"id": "mc-margin", "type": "number", "label": "Margin (px)", "default": 110},
+  {"id": "mc-text-max", "type": "number", "label": "Text width (% of frame)", "default": 90},
+  {"id": "mc-radius", "type": "number", "label": "Corner radius (px)", "default": 0},
+  {"id": "mc-stroke", "type": "number", "label": "Card border (px)", "default": 0},
+  {"id": "mc-shadow", "type": "string", "label": "Card shadow (CSS)", "default": "none"},
+  {"id": "mc-enter", "type": "string", "label": "Enter", "default": "scale"},
+  {"id": "mc-exit", "type": "string", "label": "Exit", "default": "none"},
+  {"id": "mc-ease-in", "type": "string", "label": "Ease in (GSAP)", "default": "power4.in"},
+  {"id": "mc-ease-out", "type": "string", "label": "Ease out (GSAP)", "default": "expo.out"},
+  {"id": "mc-energy", "type": "number", "label": "Motion energy (0-1)", "default": 0.95},
+  {"id": "mc-stagger", "type": "number", "label": "Stagger (s)", "default": 0.05},
+  {"id": "mc-shot-len", "type": "number", "label": "Typical shot (s)", "default": 1},
+  {"id": "mc-hold", "type": "number", "label": "Hold before a cut (s)", "default": 0.2},
+  {"id": "mc-captions", "type": "boolean", "label": "Captions on", "default": true},
+  {"id": "mc-caption-position", "type": "string", "label": "Caption position", "default": "center"},
+  {"id": "mc-caption-style", "type": "string", "label": "Caption look", "default": "pop"},
+  {"id": "mc-wpm", "type": "number", "label": "Narration pace (wpm)", "default": 175}
+]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="assets/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Bricolage Grotesque"; src: url("assets/fonts/BricolageGrotesque.woff2") format("woff2"); font-weight: 200 800; font-display: block; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--mc-bg);
+        font-family: var(--mc-font-body); color: var(--mc-text); -webkit-font-smoothing: antialiased; }
+      #kt-flash { position: absolute; inset: 0; background: var(--mc-accent); opacity: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="12" data-width="1920" data-height="1080">
+      <div id="kt-flash" data-layout-ignore></div>
+      <div id="hits" data-composition-id="hits" data-composition-src="compositions/hits.html"
+        data-variable-values='{}'
+        data-start="0" data-duration="4.8" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="fig" data-composition-id="fig" data-composition-src="compositions/fig.html"
+        data-variable-values='{"figure": "3X", "label": "faster than writing it by hand", "note": ""}'
+        data-start="4.8" data-duration="2.2" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="line" data-composition-id="line" data-composition-src="compositions/line.html"
+        data-variable-values='{"kicker": "Say less", "headline": "Show more", "subline": "Type that moves with the music"}'
+        data-start="7" data-duration="2.4" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="outro" data-composition-id="outro" data-composition-src="compositions/outro.html"
+        data-variable-values='{"brand": "Your name", "tagline": "Words on the beat", "link": "example.com"}'
+        data-start="9.4" data-duration="2.6" data-track-index="1" data-width="1920" data-height="1080"></div>
+    </div>
+    <script>
+      (function () {
+        const tl = gsap.timeline({ paused: true });
+        const DUR = 12;
+        [4.8, 7.0, 9.4].forEach((t) => tl.fromTo("#kt-flash", { opacity: 0.85 }, { opacity: 0, duration: 0.22, ease: "power2.out" }, t));
+        tl.set({}, {}, DUR);
+        window.__timelines["main"] = tl;
+      })();
+    </script>
+  </body>
+</html>

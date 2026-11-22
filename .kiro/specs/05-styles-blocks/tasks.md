@@ -6,38 +6,38 @@ Part A (tasks 1 to 4) needs only the scaffold. Part B (tasks 5 to 7) needs `01-e
 
 ## Tasks
 
-- [ ] 1. Read and confirm
+- [x] 1. Read and confirm
   - Read the Phase 0 spike findings; copy answers into `design.md` ("Confirmed")
   - By hand: `data-composition-variables` at the pinned version; `hyperframes add`
-  - Ask the owner to settle "commit samples or render on first run"
+  - Ask the owner to settle "commit samples or render on first run" (still open; part B)
   - _Requirements: 2.3, 5.5_
 
-- [ ] 2. Format
-  - [ ] 2.1 `styles/schema.json` and token names; schema test
+- [x] 2. Format
+  - [x] 2.1 `styles/schema.json` and token names; schema test
     - _Requirements: 1.3_
-  - [ ] 2.2 `style.md` section template; measured/chosen marks
+  - [x] 2.2 `style.md` section template; measured/chosen marks
     - _Requirements: 1.1, 1.2_
-  - [ ] 2.3 Deny-name scan test
+  - [x] 2.3 Deny-name scan test
     - _Requirements: 1.4_
 
-- [ ] 3. Blocks
-  - [ ] 3.1 Title, section, stat counter, big number, quote, lower third
+- [x] 3. Blocks
+  - [x] 3.1 Title, section, stat counter, big number, quote, lower third
     - _Requirements: 5.1, 5.2_
-  - [ ] 3.2 Bar (+ race), line, donut, area
+  - [x] 3.2 Bar (+ race), line, donut, area
     - _Requirements: 5.1, 5.2_
-  - [ ] 3.3 Comparison, timeline, process steps, icon grid, map with pins, caption track, logo outro
+  - [x] 3.3 Comparison, timeline, process steps, icon grid, map with pins, caption track, logo outro
     - _Requirements: 5.1, 5.2_
 
-- [ ] 4. Presets (one sub-task each: tokens, `style.md`, starter, fonts)
-  - [ ] 4.1 Paper Collage, Desk Notes, Product Walkthrough
+- [x] 4. Presets (one sub-task each: tokens, `style.md`, starter, fonts). Owner, 2026-11-23: ship 4 built-ins now, the other 8 later
+  - [x] 4.1 Desk Notes, Product Walkthrough (Paper Collage: later)
     - _Requirements: 2.1, 2.2_
-  - [ ] 4.2 Flat Science, Ledger, Clay World
+  - [ ] 4.2 later: Flat Science, Ledger, Clay World
     - _Requirements: 2.1, 2.2_
-  - [ ] 4.3 Kinetic Type, Whiteboard, Newsroom
+  - [x] 4.3 Kinetic Type (Whiteboard, Newsroom: later)
     - _Requirements: 2.1, 2.2_
-  - [ ] 4.4 Data Story, Film Archive, Neon Terminal
+  - [x] 4.4 Data Story (Film Archive, Neon Terminal: later)
     - _Requirements: 2.1, 2.2_
-  - [ ] 4.5 Font files and `NOTICE` credits
+  - [x] 4.5 Font files and `NOTICE` credits
     - _Requirements: 2.4_
 
 - [ ] 5. Samples (part B)

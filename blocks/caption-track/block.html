@@ -1,0 +1,101 @@
+<template>
+  <!-- Motioncut block: caption-track. Captions from a text, paced by the style's words per minute; the spoken word lights up.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "mcb-caption-track"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #mcb-caption-track-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
+      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+    .mcb-caption-track-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
+      text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
+    .mcb-caption-track-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
+      box-shadow: var(--mc-shadow); border: calc(var(--mc-stroke) * 1px) solid var(--mc-line); }
+    .mcb-caption-track-heading { font-size: calc(var(--mc-size-title) * 1px); margin: 0 0 calc(var(--mc-margin) * 0.4px); }
+    .mcb-caption-track-muted { color: var(--mc-muted); }
+    .mcb-caption-track-frame { position: absolute; inset: calc(var(--mc-margin) * 1px); display: flex; flex-direction: column; }
+
+    #mcb-caption-track-band { position: absolute; left: calc(var(--mc-margin) * 1px); right: calc(var(--mc-margin) * 1px); display: flex; justify-content: center; }
+    #mcb-caption-track-band[data-pos="bottom"] { bottom: calc(var(--mc-margin) * 0.55px); }
+    #mcb-caption-track-band[data-pos="top"] { top: calc(var(--mc-margin) * 0.55px); }
+    #mcb-caption-track-band[data-pos="center"] { top: 50%; margin-top: calc(var(--mc-size-caption) * -0.75px); }
+    .mcb-caption-track-chunk { position: absolute; padding: 0.18em 0.55em; font-size: calc(var(--mc-size-caption) * 1px); font-weight: 700;
+      line-height: 1.25; text-align: center; white-space: nowrap; border-radius: calc(min(var(--mc-radius), 16) * 1px); }
+    #mcb-caption-track-band[data-look="box"] .mcb-caption-track-chunk { background: var(--mc-text); color: var(--mc-bg); }
+    #mcb-caption-track-band[data-look="plain"] .mcb-caption-track-chunk { color: var(--mc-text); text-shadow: 0 2px 0 var(--mc-bg), 0 0 18px var(--mc-bg); }
+    #mcb-caption-track-band[data-look="pop"] .mcb-caption-track-chunk { color: var(--mc-text); font-family: var(--mc-font-display); text-transform: var(--mc-case);
+      text-shadow: 0 3px 0 var(--mc-bg); }
+    .mcb-caption-track-w { display: inline-block; margin: 0 0.12em; }
+  </style>
+  <div id="root" data-composition-id="mcb-caption-track" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "text", "type": "string", "label": "Text", "default": "Here is the plan for this week. Three goals, one page, and a calm Friday review.", "maxLength": 1000}, {"id": "delay", "type": "number", "label": "Start after (s)", "default": 0.2, "min": 0, "max": 60, "step": 0.1}]'>
+    <div id="mcb-caption-track-stage" class="clip" data-start="0" data-duration="8" data-track-index="0">
+      <div id="mcb-caption-track-band" data-pos="bottom" data-look="box" data-var-text="text" data-layout-allow-caption-zone>Here is the plan for this week. Three goals, one page, and a calm Friday review.</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "mcb-caption-track";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const list = (n, d) => tok(n, d).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const $ = (s) => stage.querySelector(s);
+      const $$ = (s) => Array.from(stage.querySelectorAll(s));
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.5)));
+      const EO = tok("mc-ease-out", "power3.out");
+      const EI = tok("mc-ease-in", "power2.in");
+      const ST = num("mc-stagger", 0.08);
+      const MODE = tok("mc-enter", "rise");
+      const FROM = {
+        rise: [{ opacity: 0, y: 60 }, { opacity: 1, y: 0 }],
+        pop: [{ opacity: 0, scale: 0.72 }, { opacity: 1, scale: 1 }],
+        slide: [{ opacity: 0, x: -120 }, { opacity: 1, x: 0 }],
+        fade: [{ opacity: 0 }, { opacity: 1 }],
+        scale: [{ opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1 }],
+        wipe: [{ clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)" }],
+      };
+      const D = (d) => d * k;
+      const enter = (tl, t, at, dur, mode) => {
+        const [a, b] = FROM[mode || MODE] || FROM.rise;
+        return tl.fromTo(t, { ...a }, { ...b, duration: D(dur || 0.6), ease: EO, stagger: ST }, at);
+      };
+      const EXIT = tok("mc-exit", "fade");
+      const exit = (tl, t, end) => {
+        if (EXIT === "none") return tl;
+        const to = EXIT === "drop" ? { opacity: 0, y: 40 } : EXIT === "slide" ? { opacity: 0, x: 120 } : { opacity: 0 };
+        return tl.fromTo(t, { opacity: 1, x: 0, y: 0 }, { ...to, duration: 0.3, ease: EI }, end - 0.34);
+      };
+      const tl = gsap.timeline({ paused: true });
+      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 8;
+
+      const band = $("#mcb-caption-track-band");
+      band.dataset.pos = tok("mc-caption-position", "bottom");
+      band.dataset.look = tok("mc-caption-style", "box");
+      const on = tok("mc-captions", "true") !== "false";
+      const words = (band.textContent || "").trim().split(/\s+/).filter(Boolean);
+      band.textContent = "";
+      const per = 60 / Math.max(60, num("mc-wpm", 150));
+      const t0 = num("delay", 0.2);
+      const N = 4;
+      const hot = band.dataset.look === "box" ? tok("mc-highlight", "#ff0") : tok("mc-accent", "#000");
+      for (let c = 0; c * N < words.length; c++) {
+        const ch = document.createElement("div");
+        ch.className = "mcb-caption-track-chunk";
+        const ws = words.slice(c * N, c * N + N);
+        ws.forEach((w) => { const s = document.createElement("span"); s.className = "mcb-caption-track-w"; s.textContent = w; ch.appendChild(s); });
+        band.appendChild(ch);
+        const a = t0 + c * N * per, b = Math.min(DUR, a + ws.length * per);
+        gsap.set(ch, { autoAlpha: 0 });
+        if (!on) continue;
+        tl.set(ch, { autoAlpha: 1 }, a);
+        Array.from(ch.children).forEach((s, i) => { const base = getComputedStyle(s).color; tl.fromTo(s, { color: base }, { color: hot, duration: 0.05, immediateRender: false }, a + i * per); });
+        tl.set(ch, { autoAlpha: 0 }, b);
+      }
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

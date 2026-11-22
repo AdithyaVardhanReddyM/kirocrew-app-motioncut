@@ -1,0 +1,45 @@
+{
+  "name": "stat-counter",
+  "use": "One number that counts up, with a label.",
+  "prefix": "mcb-stat-counter",
+  "duration": 3.5,
+  "params": [
+    {
+      "id": "value",
+      "type": "number",
+      "label": "Value",
+      "default": 12480,
+      "min": 0
+    },
+    {
+      "id": "decimals",
+      "type": "number",
+      "label": "Decimals",
+      "default": 0,
+      "min": 0,
+      "max": 3,
+      "step": 1
+    },
+    {
+      "id": "prefix",
+      "type": "string",
+      "label": "Before",
+      "default": "",
+      "maxLength": 4
+    },
+    {
+      "id": "suffix",
+      "type": "string",
+      "label": "After",
+      "default": "+",
+      "maxLength": 6
+    },
+    {
+      "id": "label",
+      "type": "string",
+      "label": "Label",
+      "default": "teams signed up in the first month",
+      "maxLength": 60
+    }
+  ]
+}

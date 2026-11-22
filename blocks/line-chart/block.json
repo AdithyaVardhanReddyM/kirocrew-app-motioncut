@@ -1,0 +1,36 @@
+{
+  "name": "line-chart",
+  "use": "A line that draws in over time, ending on a value tag.",
+  "prefix": "mcb-line-chart",
+  "duration": 5,
+  "params": [
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Title",
+      "default": "Weekly active users",
+      "maxLength": 50
+    },
+    {
+      "id": "data",
+      "type": "string",
+      "label": "Points (Label:value with |)",
+      "default": "Jan:12|Feb:15|Mar:14|Apr:21|May:26|Jun:34|Jul:41",
+      "maxLength": 400
+    },
+    {
+      "id": "unit",
+      "type": "string",
+      "label": "Unit",
+      "default": "k",
+      "maxLength": 6
+    },
+    {
+      "id": "note",
+      "type": "string",
+      "label": "Note",
+      "default": "Thousands, rolling 7 days",
+      "maxLength": 60
+    }
+  ]
+}

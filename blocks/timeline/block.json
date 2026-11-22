@@ -1,0 +1,22 @@
+{
+  "name": "timeline",
+  "use": "Dates along a line, each with a short note.",
+  "prefix": "mcb-timeline",
+  "duration": 6,
+  "params": [
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Title",
+      "default": "How we got here",
+      "maxLength": 50
+    },
+    {
+      "id": "items",
+      "type": "string",
+      "label": "Items (Date:Note with |)",
+      "default": "2019:First sketch|2021:First thousand users|2023:Team of forty|2026:Used in 30 countries",
+      "maxLength": 400
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+<template>
+  <!-- Motioncut block: quote-card. A short quote with who said it.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "mcb-quote-card"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #mcb-quote-card-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
+      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+    .mcb-quote-card-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
+      text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
+    .mcb-quote-card-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
+      box-shadow: var(--mc-shadow); border: calc(var(--mc-stroke) * 1px) solid var(--mc-line); }
+    .mcb-quote-card-heading { font-size: calc(var(--mc-size-title) * 1px); margin: 0 0 calc(var(--mc-margin) * 0.4px); }
+    .mcb-quote-card-muted { color: var(--mc-muted); }
+    .mcb-quote-card-frame { position: absolute; inset: calc(var(--mc-margin) * 1px); display: flex; flex-direction: column; }
+
+    #mcb-quote-card-card { position: absolute; left: calc(var(--mc-margin) * 1.4px); right: calc(var(--mc-margin) * 1.4px); top: 50%;
+      margin-top: calc(var(--mc-size-title) * -2.6px); padding: calc(var(--mc-margin) * 0.6px) calc(var(--mc-margin) * 0.7px); }
+    #mcb-quote-card-mark { position: absolute; left: calc(var(--mc-margin) * 0.45px); top: calc(var(--mc-size-title) * -0.95px); color: var(--mc-accent);
+      font-size: calc(var(--mc-size-figure) * 0.95px); line-height: 1; font-family: var(--mc-font-display); font-weight: 800; }
+    #mcb-quote-card-q { font-size: calc(var(--mc-size-title) * 1.12px); line-height: 1.18; text-transform: none; }
+    #mcb-quote-card-by { margin-top: 1em; display: flex; align-items: center; gap: 0.7em; }
+    #mcb-quote-card-bar { width: 2.2em; height: 5px; background: var(--mc-accent); border-radius: 999px; transform-origin: left center; }
+    #mcb-quote-card-au { font-weight: 700; }
+  </style>
+  <div id="root" data-composition-id="mcb-quote-card" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "quote", "type": "string", "label": "Quote", "default": "Small notes kept every day beat big plans kept never.", "maxLength": 140}, {"id": "author", "type": "string", "label": "Who", "default": "A note to self", "maxLength": 40}, {"id": "role", "type": "string", "label": "Role", "default": "Week 12 journal", "maxLength": 50}]'>
+    <div id="mcb-quote-card-stage" class="clip" data-start="0" data-duration="4.5" data-track-index="0">
+      <div id="mcb-quote-card-card" class="mcb-quote-card-card">
+        <div id="mcb-quote-card-mark" data-layout-ignore>&#8220;</div>
+        <div id="mcb-quote-card-q" class="mcb-quote-card-display" data-var-text="quote">Small notes kept every day beat big plans kept never.</div>
+        <div id="mcb-quote-card-by"><div id="mcb-quote-card-bar"></div><span id="mcb-quote-card-au" data-var-text="author">A note to self</span><span id="mcb-quote-card-ro" class="mcb-quote-card-muted" data-var-text="role">Week 12 journal</span></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "mcb-quote-card";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const list = (n, d) => tok(n, d).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const $ = (s) => stage.querySelector(s);
+      const $$ = (s) => Array.from(stage.querySelectorAll(s));
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.5)));
+      const EO = tok("mc-ease-out", "power3.out");
+      const EI = tok("mc-ease-in", "power2.in");
+      const ST = num("mc-stagger", 0.08);
+      const MODE = tok("mc-enter", "rise");
+      const FROM = {
+        rise: [{ opacity: 0, y: 60 }, { opacity: 1, y: 0 }],
+        pop: [{ opacity: 0, scale: 0.72 }, { opacity: 1, scale: 1 }],
+        slide: [{ opacity: 0, x: -120 }, { opacity: 1, x: 0 }],
+        fade: [{ opacity: 0 }, { opacity: 1 }],
+        scale: [{ opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1 }],
+        wipe: [{ clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)" }],
+      };
+      const D = (d) => d * k;
+      const enter = (tl, t, at, dur, mode) => {
+        const [a, b] = FROM[mode || MODE] || FROM.rise;
+        return tl.fromTo(t, { ...a }, { ...b, duration: D(dur || 0.6), ease: EO, stagger: ST }, at);
+      };
+      const EXIT = tok("mc-exit", "fade");
+      const exit = (tl, t, end) => {
+        if (EXIT === "none") return tl;
+        const to = EXIT === "drop" ? { opacity: 0, y: 40 } : EXIT === "slide" ? { opacity: 0, x: 120 } : { opacity: 0 };
+        return tl.fromTo(t, { opacity: 1, x: 0, y: 0 }, { ...to, duration: 0.3, ease: EI }, end - 0.34);
+      };
+      const tl = gsap.timeline({ paused: true });
+      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 4.5;
+
+      enter(tl, "#mcb-quote-card-card", 0.05, 0.6);
+      tl.fromTo("#mcb-quote-card-mark", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: D(0.5), ease: "back.out(2)" }, 0.3);
+      enter(tl, "#mcb-quote-card-q", 0.4, 0.7, "fade");
+      tl.fromTo("#mcb-quote-card-bar", { scaleX: 0 }, { scaleX: 1, duration: D(0.4), ease: EO }, 1.0);
+      enter(tl, ["#mcb-quote-card-au", "#mcb-quote-card-ro"], 1.1, 0.4, "fade");
+      exit(tl, "#mcb-quote-card-card", DUR);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>
