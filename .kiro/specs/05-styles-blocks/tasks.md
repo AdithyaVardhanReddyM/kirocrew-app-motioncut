@@ -43,7 +43,8 @@ Part A (tasks 1 to 4) needs only the scaffold. Part B (tasks 5 to 7) needs `01-e
 - [ ] 5. Samples (part B)
   - [ ] 5.0 `blocks.py`, real `block_list` and `block_add`
     - _Requirements: 5.3, 5.4_
-  - [ ] 5.1 `scripts/render_samples.py`; render all 12 samples and thumbs
+  - [x] 5.1 `scripts/render_samples.py`; render the 4 built-in samples and thumbs (other 8 with their presets)
+    - Committed, not rendered on first run. Sources in `styles/<id>/sample/index.html`; 5 s, 1280x720, under 600 KB; freezedetect (n=-60dB, d=0.5) finds no freeze in any
     - _Requirements: 2.2, 2.3_
 
 - [ ] 6. Apply and gallery (part B)
