@@ -28,7 +28,7 @@ jobs:
       # ── 00-ui-design-system: npm ci, tsc, vitest, build, dist drift check (adds steps here) ──
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
       - run: npm ci
         working-directory: ui
       - run: npm run typecheck
