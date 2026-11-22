@@ -1,169 +1,272 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { editor, isHarness, projects } from '../model/api'
-import type { Note, Project, Ratio } from '../model/types'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ApiError, editor, fileUrl } from '../model/api'
+import type { Job, Note, ProjectRead, Ratio, RenderReport, Timeline as TL, Variable } from '../model/types'
 import { useOpenProjectChat } from '../host'
 import { Button, Panel, Segmented, StatusLine } from '../parts'
-import { Inspector } from './Inspector'
-import { Notes, notesMessage } from './Notes'
-import { Preview, type Tool } from './Preview'
+import { Inspector, textSpots, type TextSpot } from './Inspector'
+import { sceneCards, sceneInfo, varColor, type SceneInfo } from './layout'
+import { Notes } from './Notes'
+import { Preview, type Draft, type PlayerHandle, type Tool } from './Preview'
 import { RenderQueue, type RenderOptions } from './RenderQueue'
 import { Scenes } from './Scenes'
-import { Timeline } from './Timeline'
+import { Timeline, type Edit } from './Timeline'
 
-const FPS = 30
+const RATIOS: Ratio[] = ['16:9', '9:16', '1:1', '4:5']
+const asRatio = (r: unknown): Ratio => (RATIOS.includes(r as Ratio) ? (r as Ratio) : '16:9')
+const styleName = (id: string) => id.split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
+const POLL_MS = 1000
+
+const live = (jobs: Job[]) => jobs.some((j) => j.state === 'running' || j.state === 'queued')
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
- * The editor shell (spec 03): top bar, preview, scenes, inspector, timeline,
- * notes tray and render queue. Reads `GET projects/{id}`; writes go to the
- * spec 03 routes, or stay local while those routes are not there yet.
+ * The editor for one project (spec 03). Everything is read from the project
+ * folder through the app's routes and every change is written back through
+ * them, so the agent and this page edit the same files. While the page is
+ * visible it polls `changed` about once a second and re-reads on a change.
  */
 export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
-  const [project, setProject] = useState<Project | null>(null)
-  const [demo, setDemo] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [selected, setSelected] = useState('')
-  const [clip, setClip] = useState('')
-  const [time, setTime] = useState(14.2)
+  const [read, setRead] = useState<ProjectRead | null>(null)
+  const [info, setInfo] = useState<Record<string, SceneInfo>>({})
+  const [tl, setTl] = useState<TL | null>(null)
+  const [tlProblem, setTlProblem] = useState('')
+  const [vars, setVars] = useState<Variable[]>([])
+  const [notes, setNotes] = useState<Note[]>([])
+  const [reports, setReports] = useState<RenderReport[]>([])
+  const [jobs, setJobs] = useState<Job[]>([])
+  const [loadError, setLoadError] = useState('')
+  const [status, setStatus] = useState<{ text: string; problem: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [version, setVersion] = useState(0)
+
+  const [time, setTime] = useState(0)
   const [playing, setPlaying] = useState(false)
+  const [length, setLength] = useState(0)
+  const [selected, setSelected] = useState('')
+  const [texts, setTexts] = useState<TextSpot[]>([])
   const [tool, setTool] = useState<Tool>('none')
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [guide, setGuide] = useState<Ratio | null>(null)
   const [opts, setOpts] = useState<RenderOptions>({ format: 'mp4', quality: 'standard', fps: '30' })
+  const player = useRef<PlayerHandle>(null)
+  // Job state files carry no args; keep what this page asked for, for the queue's titles.
+  const asked = useRef<Record<string, Job['args']>>({})
+  const withArgs = (js: Job[]) => js.map((j) => (j.args || !asked.current[j.id] ? j : { ...j, args: asked.current[j.id] }))
   const openChat = useOpenProjectChat()
 
-  useEffect(() => {
-    let alive = true
-    projects.get(id).then(
-      (a) => {
-        if (!alive) return
-        setProject(a.data)
-        setDemo(a.demo)
-        setTime(a.demo ? 14.2 : 0)
-        const sel = a.data.scenes.find((s) => s.id === 's3') ?? a.data.scenes[0]
-        setSelected(sel?.id ?? '')
-        setClip(a.data.tracks[0]?.clips.find((c) => c.scene === sel?.id)?.id ?? '')
-      },
-      (e) => alive && setError((e as Error).message),
-    )
-    return () => { alive = false }
+  const say = (text: string, problem = false) => setStatus({ text, problem })
+  const fail = useCallback((e: unknown) => setStatus({ text: msg(e), problem: true }), [])
+
+  /** Re-read everything the page shows. Each part fails on its own. */
+  const reload = useCallback(async () => {
+    const [r, src, t, v, n, rep, j] = await Promise.allSettled([
+      editor.read(id), editor.source(id, 'index.html'), editor.timeline(id), editor.variables(id),
+      editor.notes(id), editor.renders(id), editor.jobs(id),
+    ])
+    if (r.status === 'rejected') {
+      setLoadError(msg(r.reason))
+      return
+    }
+    setLoadError('')
+    setRead(r.value)
+    setLength((l) => r.value.duration || l)
+    if (src.status === 'fulfilled') setInfo(sceneInfo(src.value))
+    if (t.status === 'fulfilled') { setTl(t.value); setTlProblem('') } else setTlProblem(msg(t.reason))
+    if (v.status === 'fulfilled') setVars(v.value.variables)
+    if (n.status === 'fulfilled') setNotes(n.value.notes)
+    if (rep.status === 'fulfilled') setReports(rep.value.renders)
+    if (j.status === 'fulfilled') setJobs(withArgs(j.value))
   }, [id])
 
-  // Play moves the playhead. Motion here only means "the video is playing".
-  const raf = useRef(0)
+  useEffect(() => { void reload() }, [reload])
+
+  // Refresh: poll `changed` (and jobs while one runs) only while the page is visible.
+  const lastChanged = useRef<number | null>(null)
+  const jobsRef = useRef(jobs)
+  jobsRef.current = jobs
   useEffect(() => {
-    if (!playing || !project) return
-    let last = performance.now()
-    const tick = (now: number) => {
-      setTime((t) => {
-        const next = t + (now - last) / 1000
-        return next >= project.length ? 0 : next
-      })
-      last = now
-      raf.current = requestAnimationFrame(tick)
+    let alive = true
+    const tick = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const { changed } = await editor.changed(id)
+        if (!alive) return
+        if (lastChanged.current !== null && changed !== lastChanged.current) {
+          setVersion((x) => x + 1)
+          void reload()
+        }
+        lastChanged.current = changed
+        if (live(jobsRef.current)) {
+          const next = await editor.jobs(id)
+          if (!alive) return
+          const finished = jobsRef.current.some((j) => live([j]) && next.find((x) => x.id === j.id && !live([x])))
+          setJobs(withArgs(next))
+          if (finished) void editor.renders(id).then((a) => alive && setReports(a.renders), () => undefined)
+        }
+      } catch { /* the next tick tries again */ }
     }
-    raf.current = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf.current)
-  }, [playing, project])
+    const t = window.setInterval(tick, POLL_MS)
+    return () => { alive = false; clearInterval(t) }
+  }, [id, reload])
 
-  const patch = useCallback((f: (p: Project) => Project) => setProject((p) => (p ? f(p) : p)), [])
-  const fail = (e: unknown) => setError((e as Error).message)
+  const rows = useMemo(() => tl?.tracks.flatMap((t) => t.rows) ?? [], [tl])
+  const row = rows.find((r) => r.ref === selected) ?? null
+  const scenes = useMemo(() => sceneCards(read?.scenes ?? [], info), [read, info])
+  /** The scene the selection sits in: a scene host, or the host whose file holds the element. */
+  const scene = row ? scenes.find((s) => s.id === row.id || s.src === row.file) : undefined
 
-  if (error && !project) return <StatusLine text={`This project could not be opened. ${error}`} problem />
-  if (!project) return null
+  // Words for the inspector: text-only elements in the selected scene's file.
+  const sceneFile = row ? (row.src || row.file) : ''
+  useEffect(() => {
+    if (!sceneFile) { setTexts([]); return }
+    let alive = true
+    editor.source(id, sceneFile).then((s) => alive && setTexts(textSpots(s)), () => alive && setTexts([]))
+    return () => { alive = false }
+  }, [id, sceneFile, version])
 
-  const index = Math.max(0, project.scenes.findIndex((s) => s.id === selected))
-  const scene = project.scenes[index]
-  const sceneAt = (t: number) => project.tracks[0]?.clips.find((c) => t >= c.start && t < c.end)?.scene ?? scene?.id ?? ''
+  // Select the first scene once the timeline is in.
+  useEffect(() => {
+    if (selected || !rows.length || !scenes.length) return
+    const first = rows.find((r) => r.id === scenes[0].id)
+    if (first) setSelected(first.ref)
+  }, [rows, scenes, selected])
 
-  const addNote = (spot: { x: number; y: number; drawing?: Note['drawing'] }) => {
-    const n: Note = { id: `n${Date.now().toString(36)}`, text: '', at: time, scene: sceneAt(time), ...spot }
-    patch((p) => ({ ...p, notes: [...p.notes, n] }))
-    setTool('none')
-    setPlaying(false)
-  }
+  const project = read?.project
+  const ratio = asRatio(project?.ratio)
+  const slotKey = project?.chat?.slotKey || undefined
 
-  const sendNotes = async () => {
-    const open = project.notes.filter((n) => n.text)
+  /** Run one write; a 409 means the agent changed the files first, so re-read. */
+  const write = async <T,>(f: () => Promise<T>, done?: (v: T) => void) => {
+    setBusy(true)
     try {
-      await editor.notes(demo, project.id, { send: open.map((n) => n.id), notes: open })
-      openChat(project.slotKey, notesMessage(project.title, open, project.scenes))
-    } catch (e) { fail(e) }
+      const v = await f()
+      done?.(v)
+      setVersion((x) => x + 1)
+      return v
+    } catch (e) {
+      fail(e)
+      if (e instanceof ApiError && e.status === 409) void reload()
+      return undefined
+    } finally {
+      setBusy(false)
+    }
   }
 
-  const render = async () => {
-    const body = { format: opts.format, quality: opts.quality, fps: Number(opts.fps) }
-    try {
-      await editor.render(demo, project.id, body)
-      if (demo) {
-        patch((p) => ({ ...p, renders: [{ id: `r${Date.now()}`, ...body, fps: body.fps as 30 | 60, state: 'queued', progress: 0, message: '' }, ...p.renders] }))
-      }
-    } catch (e) { fail(e) }
-  }
+  const edit = (e: Edit) => write(() => editor.edit(id, e), (t) => {
+    setTl((old) => ({ ...t, undo: t.undo ?? old?.undo ?? null }))
+    if (e.op === 'delete') setSelected('')
+    say(`${e.op[0].toUpperCase()}${e.op.slice(1)} done on ${e.ref}.`)
+    void editor.read(id).then(setRead, () => undefined)
+  })
 
-  const ratio = async (r: Ratio) => {
-    patch((p) => ({ ...p, ratio: r }))
-    await editor.variables(demo, project.id, { ratio: r }).catch(fail)
+  const undo = () => write(() => editor.undo(id), (u) => { say(`Undid ${u.undone}.`); void reload() })
+
+  const seek = (t: number) => player.current?.seek(t)
+
+  if (loadError && !read) {
+    return (
+      <div className="ed-missing">
+        <StatusLine text={`This project could not be opened. ${loadError}`} problem />
+        <Button icon="back" onClick={onBack}>Back to Home</Button>
+      </div>
+    )
   }
+  if (!read || !project) return null
+
+  const total = length || read.duration
+  const palette = {
+    bg: varColor(vars, 'mc-bg', 'var(--sunk)'),
+    text: varColor(vars, 'mc-text', 'var(--ink)'),
+    accent: varColor(vars, 'mc-accent', 'var(--accent)'),
+    font: 'var(--font-display)',
+  }
+  const busyLine = jobs.find((j) => j.state === 'running' && j.kind !== 'render')?.message ?? ''
 
   return (
     <div className="ed">
       <Panel className="ed-top">
         <Button kind="quiet" icon="back" aria-label="Back to Home" onClick={onBack} />
-        <h2 className="title">{project.title}</h2>
-        <Segmented label="Aspect ratio" value={project.ratio} onChange={ratio}
-          options={(['16:9', '9:16', '1:1', '4:5'] as Ratio[]).map((r) => ({ value: r, label: r }))} />
-        <span className="chip"><i style={{ background: project.style.swatch }} />{project.style.name}</span>
+        <h2 className="title trunc">{project.title || id}</h2>
+        <Segmented label="Aspect ratio guides" value={guide ?? ratio} onChange={(r) => setGuide(r === ratio ? null : r)}
+          options={RATIOS.map((r) => ({ value: r, label: r }))} />
+        {guide && <Button kind="quiet" onClick={() => openChat(slotKey, `Make a ${guide} version of this video.`)}>Ask for {guide}</Button>}
+        {project.style && <span className="chip"><i style={{ background: palette.accent }} />{styleName(project.style)}</span>}
         <span className="grow" />
-        {(demo && !isHarness()) ? <span className="faint small hide-n">Sample project</span> : <span className="faint small hide-n">{project.saved ? 'Saved' : 'Saving'}</span>}
-        <Button icon="chat" onClick={() => openChat(project.slotKey)}>Open chat</Button>
-        <Button kind="primary" onClick={render}>Render</Button>
+        <span className="faint small hide-n">{busy ? 'Saving' : 'Saved'}</span>
+        <Button icon="chat" onClick={() => openChat(slotKey)}>Open chat</Button>
+        <Button kind="primary" disabled={live(jobs.filter((j) => j.kind === 'render'))}
+          onClick={() => document.querySelector<HTMLElement>('.queue')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+          Render
+        </Button>
       </Panel>
-      {(error || notice) && (
-        <div style={{ gridColumn: '1 / -1' }}><StatusLine text={error || notice} problem={!!error} /></div>
+      {status && (
+        <div className="ed-status">
+          <StatusLine text={status.text} problem={status.problem} />
+          <Button kind="quiet" icon="x" aria-label="Dismiss" onClick={() => setStatus(null)} />
+        </div>
       )}
 
-      <Scenes scenes={project.scenes} total={project.length} selected={selected}
-        onSelect={(sid) => { setSelected(sid); setClip(project.tracks[0]?.clips.find((c) => c.scene === sid)?.id ?? '') }}
-        onMove={(from, to) => {
-          patch((p) => {
-            const scenes = [...p.scenes]
-            const [s] = scenes.splice(from, 1)
-            scenes.splice(to, 0, s)
-            return { ...p, scenes }
-          })
-          void editor.timeline(demo, project.id, { op: 'reorder', from, to }).catch(fail)
-        }} />
+      <Scenes scenes={scenes} info={info} total={total} palette={palette} busy={busyLine}
+        selected={scene?.id ?? ''}
+        onSelect={(h) => {
+          const r = rows.find((x) => x.id === h.id && !x.nested)
+          if (r) setSelected(r.ref)
+          seek(h.start + 0.01)
+        }}
+        onOrder={(order) => write(() => editor.order(id, order), (a) => {
+          setRead((p) => (p ? { ...p, scenes: [...a.scenes], duration: a.duration } : p))
+          say('Scenes reordered.')
+          void reload()
+        })} />
 
-      <Preview ratio={project.ratio} previewUrl={project.previewUrl} time={time} length={project.length}
-        playing={playing} notes={project.notes} noteScene={sceneAt(time)} tool={tool} onTool={setTool}
-        onPlay={() => setPlaying((p) => !p)}
-        onStep={(d) => { setPlaying(false); setTime((t) => Math.min(project.length, Math.max(0, t + d / FPS))) }}
-        onSeek={setTime} onPin={addNote} />
+      <Preview ref={player} src={`${fileUrl(id, 'index.html')}?v=${version}`} ratio={ratio} guide={guide ?? ratio}
+        time={time} length={total} playing={playing} notes={notes} draft={draft} tool={tool}
+        onTool={(t) => { setTool(t); if (t === 'none') setDraft(null) }}
+        onTime={setTime} onPlaying={setPlaying} onDuration={setLength}
+        onPin={(d) => { setDraft(d); setTool('none') }}
+        onNote={(n) => seek(n.time)} />
 
-      <Inspector project={project} scene={scene} index={index}
-        onText={(text) => patch((p) => ({ ...p, element: p.element ? { ...p.element, text } : p.element }))}
-        onVariable={(name, value) => {
-          patch((p) => ({ ...p, variables: p.variables.map((v) => (v.name === name ? { ...v, value } : v)) }))
-          void editor.variables(demo, project.id, { [name]: value }).catch(fail)
-        }} />
+      <Inspector row={row} texts={texts} variables={vars}
+        onTiming={(c) => {
+          if (!row) return
+          if (c.start !== undefined) void edit({ op: 'move', ref: row.ref, time: c.start })
+          if (c.duration !== undefined) void edit({ op: 'trim', ref: row.ref, duration: c.duration })
+        }}
+        onText={(el, text) => write(() => editor.text(id, sceneFile, el, text), () => say(`Text of #${el} saved.`))}
+        onVariables={(values) => write(() => editor.setVariables(id, values), (a) => setVars(a.variables))}
+        onAsk={() => openChat(slotKey)} />
 
-      <Timeline project={project} time={time} selectedClip={clip} onSeek={setTime}
-        onSelectClip={(cid, sid) => { setClip(cid); if (sid) setSelected(sid) }}
-        onSplit={() => {
-          if (!clip) return
-          void editor.timeline(demo, project.id, { op: 'split', clip, at: time }).catch(fail)
-          if (demo) setNotice('Split runs once the timeline route is ready.')
-        }} />
+      <Timeline tl={tl} problem={tlProblem} length={total} time={time} sceneSrc={scene?.src} selected={selected} busy={busy}
+        onSeek={seek} onSelect={(r) => setSelected(r.ref)} onEdit={(e) => void edit(e)} onUndo={() => void undo()} />
 
       <div className="drawer">
-        <Notes notes={project.notes} scenes={project.scenes}
-          onText={(nid, text) => patch((p) => ({ ...p, notes: p.notes.map((n) => (n.id === nid ? { ...n, text } : n)) }))}
-          onSend={sendNotes} />
-        <RenderQueue jobs={project.renders} options={opts} onOptions={setOpts}
-          onShowFolder={() => setNotice('Show in folder arrives with the render route.')}
-          onCancel={(jid) => {
-            patch((p) => ({ ...p, renders: p.renders.map((r) => (r.id === jid ? { ...r, state: 'cancelled' } : r)) }))
-            void editor.cancelRender(demo, project.id, jid).catch(fail)
-          }} />
+        <Notes notes={notes} draft={draft} stillUrl={(rel) => fileUrl(id, rel)}
+          onCancel={() => setDraft(null)}
+          onSave={(text) => {
+            const d = draft
+            if (!d) return
+            void write(() => editor.addNote(id, { time: d.time, text, spot: d.spot, ...(d.circle ? { circle: d.circle } : {}) }), (a) => {
+              setNotes((ns) => [...ns, a.note])
+              setDraft(null)
+            })
+          }}
+          onJump={(n) => seek(n.time)}
+          onRemove={(n) => write(() => editor.removeNote(id, n.id), () => setNotes((ns) => ns.filter((x) => x.id !== n.id)))}
+          onSend={() => write(() => editor.sendNotes(id), (a) => {
+            openChat(slotKey, a.message)
+            say(`${a.notes.length} note${a.notes.length === 1 ? '' : 's'} sent to the agent.`)
+            void editor.notes(id).then((x) => setNotes(x.notes), () => undefined)
+          })} />
+        <RenderQueue jobs={jobs.filter((j) => j.kind === 'render' || !j.kind)} reports={reports} options={opts} onOptions={setOpts}
+          onRender={() => {
+            const args = { format: opts.format, quality: opts.quality, fps: Number(opts.fps) }
+            void write(() => editor.render(id, args), (a) => {
+              asked.current[a.job] = args
+              setJobs((js) => [{ id: a.job, kind: 'render', state: 'queued', progress: 0, args }, ...js])
+            })
+          }}
+          onCancel={(job) => write(() => editor.cancel(id, job), () => say('Render cancelled.'))}
+          onReveal={(n) => write(() => editor.reveal(id, n))} />
       </div>
     </div>
   )

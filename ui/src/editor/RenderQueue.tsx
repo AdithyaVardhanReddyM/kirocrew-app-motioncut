@@ -1,5 +1,7 @@
-import type { RenderFormat, RenderJob, RenderQuality } from '../model/types'
+import type { Job, RenderFormat, RenderQuality, RenderReport } from '../model/types'
 import { Button, Panel, Progress, Segmented } from '../parts'
+import { clock } from '../pages/format'
+import { bytes } from './layout'
 
 export interface RenderOptions {
   format: RenderFormat
@@ -8,54 +10,61 @@ export interface RenderOptions {
 }
 
 const FMT: Record<RenderFormat, string> = { mp4: 'MP4', webm: 'WebM', gif: 'GIF', png: 'PNG stills' }
-const Q: Record<RenderQuality, string> = { draft: 'draft', standard: 'standard', high: 'high' }
 
-const jobTitle = (j: RenderJob) => `${FMT[j.format]} · ${Q[j.quality]} · ${j.fps} fps`
+const title = (a: { format?: RenderFormat; quality?: RenderQuality; fps?: number }) =>
+  [a.format ? FMT[a.format] : 'Render', a.quality, a.fps ? `${a.fps} fps` : ''].filter(Boolean).join(' · ')
 
-/** The render queue: the running job, finished reports, and the next render's options. */
-export function RenderQueue({ jobs, options, onOptions, onCancel, onShowFolder }: {
-  jobs: RenderJob[]
+/** What the report's checks found, in a few words. */
+export function checkLine(r: RenderReport): { checks: string; frozen: string; problem: boolean; stuck: boolean } {
+  const c = r.checks
+  if (!c) return { checks: r.format === 'png' || r.format === 'gif' ? 'None for this format' : 'Not checked', frozen: '–', problem: false, stuck: false }
+  if (c.error) return { checks: 'Could not check', frozen: '–', problem: true, stuck: false }
+  const found: string[] = []
+  if (c.hasAudio === false) found.push('no sound')
+  if (c.silent?.length) found.push(`${c.silent.length} silent`)
+  if (c.clipped) found.push('loud peaks')
+  const frozen = c.frozen ?? []
+  const still = frozen.reduce((s, f) => s + (f.duration || 0), 0)
+  return {
+    checks: found.length ? found.join(', ') : 'All clear',
+    frozen: frozen.length ? `${frozen.length} · ${still.toFixed(1)} s` : 'None',
+    problem: found.length > 0,
+    stuck: frozen.length > 0,
+  }
+}
+
+const ago = (iso?: string) => {
+  if (!iso) return ''
+  const s = (Date.now() - Date.parse(iso)) / 1000
+  if (!Number.isFinite(s)) return ''
+  if (s < 60) return 'Just now'
+  if (s < 3600) return `${Math.round(s / 60)} min ago`
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+/**
+ * The render queue: the job running now (pixel progress, Cancel), then each
+ * finished render's report with Show in folder, then the next render's options.
+ * One render runs at a time (spec 03), so Render waits while one is going.
+ */
+export function RenderQueue({ jobs, reports, options, onOptions, onRender, onCancel, onReveal }: {
+  jobs: Job[]
+  reports: RenderReport[]
   options: RenderOptions
   onOptions: (o: RenderOptions) => void
-  onCancel: (id: string) => void
-  onShowFolder?: () => void
+  onRender: () => void
+  onCancel: (job: string) => void
+  onReveal: (n: number) => void
 }) {
+  const live = jobs.filter((j) => j.state === 'running' || j.state === 'queued')
+  const failed = jobs.filter((j) => j.state === 'failed').slice(0, 1)
   return (
     <Panel as="section" className="queue" aria-label="Render queue">
       <div className="row" style={{ marginBottom: 6 }}>
         <h2 className="h2">Render</h2><span className="grow" />
-        {onShowFolder && <Button kind="quiet" onClick={onShowFolder}>Show in folder</Button>}
+        <Button kind="primary" disabled={live.length > 0} onClick={onRender}>{live.length ? 'Rendering' : 'Render'}</Button>
       </div>
-      {jobs.map((j) => (
-        <div key={j.id} className="job">
-          <div className="top">
-            <b>{jobTitle(j)}</b><span className="grow" />
-            {(j.state === 'running' || j.state === 'queued') ? (
-              <>
-                {j.frames ? <span className="mono muted" style={{ fontSize: 12 }}>frame {j.frame ?? 0} of {j.frames}</span> : <span className="muted small">Queued</span>}
-                <Button kind="quiet" aria-label={`Cancel ${jobTitle(j)}`} onClick={() => onCancel(j.id)}>Cancel</Button>
-              </>
-            ) : (
-              <span className="faint" style={{ fontSize: 12 }}>{j.state === 'done' ? j.when : j.state === 'failed' ? 'Failed' : 'Cancelled'}</span>
-            )}
-          </div>
-          {j.state === 'running' && (
-            <>
-              <Progress value={j.progress} label={`${jobTitle(j)} progress`} style={{ marginTop: 12 }} />
-              {j.message && <div className="muted" style={{ fontSize: 'var(--t-micro)', marginTop: 6 }}>{j.message}</div>}
-            </>
-          )}
-          {j.state === 'failed' && j.message && <p className="status-line" data-tone="problem">{j.message}</p>}
-          {j.report && (
-            <div className="rep">
-              <div><span>Length</span><b className="mono">{j.report.length}</b></div>
-              <div><span>Size</span><b className="mono">{j.report.size}</b></div>
-              <div><span>Checks</span><b>{j.report.checks}</b></div>
-              <div><span>Frozen</span><b>{j.report.frozen}</b></div>
-            </div>
-          )}
-        </div>
-      ))}
       <div className="job">
         <div className="opts">
           <Segmented label="Format" value={options.format} onChange={(format) => onOptions({ ...options, format })}
@@ -66,6 +75,42 @@ export function RenderQueue({ jobs, options, onOptions, onCancel, onShowFolder }
             options={[{ value: '30', label: '30' }, { value: '60', label: '60' }]} />
         </div>
       </div>
+      {live.map((j) => (
+        <div key={j.id} className="job">
+          <div className="top">
+            <b>{title(j.args ?? {})}</b><span className="grow" />
+            <span className="mono muted" style={{ fontSize: 12 }}>{j.state === 'queued' ? 'Queued' : `${Math.round((j.progress ?? 0) * 100)}%`}</span>
+            <Button kind="quiet" aria-label={`Cancel ${title(j.args ?? {})}`} onClick={() => onCancel(j.id)}>Cancel</Button>
+          </div>
+          <Progress value={j.progress ?? 0} label={`${title(j.args ?? {})} progress`} style={{ marginTop: 12 }} />
+          {j.message && <div className="muted" style={{ fontSize: 'var(--t-micro)', marginTop: 6 }}>{j.message}</div>}
+        </div>
+      ))}
+      {failed.map((j) => (
+        <div key={j.id} className="job">
+          <div className="top"><b>{title(j.args ?? {})}</b><span className="grow" /><span className="faint" style={{ fontSize: 12 }}>Failed</span></div>
+          {j.message && <p className="status-line" data-tone="problem">{j.message}</p>}
+        </div>
+      ))}
+      {reports.map((r) => {
+        const c = checkLine(r)
+        return (
+          <div key={r.n} className="job">
+            <div className="top">
+              <b>{title(r)}</b><span className="faint mono micro">#{r.n}</span><span className="grow" />
+              <span className="faint" style={{ fontSize: 12 }}>{ago(r.endedAt)}</span>
+              <Button kind="quiet" onClick={() => onReveal(r.n)} aria-label={`Show render ${r.n} in folder`}>Show in folder</Button>
+            </div>
+            <div className="rep">
+              <div><span>Length</span><b className="mono">{clock(r.duration || r.checks?.duration || 0)}</b></div>
+              <div><span>Size</span><b className="mono">{bytes(r.sizeBytes || r.checks?.sizeBytes || 0)}</b></div>
+              <div><span>Checks</span><b data-tone={c.problem ? 'problem' : undefined}>{c.checks}</b></div>
+              <div><span>Frozen</span><b data-tone={c.stuck ? 'problem' : undefined}>{c.frozen}</b></div>
+            </div>
+          </div>
+        )
+      })}
+      {!reports.length && !live.length && <p className="status-line">No renders yet. Pick a format and press Render.</p>}
     </Panel>
   )
 }

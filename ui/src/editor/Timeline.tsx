@@ -1,71 +1,139 @@
-import { useMemo, type MouseEvent } from 'react'
-import type { Project } from '../model/types'
+import { useMemo, useState, type PointerEvent as RPointerEvent } from 'react'
+import type { Timeline as TL, TlRow } from '../model/types'
 import { Button, Panel } from '../parts'
+import { lanes as laneList, localTime, round } from './layout'
+
+export type Edit =
+  | { op: 'move'; ref: string; time: number }
+  | { op: 'trim'; ref: string; duration: number }
+  | { op: 'split'; ref: string; time: number }
+  | { op: 'delete'; ref: string }
+
+const TONES = ['g', 'y', 'b', 'l'] as const
 
 /**
- * One lane per element, read from `data-start` / `data-duration` (spec 03).
- * Cut marks, a beat grid on the music lane, the narration waveform and the
- * playhead. Hand edits go to `POST projects/{id}/timeline`; Split is the one
- * wired here.
+ * The timeline: one lane per track (scenes, captions), then one lane per timed
+ * element inside the selected scene. Drag a clip to move it, drag its right edge
+ * to trim it; Split cuts at the playhead. Every edit runs on the backend
+ * (`hyperframes timeline … --json`), and the file on disk is what is drawn.
  */
-export function Timeline({ project, time, selectedClip, onSeek, onSelectClip, onSplit }: {
-  project: Project
+export function Timeline({ tl, problem, length, time, sceneSrc, selected, busy, onSeek, onSelect, onEdit, onUndo }: {
+  tl: TL | null
+  /** Why the tracks could not be read (no engine yet), if they could not. */
+  problem: string
+  length: number
   time: number
-  selectedClip: string
+  sceneSrc?: string
+  selected: string
+  busy: boolean
   onSeek: (t: number) => void
-  onSelectClip: (id: string, scene?: string) => void
-  onSplit: () => void
+  onSelect: (row: TlRow) => void
+  onEdit: (e: Edit) => void
+  onUndo: () => void
 }) {
-  const L = project.length || 1
+  const L = (tl?.duration ?? 0) || length || 1
   const pct = (s: number) => `${((s / L) * 100).toFixed(3)}%`
+  const lanes = useMemo(() => laneList(tl, sceneSrc), [tl, sceneSrc])
+  const rows = lanes.flatMap((l) => l.rows)
+  const row = rows.find((r) => r.ref === selected) ?? null
+  const [drag, setDrag] = useState<{ ref: string; mode: 'move' | 'trim'; dx: number } | null>(null)
   const ticks = useMemo(() => {
-    const step = L <= 60 ? 6 : L <= 180 ? 15 : 30
+    const step = L <= 20 ? 2 : L <= 60 ? 5 : L <= 180 ? 15 : 30
     return Array.from({ length: Math.floor(L / step) + 1 }, (_, i) => i * step)
   }, [L])
-  const wave = useMemo(() => Array.from({ length: 120 }, (_, i) => Math.abs(Math.sin(i * 0.7) * Math.cos(i * 0.23)) * 0.8 + 0.15), [])
-  const seek = (e: MouseEvent<HTMLDivElement>) => {
+
+  const seek = (e: RPointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('.clip')) return
     const r = e.currentTarget.getBoundingClientRect()
-    onSeek(((e.clientX - r.left) / r.width) * L)
+    onSeek(Math.max(0, Math.min(L, ((e.clientX - r.left) / r.width) * L)))
   }
+
+  /** Drag a clip (move) or its edge (trim); one edit on release. */
+  const grab = (e: RPointerEvent<HTMLElement>, r: TlRow, mode: 'move' | 'trim') => {
+    if (busy || e.button !== 0) return
+    e.stopPropagation()
+    onSelect(r)
+    const lane = (e.currentTarget.closest('.tl-lanes') as HTMLElement).getBoundingClientRect()
+    const x0 = e.clientX
+    let dx = 0
+    const mv = (ev: PointerEvent) => {
+      dx = ((ev.clientX - x0) / lane.width) * L
+      if (mode === 'move') dx = Math.max(-r.absStart, dx)
+      else dx = Math.max(0.1 - r.duration, dx)
+      setDrag({ ref: r.ref, mode, dx })
+    }
+    const up = () => {
+      removeEventListener('pointermove', mv)
+      removeEventListener('pointerup', up)
+      setDrag(null)
+      if (Math.abs(dx) < 0.05) return
+      if (mode === 'move') onEdit({ op: 'move', ref: r.ref, time: localTime(r, r.absStart + dx) })
+      else onEdit({ op: 'trim', ref: r.ref, duration: round(r.duration + dx) })
+    }
+    addEventListener('pointermove', mv)
+    addEventListener('pointerup', up)
+  }
+
+  const inside = row && time > row.absStart + 0.05 && time < row.absEnd - 0.05
   return (
     <Panel as="section" className="tl" aria-label="Timeline">
       <div className="tl-head">
-        <span className="label">Timeline</span><span className="grow" />
-        <Button kind="quiet" icon="cut" onClick={onSplit}>Split</Button>
-        {project.bpm && <span className="faint micro">Music {project.bpm} BPM</span>}
+        <span className="label">Timeline</span>
+        {row && <span className="faint micro mono">{row.ref} · {row.absStart.toFixed(2)}–{row.absEnd.toFixed(2)} s</span>}
+        <span className="grow" />
+        <Button kind="quiet" icon="cut" disabled={!inside || busy} onClick={() => row && onEdit({ op: 'split', ref: row.ref, time: localTime(row, time) })}
+          title={row && !inside ? 'Put the playhead inside the clip' : undefined}>Split</Button>
+        <Button kind="quiet" icon="x" disabled={!row || busy} onClick={() => row && onEdit({ op: 'delete', ref: row.ref })}>Delete</Button>
+        <Button kind="quiet" icon="back" disabled={!tl?.undo || busy} onClick={onUndo}
+          aria-label={tl?.undo ? `Undo ${tl.undo.what}` : 'Undo'}>{tl?.undo ? `Undo ${tl.undo.what}` : 'Undo'}</Button>
       </div>
-      <div className="tl-body">
-        <div className="tl-names"><div className="rul" />{project.tracks.map((t) => <div key={t.name}>{t.name}</div>)}</div>
-        <div className="tl-lanes" onClick={seek}>
-          <div className="ruler" aria-hidden="true">
-            {ticks.map((t) => <span key={t} style={{ left: pct(t) }}>{`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`}</span>)}
+      {problem && !tl ? <p className="status-line" data-tone="problem">{problem}</p> : (
+        <div className="tl-body">
+          <div className="tl-names">
+            <div className="rul" />
+            {lanes.map((l) => <div key={l.key} className={l.inner ? 'inner' : ''} title={l.name}>{l.name}</div>)}
+            {tl?.waveform && <div>Voice</div>}
           </div>
-          {project.tracks.map((t) => (
-            <div key={t.name} className="lane" role="group" aria-label={t.name}>
-              {t.kind === 'music' && project.bpm && (
-                <div className="beats" style={{ backgroundSize: `calc(100% / ${Math.max(1, Math.round((L * project.bpm) / 60 / 2))}) 100%` }} />
-              )}
-              {t.clips.map((c) =>
-                t.kind === 'wave' ? (
-                  <div key={c.id} className="clip c-b" style={{ left: pct(c.start), width: `calc(${pct(c.end - c.start)} - 3px)`, padding: 0 }} aria-label={c.label}>
-                    <div className="wave">{wave.map((v, i) => <i key={i} style={{ height: `${(v * 100).toFixed(0)}%` }} />)}</div>
-                  </div>
-                ) : (
-                  <button key={c.id} type="button" className={`clip c-${c.tone}${c.id === selectedClip ? ' sel' : ''}`}
-                    style={{ left: pct(c.start), width: `calc(${pct(c.end - c.start)} - 3px)` }}
-                    aria-pressed={c.id === selectedClip}
-                    onClick={() => onSelectClip(c.id, c.scene)}>
-                    {c.label}
-                  </button>
-                ),
-              )}
+          <div className="tl-lanes" onPointerDown={seek}>
+            <div className="ruler" aria-hidden="true">
+              {ticks.map((t) => <span key={t} style={{ left: pct(t) }}>{`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`}</span>)}
             </div>
-          ))}
-          {project.cuts.map((c) => <div key={c} className="cut" style={{ left: pct(c) }} />)}
-          <div className="playhead" style={{ left: pct(Math.min(time, L)) }} />
+            {lanes.map((l, li) => (
+              <div key={l.key} className={`lane${l.inner ? ' inner' : ''}`} role="group" aria-label={l.name}>
+                {li === 0 && tl?.beats && (
+                  <div className="beats" aria-hidden="true">{tl.beats.map((b) => <i key={b} style={{ left: pct(b) }} />)}</div>
+                )}
+                {l.rows.map((r, i) => {
+                  const d = drag?.ref === r.ref ? drag : null
+                  const start = r.absStart + (d?.mode === 'move' ? d.dx : 0)
+                  const dur = r.absEnd - r.absStart + (d?.mode === 'trim' ? d.dx : 0)
+                  const tone = l.inner ? 'n' : TONES[i % TONES.length]
+                  return (
+                    <button key={r.ref} type="button"
+                      className={`clip c-${tone}${r.ref === selected ? ' sel' : ''}${d ? ' dragging' : ''}`}
+                      style={{ left: pct(start), width: `calc(${pct(dur)} - 3px)` }}
+                      aria-pressed={r.ref === selected}
+                      aria-label={`${r.label || r.id}, ${r.absStart.toFixed(1)} to ${r.absEnd.toFixed(1)} seconds`}
+                      onClick={() => onSelect(r)}
+                      onKeyDown={(e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && !busy) onEdit({ op: 'delete', ref: r.ref }) }}
+                      onPointerDown={(e) => grab(e, r, 'move')}>
+                      <span className="trunc">{r.label || r.id}</span>
+                      <i className="edge" aria-hidden="true" onPointerDown={(e) => grab(e, r, 'trim')} />
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+            {tl?.waveform && (
+              <div className="lane" aria-label="Voice">
+                <div className="wave">{tl.waveform.map((v, i) => <i key={i} style={{ height: `${Math.round(v * 100)}%` }} />)}</div>
+              </div>
+            )}
+            {(tl?.cuts ?? []).map((c) => <div key={c} className="cut" style={{ left: pct(c) }} />)}
+            <div className="playhead" style={{ left: pct(Math.min(time, L)) }} />
+          </div>
         </div>
-      </div>
+      )}
     </Panel>
   )
 }

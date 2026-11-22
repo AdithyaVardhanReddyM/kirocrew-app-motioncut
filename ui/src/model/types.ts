@@ -53,88 +53,117 @@ export interface StyleSummary {
 
 export type Ratio = '16:9' | '9:16' | '1:1' | '4:5'
 
-export interface Scene {
+// ── spec 03: the editor's wire shapes (design.md "Routes for the UI") ──────
+
+/** A scene mounted in index.html (spec 02 `hosts`). */
+export interface Host {
   id: string
-  text: string
-  /** Seconds. */
-  length: number
-  state: 'ready' | 'building' | 'waiting'
-  /** What the agent is doing on a building scene: "Writing the chart", "Checking". */
-  step?: string
-  still?: string
-  art?: 'title' | 'num' | 'bars' | 'line'
+  src: string
+  start: number
+  duration: number
+}
+
+/** `GET projects/{id}` (spec 02 `projects.read`). */
+export interface ProjectRead {
+  project: { id?: string; title?: string; ratio?: string; style?: string; chat?: { slotKey?: string } | null }
+  duration: number
+  scenes: Host[]
+  sceneFiles: string[]
+  openNotes: Note[]
+}
+
+/** One timed element. `start`/`duration` are in its own file's time; `absStart`/`absEnd` in the film's. */
+export interface TlRow {
+  id: string
+  ref: string
+  kind: string
+  trackKind: string
+  start: number
+  duration: number
+  end: number
+  absStart: number
+  absEnd: number
+  file: string
+  trackIndex: number
+  src: string | null
+  nested: boolean
+  label: string | null
+}
+
+export interface Timeline {
+  duration: number | null
+  tracks: { kind: string; rows: TlRow[] }[]
+  cuts: number[]
+  /** Spec 04 fills these; null until then. */
+  beats: number[] | null
+  waveform: number[] | null
+  undo: { what: string; at: string } | null
 }
 
 export interface Variable {
-  name: string
-  label: string
-  value: string
-  kind: 'color' | 'font'
-}
-
-export type Tone = 'g' | 'y' | 'b' | 'l' | 'n'
-
-export interface Clip {
   id: string
-  start: number
-  end: number
+  type: 'color' | 'number' | 'string' | 'boolean'
   label: string
-  tone: Tone
-  scene?: string
-}
-
-export interface Track {
-  name: string
-  kind: 'clips' | 'wave' | 'music'
-  clips: Clip[]
+  default: string | number | boolean
 }
 
 export interface Note {
   id: string
-  text: string
   /** Seconds into the video. */
-  at: number
-  scene: string
-  /** Spot as percent of the frame. */
-  x: number
-  y: number
-  /** A circled area, as percent of the frame. */
-  drawing?: { x: number; y: number; w: number; h: number }
+  time: number
+  /** Percent of the frame. */
+  spot: { x: number; y: number }
+  circle: { x: number; y: number; r: number } | null
+  text: string
+  /** Project path of the still, once taken. */
+  still: string | null
+  stillJob: string | null
+  status: 'open' | 'done'
+  createdAt: string
+  sentAt: string | null
+  reply: string | null
+  doneAt: string | null
 }
 
 export type RenderFormat = 'mp4' | 'webm' | 'gif' | 'png'
 export type RenderQuality = 'draft' | 'standard' | 'high'
 
-export interface RenderJob {
+/** Spec 02 job state (`jobs/<id>.json`). */
+export interface Job {
   id: string
-  format: RenderFormat
-  quality: RenderQuality
-  fps: 30 | 60
-  state: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
-  progress: number
-  frame?: number
-  frames?: number
-  message: string
-  when?: string
-  report?: { length: string; size: string; checks: string; frozen: string }
+  kind?: string
+  state: 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'unknown'
+  progress?: number
+  message?: string
+  args?: { format?: RenderFormat; quality?: RenderQuality; fps?: number }
+  createdAt?: string
 }
 
-export interface Project {
-  id: string
-  title: string
-  ratio: Ratio
-  style: { id: string; name: string; swatch: string }
-  slotKey?: string
-  /** Seconds. */
-  length: number
-  previewUrl?: string
-  bpm?: number
-  scenes: Scene[]
-  variables: Variable[]
-  element?: { name: string; text: string; start: number; length: number; ease: string }
-  tracks: Track[]
-  cuts: number[]
-  notes: Note[]
-  renders: RenderJob[]
-  saved: boolean
+export interface RenderChecks {
+  duration?: number
+  sizeBytes?: number
+  width?: number
+  height?: number
+  fps?: number
+  hasAudio?: boolean
+  frozen?: { start: number; end: number; duration: number }[]
+  silent?: { start: number; end: number; duration: number }[]
+  maxVolumeDb?: number | null
+  clipped?: boolean
+  error?: string
+}
+
+/** `renders/<n>.report.json` plus its full path. */
+export interface RenderReport {
+  n: number
+  file: string
+  path: string
+  format: RenderFormat
+  quality: RenderQuality
+  fps: number
+  sizeBytes: number
+  duration: number
+  ratio?: string
+  endedAt?: string
+  checks?: RenderChecks
 }

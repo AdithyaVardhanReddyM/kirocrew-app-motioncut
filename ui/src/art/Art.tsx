@@ -5,7 +5,7 @@
  * shortcut: real posters and samples come from spec 05 / 03 files; these go then.
  */
 
-import type { ArtKey, Scene } from '../model/types'
+import type { ArtKey } from '../model/types'
 
 const GREEN = ['#9ED3A3', '#3C6E47']
 const bar = (h: number, i: number) => <i key={i} className="grow-y" style={{ height: `${h}%`, background: i > 3 ? GREEN[1] : GREEN[0] }} />
@@ -68,52 +68,6 @@ export function StyleArt({ art }: { art?: ArtKey }) {
   return (
     <div className="art" style={{ background: '#F6F6F2', color: '#1B1B1B', display: 'grid', placeItems: 'center' }}>
       <div className="mv" style={{ fontFamily: 'Urbanist, sans-serif', fontWeight: 900, fontSize: '2.4em', lineHeight: 1, letterSpacing: -1 }}>BIG</div>
-    </div>
-  )
-}
-
-export function SceneArt({ scene }: { scene: Scene }) {
-  if (scene.still) return <img src={scene.still} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-  switch (scene.art) {
-    case 'title':
-      return (
-        <div className="art" style={{ background: '#FBFAF6' }}>
-          <div style={{ position: 'absolute', left: '12%', top: '30%', width: '70%', height: '14%', background: '#1C1C1C', borderRadius: 2 }} />
-          <div style={{ position: 'absolute', left: '12%', top: '52%', width: '46%', height: '10%', background: '#9ED3A3', borderRadius: 2 }} />
-        </div>
-      )
-    case 'num':
-      return (
-        <div className="art" style={{ background: '#FBFAF6', display: 'grid', placeItems: 'center', fontFamily: 'Urbanist, sans-serif', fontWeight: 900, fontSize: 13, color: '#3C6E47' }}>$0.38</div>
-      )
-    case 'bars':
-      return <Art art="bars" />
-    case 'line':
-      return <Art art="line" />
-    default:
-      return <div className="art" style={{ background: '#FBFAF6' }} />
-  }
-}
-
-/** The preview's stand-in composition (scene 3 of the sample project). */
-export function SampleComposition() {
-  const data: [string, string, number][] = [['2010', '$2.10', 92], ['2012', '$1.40', 66], ['2014', '$0.38', 34], ['2016', '$0.30', 27], ['2018', '$0.24', 22], ['2020', '$0.20', 18]]
-  const u = (n: number) => `${n}cqw`
-  return (
-    <div style={{ position: 'absolute', inset: 0, padding: `${u(9)} ${u(9)} ${u(7)}`, background: '#FBFAF6', color: '#1C1C1C' }}>
-      <div style={{ font: `800 ${u(2.2)}/1 Urbanist, sans-serif`, letterSpacing: u(0.2), color: '#3C6E47' }}>SOLAR · 2010 TO 2020</div>
-      <h3 style={{ font: `900 ${u(4.6)}/1.05 Urbanist, sans-serif`, margin: `${u(1.2)} 0 0`, letterSpacing: u(-0.1), maxWidth: '70%' }}>
-        The price of a watt fell every single year.
-      </h3>
-      <div style={{ position: 'absolute', left: u(9), right: u(9), bottom: u(9), height: u(22), display: 'flex', alignItems: 'flex-end', gap: u(2.4) }}>
-        {data.map(([y, v, h], i) => (
-          <div key={y} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(0.8), height: '100%', justifyContent: 'flex-end' }}>
-            <span style={{ font: `800 ${u(1.7)}/1 Urbanist, sans-serif` }}>{v}</span>
-            <i style={{ display: 'block', width: '100%', height: `${h}%`, borderRadius: `${u(0.6)} ${u(0.6)} 0 0`, background: i >= 4 ? '#3C6E47' : '#9ED3A3' }} />
-            <b style={{ font: `700 ${u(1.6)}/1 Urbanist, sans-serif`, color: '#555' }}>{y}</b>
-          </div>
-        ))}
-      </div>
     </div>
   )
 }
