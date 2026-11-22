@@ -34,11 +34,14 @@ from . import paths as _paths  # noqa: E402
 from . import project_jobs as _project_jobs  # noqa: E402
 from .runner import FileKinds as _FileKinds  # noqa: E402
 from .runner import Runner as _Runner  # noqa: E402
+from . import voice_jobs as _voice_jobs  # noqa: E402 - 04-voice-music
 
 #: kind -> (runner, lane) for jobs started by a request file. Each spec adds its own.
 FILE_KINDS: _FileKinds = {
     # ── 02-agents-mcp-jobs ──
     **_project_jobs.KINDS,
+    # ── 04-voice-music ──
+    **_voice_jobs.KINDS,
 }
 
 _state: dict[str, Any] = {"running": False, "job_sdk": False}

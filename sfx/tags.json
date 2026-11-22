@@ -1,0 +1,110 @@
+{
+  "items": [
+    {
+      "file": "whoosh.wav",
+      "title": "whoosh",
+      "tags": [
+        "whoosh",
+        "swoosh",
+        "transition",
+        "swipe",
+        "fast"
+      ],
+      "length": 0.6,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "whoosh-out.wav",
+      "title": "whoosh-out",
+      "tags": [
+        "whoosh",
+        "out",
+        "exit",
+        "transition",
+        "swipe"
+      ],
+      "length": 0.5,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "click.wav",
+      "title": "click",
+      "tags": [
+        "click",
+        "tap",
+        "button",
+        "ui"
+      ],
+      "length": 0.05,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "tick.wav",
+      "title": "tick",
+      "tags": [
+        "tick",
+        "count",
+        "counter",
+        "clock",
+        "number"
+      ],
+      "length": 0.03,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "pop.wav",
+      "title": "pop",
+      "tags": [
+        "pop",
+        "appear",
+        "bubble",
+        "icon",
+        "in"
+      ],
+      "length": 0.12,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ding.wav",
+      "title": "ding",
+      "tags": [
+        "ding",
+        "bell",
+        "success",
+        "done",
+        "notify",
+        "chime"
+      ],
+      "length": 1.2,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thud.wav",
+      "title": "thud",
+      "tags": [
+        "thud",
+        "impact",
+        "hit",
+        "drop",
+        "land",
+        "big"
+      ],
+      "length": 0.35,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "rise.wav",
+      "title": "rise",
+      "tags": [
+        "rise",
+        "riser",
+        "build",
+        "up",
+        "reveal",
+        "tension"
+      ],
+      "length": 1.0,
+      "license": "CC0-1.0"
+    }
+  ]
+}

@@ -49,9 +49,18 @@ new scenes with `block_add` and remove the hosts you do not need.
 | Gate | `check(project)`, `snapshot(project, at=[...])` |
 | Ship | `render_start(project, quality)`, `render_status(project, job)` |
 | Notes | `notes_open(project)`, `note_done(project, id, reply)` |
+| Sound | `voice_list(project)`, `narrate(project, scene, text)`, `music_pick(project, mood)`, `music_make(project, prompt, confirmed)`, `sfx_make(project, prompt)` |
 
-Voice, music, sound and style learning tools answer "Not set up yet" in this
-version. Make text-only videos.
+Sound rules:
+
+- Narrate one scene per call. A changed line re-voices that scene only.
+- Before narrating a whole video, tell the user the total character count.
+- `narrate` writes `audio/narration/<scene>.words.json`; feed its words to captions.
+- `music_make` spends ElevenLabs credits: ask the user, then pass `confirmed: true`.
+- Each sound tool returns an `<audio>` clip tag; mount it in `index.html` with `file_edit`.
+- A tool that says a provider is Off: make the video without that sound.
+
+Style learning tools answer "Not set up yet" in this version.
 
 ## References
 
