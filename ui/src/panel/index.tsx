@@ -1,21 +1,26 @@
 /**
- * The chat side-panel tab bundle (`dist/panel.mjs`). Spec 07 fills it with this
- * chat's preview, scene list, notes and Render; until then it shows the empty
- * state, on the same parts and theme as the page.
+ * The chat side-panel tab bundle (`dist/panel.mjs`): this chat's video (spec 07),
+ * on the same parts and theme as the page.
  */
 
-import { useAppApi } from '@kirocrew/app-sdk'
+import { useAppApi, useAppInfo, useChatLauncher } from '@kirocrew/app-sdk'
 import { setTransport } from '../model/api'
-import { EmptyState } from '../parts'
 import { ensureStyles, useMcTheme } from '../theme/useMcTheme'
+import { VideoTab } from './VideoTab'
 
 export default function MotioncutPanel() {
   setTransport(useAppApi())
   ensureStyles()
   const mode = useMcTheme()
+  const info = useAppInfo()
+  const { openChat } = useChatLauncher()
+  const key = info.session?.sessionKey
+  // No session means a routed page, not a panel tab: the tab body stays hidden.
+  if (!key) return null
   return (
     <div className="mc panel-tab" data-theme={mode}>
-      <EmptyState title="No video in this chat yet" text="Start one from Motioncut. Its preview and scenes show up here." />
+      <VideoTab sessionKey={key} active={info.active}
+        onStart={() => openChat({ slotKey: key, message: 'Make a short explainer video about ', autoSend: false })} />
     </div>
   )
 }

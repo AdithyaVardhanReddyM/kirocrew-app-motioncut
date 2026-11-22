@@ -14,12 +14,19 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 const STARTER = here('../styles/desk-notes/starter')
 const STYLE = here('../styles/desk-notes')
 const SAMPLE = here('../samples/hello')
+// Style drafts (ids "draft-…") preview the Kinetic Type starter; their reference stills are frames of its sample.
+const DRAFT = here('../styles/kinetic-type/starter')
+const DRAFT_STYLE = here('../styles/kinetic-type')
+const STILLS = here('./harness/stills')
+const FONTS = here('../fonts')
+// The app copies a style's font into the project's assets/fonts/ (styles_user.write_tokens).
+const font = (rel: string) => { const m = /^assets\/fonts\/(([\w-]+)\.woff2)$/.exec(rel); return m ? inside(FONTS, `${m[2]}/${m[1]}`) : null }
 const ENGINE = process.env.MC_ENGINE ?? here('../../../motioncut-spike/engine')
 const PLAYER: Record<string, string> = {
   'hyperframes-player.js': '@hyperframes/player/dist/hyperframes-player.global.js',
   'hyperframe.runtime.iife.js': '@hyperframes/core/dist/hyperframe.runtime.iife.js',
 }
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4' }
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.jpg': 'image/jpeg' }
 
 // The same shim the app's file route adds (backend/editor_routes.py TIMELINES_SHIM).
 const withTimelines = (html: string) => html.replace(/<head([^>]*)>/i, '<head$1><script>window.__timelines = window.__timelines || {};</script>')
@@ -36,11 +43,14 @@ function projectFiles(): Plugin {
       server.middlewares.use((req, res, next) => {
         const url = (req.url ?? '').split('?')[0]
         let file: string | null = null
-        const f = /^\/api\/apps\/motioncut\/projects\/[^/]+\/files\/(.+)$/.exec(url)
-        if (f) file = inside(STARTER, f[1]) ?? inside(STYLE, f[1]) ?? inside(SAMPLE, f[1])
+        const f = /^\/api\/apps\/motioncut\/projects\/([^/]+)\/files\/(.+)$/.exec(url)?.slice(1)
+        if (f && f[0].startsWith('draft-')) file = inside(DRAFT, f[1]) ?? inside(DRAFT_STYLE, f[1]) ?? font(f[1]) ?? inside(SAMPLE, f[1])
+        else if (f) file = inside(STARTER, f[1]) ?? inside(STYLE, f[1]) ?? font(f[1]) ?? inside(SAMPLE, f[1])
+        const st = /^\/api\/apps\/motioncut\/styles\/learn\/[^/]+\/stills\/([\w.-]+)$/.exec(url)
+        if (st) file = inside(STILLS, st[1])
         const p = /^\/api\/apps\/motioncut\/player\/([\w.-]+)$/.exec(url)
         if (p && PLAYER[p[1]]) file = inside(join(ENGINE, 'node_modules'), PLAYER[p[1]])
-        if (!f && !p) return next()
+        if (!f && !p && !st) return next()
         if (!file) { res.statusCode = 404; res.end('not found'); return }
         res.setHeader('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream')
         res.setHeader('Cache-Control', 'no-store')

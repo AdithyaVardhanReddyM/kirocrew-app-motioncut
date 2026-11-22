@@ -167,3 +167,90 @@ export interface RenderReport {
   endedAt?: string
   checks?: RenderChecks
 }
+
+// ── spec 04: Settings → Voice and music (design.md "Screen contract") ──────
+
+export type Narration = 'local' | 'elevenlabs' | 'off'
+export type MusicSource = 'library' | 'elevenlabs' | 'off'
+
+export interface VoiceSettings {
+  narration: Narration
+  music: MusicSource
+  sfx: MusicSource
+  localVoice: string
+  elevenlabsVoice: string
+  /** 0.7 to 1.2. */
+  speed: number
+  /** 0 to 1. */
+  stability: number
+  musicFolder: string
+}
+
+export interface VoiceSettingsRead {
+  settings: VoiceSettings
+  choices: Record<'narration' | 'music' | 'sfx', string[]>
+  /** Whether a key is saved. The key itself never comes back. */
+  elevenlabs: { hasKey: boolean; canSave: boolean; reason: string }
+  musicNote: string
+}
+
+export interface Voice {
+  id: string
+  name: string
+  preview: string
+}
+
+export interface KeyCheck {
+  ok: boolean
+  plan: string
+  charsLeft: number
+}
+
+// ── spec 06: Learn a style (design.md "Screen contract") ───────────────────
+
+/** The parts of `tokens.json` the token editor writes. Everything else passes through. */
+export interface StyleTokens {
+  id?: string
+  name?: string
+  palette?: Record<string, string | string[]>
+  type?: { display?: { family?: string; weight?: number }; body?: { family?: string; weight?: number } }
+  motion?: { ease_out?: string; energy?: number; shot_len?: number; stagger?: number }
+  shape?: { radius?: number }
+  measured?: string[]
+  [k: string]: unknown
+}
+
+/** A partial `tokens.json`: objects merge, lists replace. */
+export type TokenPatch = Record<string, unknown>
+
+export interface DraftJob {
+  id: string
+  kind: string
+  state: Job['state']
+  progress?: number
+  message?: string
+}
+
+export interface DraftView {
+  draft: { id: string; title: string; chat?: { slotKey?: string } | null; from?: string; reference?: string; saved?: string | null; hasVideo: boolean }
+  tokens: StyleTokens
+  analysis: {
+    size?: (number | null)[]
+    fps?: number | null
+    duration?: number | null
+    shots?: number
+    shotSeconds?: { mean: number; median: number; min: number; max: number } | null
+    cutsPerMinute?: number | null
+    palette?: (string | { hex?: string; share?: number })[]
+    eases?: string[]
+    bpm?: number | null
+    wpm?: number | null
+  } | null
+  analysisErrors: unknown
+  stills: { file: string; time: number }[]
+  contact: boolean
+  analyzeJob: DraftJob | null
+  compareJob: DraftJob | null
+  compare: string[]
+  changed: number
+}

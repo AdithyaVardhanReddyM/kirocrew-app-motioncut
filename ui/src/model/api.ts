@@ -12,7 +12,8 @@
 import type { AppApi } from '@kirocrew/app-sdk'
 import { BUILTIN_STYLE_IDS, FAKE_PROJECTS, FAKE_SETUP_BUSY, FAKE_STYLES } from './fake'
 import type {
-  Host, Job, Note, ProjectRead, ProjectSummary, Ratio, RenderFormat, RenderQuality, RenderReport, SetupStatus, StyleSummary, Timeline, Variable,
+  DraftView, Host, Job, KeyCheck, Note, ProjectRead, ProjectSummary, Ratio, RenderFormat, RenderQuality, RenderReport, SetupStatus, StyleSummary,
+  StyleTokens, Timeline, TokenPatch, Variable, Voice, VoiceSettings, VoiceSettingsRead,
 } from './types'
 
 export const API_BASE = '/api/apps/motioncut'
@@ -239,6 +240,52 @@ export const editor = {
     const r = await transport.raw(fileUrl(id, rel))
     return r.text()
   },
+}
+
+// ── spec 04: voice and music settings ──────────────────────────────────────
+
+export const voice = {
+  read: () => send<VoiceSettingsRead>('GET', '/settings/voice'),
+  save: (changes: Partial<VoiceSettings>) => send<{ settings: VoiceSettings }>('PUT', '/settings/voice', changes),
+  voices: (provider: 'local' | 'elevenlabs') =>
+    send<{ provider: string; default: string; voices: Voice[] }>('GET', `/settings/voice/voices?provider=${provider}`),
+  /** The key goes in once; no answer ever carries it back. */
+  saveKey: (key: string) => send<KeyCheck>('POST', '/settings/elevenlabs/key', { key }),
+  removeKey: () => send<{ ok: boolean }>('DELETE', '/settings/elevenlabs/key'),
+  testKey: () => send<KeyCheck>('POST', '/settings/elevenlabs/test'),
+}
+
+// ── spec 06: learn a style ─────────────────────────────────────────────────
+
+const draftAt = (id: string) => `/styles/learn/${encodeURIComponent(id)}`
+
+export const learn = {
+  /** Upload the dropped file (multipart field `video`). */
+  drop: async (file: File): Promise<DraftView & { job: string }> => {
+    if (fakeMode && fakeRoute) return send('POST', '/styles/learn', { name: file.name })
+    const form = new FormData()
+    form.append('video', file, file.name)
+    return call('/styles/learn', { method: 'POST', body: form })
+  },
+  dropPath: (path: string) => send<DraftView & { job: string }>('POST', '/styles/learn', { path }),
+  create: (from?: string, title?: string) => send<DraftView>('POST', '/styles/learn/new', { ...(from ? { from } : {}), ...(title ? { title } : {}) }),
+  fonts: () => send<{ fonts: { family: string; file: string; weights: string }[]; eases: string[] }>('GET', '/styles/learn/fonts'),
+  read: (id: string) => send<DraftView>('GET', draftAt(id)),
+  tokens: (id: string, tokens: TokenPatch) => send<{ tokens: StyleTokens; changed: number }>('PUT', `${draftAt(id)}/tokens`, { tokens }),
+  analyze: (id: string) => send<{ job: string }>('POST', `${draftAt(id)}/analyze`),
+  compare: (id: string) => send<{ job: string }>('POST', `${draftAt(id)}/compare`, {}),
+  save: (id: string, name: string, keepVideo: boolean) =>
+    send<{ style: { id: string; name: string } }>('POST', `${draftAt(id)}/save`, { name, keepVideo }),
+  deleteVideo: (id: string) => send<{ deleted: boolean }>('DELETE', `${draftAt(id)}/video`),
+  deleteStyle: (id: string) => send<{ deleted: string }>('DELETE', `/styles/mine/${encodeURIComponent(id)}`),
+  stillUrl: (id: string, name: string) => `${API_BASE}${draftAt(id)}/stills/${encodeURIComponent(name)}`,
+  setChat: (id: string, slotKey: string, agent: string) => send<unknown>('PUT', `${at(id)}/chat`, { slotKey, agent }),
+}
+
+// ── spec 07: the chat's Video tab ──────────────────────────────────────────
+
+export const panel = {
+  byChat: (slotKey: string) => send<{ project: ProjectRead | null }>('GET', `/projects/by-chat/${encodeURIComponent(slotKey)}`),
 }
 
 // ── spec 05: styles ────────────────────────────────────────────────────────

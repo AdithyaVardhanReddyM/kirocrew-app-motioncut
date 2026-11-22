@@ -69,7 +69,9 @@ export const Preview = forwardRef<PlayerHandle, {
   onDuration: (d: number) => void
   onPin: (d: Draft) => void
   onNote: (n: Note) => void
-}>(function Preview({ src, ratio, guide, time, length, playing, notes, draft, tool, onTool, onTime, onPlaying, onDuration, onPin, onNote }, ref) {
+  /** Comment and Draw; off for the live style sample and the chat tab. */
+  tools?: boolean
+}>(function Preview({ src, ratio, guide, time, length, playing, notes, draft, tool, onTool, onTime, onPlaying, onDuration, onPin, onNote, tools = true }, ref) {
   const frame = useRef<HTMLDivElement>(null)
   const player = useRef<PlayerEl | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading')
@@ -199,10 +201,10 @@ export const Preview = forwardRef<PlayerHandle, {
           }}>
           <i style={{ width: `${p}%` }} />
         </div>
-        <div className="tools">
+        {tools && <div className="tools">
           <Button kind="quiet" icon="pin" aria-pressed={tool === 'comment'} onClick={() => onTool(tool === 'comment' ? 'none' : 'comment')}><span>Comment</span></Button>
           <Button kind="quiet" icon="pen" aria-pressed={tool === 'draw'} onClick={() => onTool(tool === 'draw' ? 'none' : 'draw')}><span>Draw</span></Button>
-        </div>
+        </div>}
       </div>
     </Panel>
   )
