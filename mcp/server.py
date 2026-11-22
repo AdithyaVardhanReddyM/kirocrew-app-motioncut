@@ -28,7 +28,7 @@ APP_ROOT = Path(__file__).resolve().parent.parent
 if str(APP_ROOT) not in sys.path:  # Kiro Crew starts us isolated (-I): no script dir on sys.path
     sys.path.insert(0, str(APP_ROOT))
 
-from backend import blocks, job_files, lint, projects, safe_path, styles  # noqa: E402
+from backend import blocks, job_files, lint, projects, safe_path, styles, styles_user  # noqa: E402
 
 SERVER_NAME = "motioncut"
 SERVER_VERSION = "0.0.1"
@@ -48,6 +48,8 @@ class ToolError(Exception):
 class Context:
     def __init__(self, data: Path | None) -> None:
         self.data = data
+        if data is not None:
+            styles_user.use_data(data)  # saved styles show in style_list and project_create
 
     @property
     def projects(self) -> Path:
@@ -304,11 +306,97 @@ def _voice(kind: str, keys: tuple[str, ...]) -> Callable[[Context, dict[str, Any
     return tool
 
 
-def _later(spec: str) -> Callable[[Context, dict[str, Any]], Content]:
-    def tool(ctx: Context, a: dict[str, Any]) -> Content:  # noqa: ARG001
-        raise ToolError(f"Not set up yet: this tool arrives with Motioncut's {spec}. Make the video without it.")
+# ── 06-learn-style ──────────────────────────────────────────────────────────
 
-    return tool
+
+def _data(ctx: Context) -> Path:
+    if ctx.data is None:
+        raise ToolError("Motioncut was started without its data folder (--data)")
+    return ctx.data
+
+
+def _draft(ctx: Context, a: dict[str, Any]) -> Path:
+    try:
+        return styles_user.draft(_data(ctx), str(a.get("draft") or ""))
+    except safe_path.PathRefused as exc:
+        raise ToolError(f"{exc}. Call style_draft first, or use the draft id the page gave you.") from None
+
+
+def _image(path: Path) -> dict[str, Any]:
+    mime = "image/jpeg" if path.suffix.lower() == ".jpg" else "image/png"
+    return {"type": "image", "mimeType": mime, "data": base64.b64encode(path.read_bytes()).decode("ascii")}
+
+
+def t_style_draft(ctx: Context, a: dict[str, Any]) -> Content:
+    data = _data(ctx)
+    try:
+        info = styles_user.create_draft(data, str(a.get("from") or ""), str(a.get("title") or "New style")[:80])
+        if a.get("video"):
+            styles_user.attach_video(data, info["id"], Path(str(a["video"])).expanduser())
+    except (ValueError, safe_path.PathRefused) as exc:
+        raise ToolError(f"{exc}. The user can drop the video on the Learn a style page instead.") from None
+    except OSError:
+        raise ToolError("Motioncut could not read that file from here. Ask the user to drop it on the "
+                        "Learn a style page.") from None
+    project = ctx.project(info["id"])
+    return text({"draft": info["id"], "from": info["styleDraft"]["from"],
+                 "video": bool(a.get("video")), "tokens": styles_user.draft_tokens(project),
+                 "next": "style_analyze if there is a video; else ask about the look and call style_tokens."})
+
+
+def t_style_analyze(ctx: Context, a: dict[str, Any]) -> Content:
+    project = _draft(ctx, a)
+    data = _data(ctx)
+    refs = styles_user.refs_dir(data, project.name)
+    done = job_files.read_json(refs / "analysis.json")
+    if not isinstance(done, dict) or a.get("again"):
+        if styles_user.reference_video(data, project.name) is None:
+            raise ToolError("This draft has no video. Ask the user to drop one on the Learn a style page.")
+        state = _wait(project, "style_analyze", {}, WAIT)
+        _failed(state)
+        if state.get("state") != "done":
+            return text(f"style_analyze is still running as job {state['id']}; call style_analyze again "
+                        "in a minute (without again).")
+        done = job_files.read_json(refs / "analysis.json") or {}
+    out = text({"draft": project.name, "measured": done.get("derived"), "errors": done.get("errors"),
+                "stills": done.get("stills"), "next": "Read the stills, then write style.md and style_tokens."})
+    for path in [refs / "contact.png", *sorted((refs / "frames").glob("ref-*.png"))[:4]]:
+        if path.is_file():
+            out.append(_image(path))
+    return out
+
+
+def t_style_tokens(ctx: Context, a: dict[str, Any]) -> Content:
+    project = _draft(ctx, a)
+    try:
+        tokens = styles_user.write_tokens(_data(ctx), project.name, a.get("tokens") or {})
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
+    return text({"draft": project.name, "tokens": tokens, "next": "The sample in the draft project now "
+                 "uses these tokens. snapshot or style_compare to look."})
+
+
+def t_style_compare(ctx: Context, a: dict[str, Any]) -> Content:
+    project = _draft(ctx, a)
+    state = _wait(project, "style_compare", {"at": a.get("at")}, WAIT)
+    _failed(state)
+    if state.get("state") != "done":
+        return text(f"style_compare is still running as job {state['id']}; try again in a minute.")
+    r = state.get("result") or {}
+    out = text({"times": r.get("times"), "files": r.get("files")})
+    for rel in (r.get("sheets") or r.get("files") or [])[:3]:
+        out.append(_image(safe_path.inside(project, str(rel))))
+    return out
+
+
+def t_style_save(ctx: Context, a: dict[str, Any]) -> Content:
+    project = _draft(ctx, a)
+    try:
+        saved = styles_user.save(_data(ctx), project.name, str(a.get("name") or ""), str(a.get("summary") or ""),
+                                 bool(a.get("keepVideo")))
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
+    return text({**saved, "next": "Saved. It is in style_list now; project_create can use it."})
 
 
 # ── tool table ──────────────────────────────────────────────────────────────
@@ -370,8 +458,31 @@ TOOLS: dict[str, tuple[str, dict[str, Any], Callable[[Context, dict[str, Any]], 
     "note_done": ("Mark a note done with a one-line reply.",
                   _schema({**_P, "id": {"type": "string"}, "reply": {"type": "string"}}, ["project", "id", "reply"]),
                   t_note_done),
-    "style_analyze": ("Not set up yet (learn a style).", _schema({}, []), _later("Learn a style")),
-    "style_save": ("Not set up yet (learn a style).", _schema({}, []), _later("Learn a style")),
+    "style_draft": (
+        "Start a style draft (a scratch project for the sample) from a style, optionally with a local video file.",
+        _schema({"from": {"type": "string", "description": "Style id to start from (Duplicate)"},
+                 "title": {"type": "string"},
+                 "video": {"type": "string", "description": "Absolute path of the user's own video file"}}, []),
+        t_style_draft),
+    "style_analyze": (
+        "Measure the draft's reference video (no model): cuts, shot lengths, colours by area, look, moves, "
+        "beats, loudness, speech pace. Returns the numbers and stills.",
+        _schema({"draft": {"type": "string"}, "again": {"type": "boolean"}}, ["draft"]), t_style_analyze),
+    "style_tokens": (
+        "Change the draft's tokens.json (send only the values to change). Checked against the style format; "
+        "the sample updates live.",
+        _schema({"draft": {"type": "string"}, "tokens": {"type": "object"}}, ["draft", "tokens"]),
+        t_style_tokens),
+    "style_compare": (
+        "Stills of the draft's sample next to the original video at the same seconds (snapshot --against).",
+        _schema({"draft": {"type": "string"}, "at": {"type": "array", "items": {"type": "number"}}}, ["draft"]),
+        t_style_compare),
+    "style_save": (
+        "Save the draft as a new style. Name it by its look, never after a creator, channel or brand. "
+        "Drops the video unless keepVideo.",
+        _schema({"draft": {"type": "string"}, "name": {"type": "string"}, "summary": {"type": "string"},
+                 "keepVideo": {"type": "boolean"}}, ["draft", "name"]),
+        t_style_save),
     "voice_list": (
         "The narration voices of the provider set in Settings (or `provider`), and the default.",
         _schema({**_P, "provider": {"type": "string", "enum": ["local", "elevenlabs"]}}, ["project"]),

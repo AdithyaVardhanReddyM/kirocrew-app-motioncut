@@ -244,7 +244,7 @@ def list_all(projects_root: Path) -> list[dict[str, Any]]:
     if not projects_root.is_dir():
         return []
     cards = [card(p.parent) for p in projects_root.glob("*/project.json")
-             if safe_path.PROJECT_ID.match(p.parent.name)]
+             if safe_path.PROJECT_ID.match(p.parent.name) and "styleDraft" not in meta(p.parent)]
     return sorted(cards, key=lambda c: str(c["updatedAt"]), reverse=True)
 
 
