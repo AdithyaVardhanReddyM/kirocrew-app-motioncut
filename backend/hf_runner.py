@@ -147,11 +147,13 @@ def run(
     on_progress: Callable[[float], None] | None = None,
     timeout: float = 1800,
     chrome: bool = False,
+    ok_codes: tuple[int, ...] = (0,),
 ) -> str:
     """Run ``hyperframes <args>``; its output on success, :class:`Refusal` otherwise.
 
     *chrome* marks a run that opens Chrome (render, snapshot, check): it gets the
-    sandbox fallback and the web-URL refusal. BLOCKING.
+    sandbox fallback and the web-URL refusal. *ok_codes* are exit codes that still
+    count as a finished run (``check`` exits 1 when it has findings). BLOCKING.
     """
     entry = paths.hyperframes_entry()
     if not entry.is_file():
@@ -185,11 +187,12 @@ def run(
                 timeout=timeout,
                 on_line=line,
             )
-            if code == 0:
+            sandbox_failed = chrome and not off and needs_chrome_sandbox_off(text)
+            if code == 0 or (code in ok_codes and not sandbox_failed):
                 if off:
                     _sandbox_off.set()
                 return text
-            if not (chrome and not off and needs_chrome_sandbox_off(text)):
+            if not sandbox_failed:
                 break
         raise Refusal(reason(text))
     finally:

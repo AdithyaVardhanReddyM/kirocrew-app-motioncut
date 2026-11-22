@@ -23,7 +23,14 @@ Source: `docs/PLAN.md` ("Agents", "Agent tools", "Projects on disk", "Jobs"), 20
 
 ## Confirmed
 
-_Empty until task 1._
+From the installed Kiro Crew source and an end-to-end run on this Mac (2026-11-23):
+
+- A bare `python` launcher with a relative `mcp/server.py` is rewritten to the app's absolute script and started isolated (`-I`), so the server puts the app root on `sys.path` itself (`kiro_crew/apps/bridges_mcp.py` `_resolve_app_launcher_arg`).
+- `{APP_ROOT}` and `{APP_DATA}` render in agent files (`apps/agent_template_values.py`); the server gets its data folder as `--data {APP_DATA}`.
+- The tool server is standard library only (newline-delimited JSON-RPC), so there is **no root `requirements.txt`** and no pip install into the gateway.
+- `styles/plain/` is dropped: spec 05 part A's presets (`styles/<id>/starter/`) are the starters; `project_create` defaults to `plain` if one ever exists, else the first style.
+- End to end, with the real `kiro_crew.sandbox` strict spawn: `project_create` → `file_write` → `block_add` → `check` (15 s) → `snapshot` (3 stills, 2.5 s) → `render_start` (28 s draft MP4 in 12 s, h264 1920x1080, 840 frames).
+- Still open: the server starting live inside Kiro Crew, `secrets/` hidden from it, `createChat({ slotKey })`, Windows.
 
 ## Where each tool runs
 

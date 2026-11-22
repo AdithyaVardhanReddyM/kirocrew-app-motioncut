@@ -24,7 +24,9 @@ from .setup import routes as _setup_routes  # noqa: E402 - kept inside this sect
 ENGINE_ROUTES: tuple[tuple[str, str, _Handler], ...] = _setup_routes.ROUTES
 
 # ── 02-agents-mcp-jobs: /projects, /projects/{project_id}, /jobs/* ──────────
-PROJECT_ROUTES: tuple[tuple[str, str, _Handler], ...] = ()
+from . import project_routes as _project_routes  # noqa: E402 - kept inside this section
+
+PROJECT_ROUTES: tuple[tuple[str, str, _Handler], ...] = _project_routes.ROUTES
 
 # ── 03-editor: /projects/{project_id}/files/..., /timeline, /notes, /render ─
 EDITOR_ROUTES: tuple[tuple[str, str, _Handler], ...] = ()
