@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- Motioncut gallery sample for the "Data Story" style: a 5 s loop built from this style's
+     starter scenes (compositions/ is copied from ../starter at render time) on neutral content.
+     Render with scripts/render_samples.py. -->
+<html lang="en" data-composition-variables='[
+  {"id": "mc-bg", "type": "color", "label": "Colour: bg", "default": "#fbfaf6"},
+  {"id": "mc-surface", "type": "color", "label": "Colour: surface", "default": "#ffffff"},
+  {"id": "mc-text", "type": "color", "label": "Colour: text", "default": "#17202b"},
+  {"id": "mc-muted", "type": "color", "label": "Colour: muted", "default": "#68717d"},
+  {"id": "mc-line", "type": "color", "label": "Colour: line", "default": "#e4e2da"},
+  {"id": "mc-accent", "type": "color", "label": "Colour: accent", "default": "#1f6fd1"},
+  {"id": "mc-on-accent", "type": "color", "label": "Colour: on accent", "default": "#ffffff"},
+  {"id": "mc-highlight", "type": "color", "label": "Colour: highlight", "default": "#f5c451"},
+  {"id": "mc-on-highlight", "type": "color", "label": "Colour: on highlight", "default": "#17202b"},
+  {"id": "mc-series-1", "type": "color", "label": "Chart series 1", "default": "#1f6fd1"},
+  {"id": "mc-series-2", "type": "color", "label": "Chart series 2", "default": "#f0a830"},
+  {"id": "mc-series-3", "type": "color", "label": "Chart series 3", "default": "#3aa57a"},
+  {"id": "mc-series-4", "type": "color", "label": "Chart series 4", "default": "#7b8a9e"},
+  {"id": "mc-series-5", "type": "color", "label": "Chart series 5", "default": "#9fc3ee"},
+  {"id": "mc-series-6", "type": "color", "label": "Chart series 6", "default": "#d8dde4"},
+  {"id": "mc-font-display", "type": "string", "label": "Display font", "default": "\"Sora\", sans-serif"},
+  {"id": "mc-font-body", "type": "string", "label": "Body font", "default": "\"Inter\", sans-serif"},
+  {"id": "mc-weight-display", "type": "number", "label": "Display weight", "default": 700},
+  {"id": "mc-weight-body", "type": "number", "label": "Body weight", "default": 450},
+  {"id": "mc-case", "type": "string", "label": "Display case", "default": "none"},
+  {"id": "mc-tracking", "type": "number", "label": "Display tracking (em)", "default": -0.025},
+  {"id": "mc-size-display", "type": "number", "label": "Size: display (px)", "default": 108},
+  {"id": "mc-size-title", "type": "number", "label": "Size: title (px)", "default": 58},
+  {"id": "mc-size-body", "type": "number", "label": "Size: body (px)", "default": 34},
+  {"id": "mc-size-caption", "type": "number", "label": "Size: caption (px)", "default": 40},
+  {"id": "mc-size-figure", "type": "number", "label": "Size: figure (px)", "default": 270},
+  {"id": "mc-margin", "type": "number", "label": "Margin (px)", "default": 132},
+  {"id": "mc-text-max", "type": "number", "label": "Text width (% of frame)", "default": 64},
+  {"id": "mc-radius", "type": "number", "label": "Corner radius (px)", "default": 10},
+  {"id": "mc-stroke", "type": "number", "label": "Card border (px)", "default": 1},
+  {"id": "mc-shadow", "type": "string", "label": "Card shadow (CSS)", "default": "none"},
+  {"id": "mc-enter", "type": "string", "label": "Enter", "default": "rise"},
+  {"id": "mc-exit", "type": "string", "label": "Exit", "default": "fade"},
+  {"id": "mc-ease-in", "type": "string", "label": "Ease in (GSAP)", "default": "power2.in"},
+  {"id": "mc-ease-out", "type": "string", "label": "Ease out (GSAP)", "default": "power2.out"},
+  {"id": "mc-energy", "type": "number", "label": "Motion energy (0-1)", "default": 0.4},
+  {"id": "mc-stagger", "type": "number", "label": "Stagger (s)", "default": 0.1},
+  {"id": "mc-shot-len", "type": "number", "label": "Typical shot (s)", "default": 5},
+  {"id": "mc-hold", "type": "number", "label": "Hold before a cut (s)", "default": 1.2},
+  {"id": "mc-captions", "type": "boolean", "label": "Captions on", "default": true},
+  {"id": "mc-caption-position", "type": "string", "label": "Caption position", "default": "top"},
+  {"id": "mc-caption-style", "type": "string", "label": "Caption look", "default": "plain"},
+  {"id": "mc-wpm", "type": "number", "label": "Narration pace (wpm)", "default": 145}
+]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="assets/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Sora"; src: url("assets/fonts/Sora.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
+      @font-face { font-family: "Inter"; src: url("assets/fonts/Inter.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--mc-bg);
+        font-family: var(--mc-font-body); color: var(--mc-text); -webkit-font-smoothing: antialiased; }
+      #ds-grid { position: absolute; inset: 0; opacity: 0.55;
+        background-image: linear-gradient(var(--mc-line) 1px, transparent 1px), linear-gradient(90deg, var(--mc-line) 1px, transparent 1px);
+        background-size: 160px 160px; background-position: -1px -1px; }
+      #ds-rule { position: absolute; left: 0; right: 0; top: 0; height: 10px; background: var(--mc-accent); transform-origin: left center; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="5" data-width="1920" data-height="1080">
+      <div id="ds-grid" data-layout-ignore></div>
+      <div id="ds-rule" data-layout-ignore></div>
+      <div id="race" data-composition-id="race" data-composition-src="compositions/race.html"
+        data-variable-values='{"title": "Busiest hour of the day", "race": "true", "unit": "%", "data": "9 am:22,18,15|11 am:18,24,27|2 pm:25,21,19|4 pm:12,19,26", "periods": "2023|2024|2025"}'
+        data-start="0" data-duration="5" data-track-index="1" data-width="1920" data-height="1080"></div>
+    </div>
+    <script>
+      (function () {
+        // 5 s loop: the top rule fills with the race and pulls back as the scene exits.
+        const tl = gsap.timeline({ paused: true });
+        const DUR = 5;
+        tl.fromTo("#ds-rule", { scaleX: 0 }, { scaleX: 1, duration: DUR - 0.4, ease: "none" }, 0);
+        tl.fromTo("#ds-rule", { scaleX: 1 }, { scaleX: 0, duration: 0.34, ease: "power2.in" }, DUR - 0.36);
+        tl.fromTo("#ds-grid", { backgroundPosition: "-1px -1px" }, { backgroundPosition: "-161px -1px", duration: DUR, ease: "none" }, 0);
+        tl.fromTo("#race", { y: 0 }, { y: -10, duration: DUR / 2, ease: "sine.inOut" }, 0);
+        tl.fromTo("#race", { y: -10 }, { y: 0, duration: DUR / 2, ease: "sine.inOut" }, DUR / 2);
+        tl.set({}, {}, DUR);
+        window.__timelines["main"] = tl;
+      })();
+    </script>
+  </body>
+</html>
