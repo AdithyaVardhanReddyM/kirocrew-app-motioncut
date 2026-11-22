@@ -37,6 +37,7 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
         if (!alive) return
         setProject(a.data)
         setDemo(a.demo)
+        setTime(a.demo ? 14.2 : 0)
         const sel = a.data.scenes.find((s) => s.id === 's3') ?? a.data.scenes[0]
         setSelected(sel?.id ?? '')
         setClip(a.data.tracks[0]?.clips.find((c) => c.scene === sel?.id)?.id ?? '')

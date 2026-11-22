@@ -995,14 +995,95 @@ var setup = {
 	useSystemFfmpeg: (demo) => act(demo, "/setup/ffmpeg/use-system")
 };
 var fakeProjects = FAKE_PROJECTS;
+var RATIOS = [
+	"16:9",
+	"9:16",
+	"1:1",
+	"4:5"
+];
+var asRatio = (r) => RATIOS.includes(r) ? r : "16:9";
+var styleName = (id) => id.split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+function renderLine(r) {
+	if (!r) return "Not rendered yet";
+	if (typeof r === "string") return r;
+	return ["Rendered", [r.format?.toUpperCase(), r.quality].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+}
+function fromCard(c) {
+	return {
+		id: c.id,
+		title: c.title || c.id,
+		length: c.duration ?? 0,
+		ratio: asRatio(c.ratio),
+		style: styleName(c.style ?? ""),
+		lastRender: renderLine(c.lastRender)
+	};
+}
+/** Fill the editor shape from spec 02's read; spec 03 adds variables, tracks and renders. */
+function fromWire(id, w) {
+	const meta = w.project ?? {};
+	const hosts = (w.scenes ?? []).filter((h) => h.id);
+	const scenes = hosts.map((h) => ({
+		id: h.id,
+		text: h.id,
+		length: h.duration ?? 0,
+		state: "ready"
+	}));
+	return {
+		id,
+		title: meta.title || id,
+		ratio: asRatio(meta.ratio),
+		style: {
+			id: meta.style ?? "",
+			name: styleName(meta.style ?? "") || "No style",
+			swatch: "transparent"
+		},
+		slotKey: meta.chat?.slotKey || void 0,
+		length: w.duration ?? 0,
+		scenes,
+		variables: [],
+		tracks: scenes.length ? [{
+			name: "Scenes",
+			kind: "clips",
+			clips: hosts.map((h, i) => ({
+				id: `c-${h.id}`,
+				start: h.start ?? 0,
+				end: (h.start ?? 0) + (h.duration ?? 0),
+				label: `${i + 1} ${h.id}`,
+				tone: "n",
+				scene: h.id
+			}))
+		}] : [],
+		cuts: hosts.slice(1).map((h) => h.start ?? 0),
+		notes: (w.openNotes ?? []).filter((n) => n.id && n.text).map((n) => ({
+			id: n.id,
+			text: n.text,
+			at: n.at ?? 0,
+			scene: n.scene ?? "",
+			x: n.x ?? 50,
+			y: n.y ?? 50
+		})),
+		renders: [],
+		saved: true
+	};
+}
 var projects = {
-	list: () => withFallback("/projects", () => clone(fakeProjects)),
-	/** Tell the backend which chat a new project belongs to (spec 02 stores it in project.json). */
-	link: (demo, body) => act(demo, "/projects", body),
-	get: (id) => withFallback(`/projects/${encodeURIComponent(id)}`, () => ({
-		...clone(FAKE_PROJECT),
-		id
-	}))
+	list: async () => {
+		const a = await withFallback("/projects", () => clone(fakeProjects));
+		return a.demo ? a : {
+			demo: false,
+			data: (a.data.projects ?? []).map(fromCard)
+		};
+	},
+	get: async (id) => {
+		const a = await withFallback(`/projects/${encodeURIComponent(id)}`, () => ({
+			...clone(FAKE_PROJECT),
+			id
+		}));
+		return a.demo ? a : {
+			demo: false,
+			data: fromWire(id, a.data)
+		};
+	}
 };
 var editor = {
 	render: (demo, id, body) => act(demo, `/projects/${encodeURIComponent(id)}/render`, body),
@@ -1039,7 +1120,7 @@ var AGENTS = {
 	style: "motioncut-stylist"
 };
 var createChat = "createChat" in sdk && typeof sdk.createChat === "function" ? sdk.createChat : void 0;
-function useStartChat(demo) {
+function useStartChat() {
 	const { openChat } = useChatLauncher();
 	return useCallback(async (mode, title) => {
 		const agent = AGENTS[mode];
@@ -1056,13 +1137,8 @@ function useStartChat(demo) {
 			openChat({ agent });
 			return;
 		}
-		await projects.link(demo, {
-			mode,
-			slotKey,
-			title
-		}).catch(() => void 0);
 		openChat({ slotKey });
-	}, [demo, openChat]);
+	}, [openChat]);
 }
 /** Open the project's own chat, or a new director chat when it has none yet. */
 function useOpenProjectChat() {
@@ -2944,6 +3020,7 @@ function Editor({ id, onBack }) {
 			if (!alive) return;
 			setProject(a.data);
 			setDemo(a.demo);
+			setTime(a.demo ? 14.2 : 0);
 			const sel = a.data.scenes.find((s) => s.id === "s3") ?? a.data.scenes[0];
 			setSelected(sel?.id ?? "");
 			setClip(a.data.tracks[0]?.clips.find((c) => c.scene === sel?.id)?.id ?? "");
@@ -3507,7 +3584,7 @@ function Home({ onOpen, onSettings }) {
 	const [styleList, setStyleList] = useState([]);
 	const [demo, setDemo] = useState(false);
 	const [error, setError] = useState("");
-	const start = useStartChat(demo);
+	const start = useStartChat();
 	useEffect(() => {
 		let alive = true;
 		projects.list().then((a) => {

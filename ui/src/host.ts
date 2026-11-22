@@ -11,7 +11,6 @@
 import * as sdk from '@kirocrew/app-sdk'
 import { useChatLauncher } from '@kirocrew/app-sdk'
 import { useCallback } from 'react'
-import { projects } from './model/api'
 
 export const AGENTS = {
   guided: 'motioncut-director',
@@ -23,7 +22,7 @@ export type StartMode = keyof typeof AGENTS
 
 const createChat = 'createChat' in sdk && typeof sdk.createChat === 'function' ? sdk.createChat : undefined
 
-export function useStartChat(demo: boolean) {
+export function useStartChat() {
   const { openChat } = useChatLauncher()
   return useCallback(async (mode: StartMode, title: string) => {
     const agent = AGENTS[mode]
@@ -37,11 +36,10 @@ export function useStartChat(demo: boolean) {
       openChat({ agent })
       return
     }
-    // shortcut: a refused link still opens the chat; the project shows up once
-    // the agent creates it. Upgrade when spec 02's POST /projects lands.
-    await projects.link(demo, { mode, slotKey, title }).catch(() => undefined)
+    // The agent's project_create ties the project to this chat (spec 02 stores
+    // chat.slotKey in project.json), so the page sends no project request here.
     openChat({ slotKey })
-  }, [demo, openChat])
+  }, [openChat])
 }
 
 /** Open the project's own chat, or a new director chat when it has none yet. */

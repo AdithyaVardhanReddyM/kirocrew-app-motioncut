@@ -42,7 +42,7 @@ export function Home({ onOpen, onSettings }: { onOpen: (id: string) => void; onS
   const [styleList, setStyleList] = useState<StyleSummary[]>([])
   const [demo, setDemo] = useState(false)
   const [error, setError] = useState('')
-  const start = useStartChat(demo)
+  const start = useStartChat()
 
   useEffect(() => {
     let alive = true
