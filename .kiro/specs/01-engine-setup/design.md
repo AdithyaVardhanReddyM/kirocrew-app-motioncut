@@ -61,6 +61,52 @@ CLI flags as verified are in the spike file's "CLI flags" table; use them as wri
 | `POST setup/ffmpeg/use-system` | Points at a system FFmpeg with libx264 |
 | `POST setup/test-render` | Renders the sample; returns its path |
 
+## Setup card contract (for spec 00)
+
+`GET setup/status` answers:
+
+```json
+{
+  "ready": false,
+  "readyLine": "Ready · HyperFrames 0.9.81 · FFmpeg 9.1",
+  "rows": [
+    {"id": "engine", "label": "Video engine", "state": "missing", "version": "0.9.81",
+     "size_mb": 60, "message": "", "progress": 0.0, "optional": false, "actions": ["install"]}
+  ],
+  "test": {"state": "idle", "progress": 0.0, "message": "", "output": ""}
+}
+```
+
+| Field | Values |
+| --- | --- |
+| `id` | `engine`, `ffmpeg`, `browser`, `node`, `voice`, `local-voices`, `captions` (in this order) |
+| `state` | `missing`, `installing`, `ready`, `failed`, `cancelled`, `optional` |
+| `actions` | Buttons to show: `install`, `retry`, `cancel`, `use-system` (FFmpeg only). Empty for `node` and the optional rows |
+| `message` | One plain line (scrubbed): progress text, the failure reason, or what was found |
+| `progress` | `0.0`-`1.0` while `installing` |
+| `readyLine` | Non-empty once engine, FFmpeg, browser and Node are ready; the card collapses to it |
+| `test.state` | `idle`, `installing`, `done`, `failed`, `cancelled`; `test.output` is the MP4 path when `done` |
+
+Buttons: `install` and `retry` → `POST setup/{row}/install`; `cancel` → `POST setup/{row}/cancel`
+(`row` may be `test`); `use-system` → `POST setup/ffmpeg/use-system`; "Render a test" →
+`POST setup/test-render`. Each POST returns at once (202); poll `setup/status`.
+Optional rows (voice, local voices, captions) are placeholders until spec 04.
+
+## As built (2026-11-23)
+
+- Page-started installs run through `ctx.job` (kinds `setup.engine`, `setup.ffmpeg`,
+  `setup.browser`, `setup.test_render`). Row progress is held in memory, because
+  `ctx.job` records only the terminal state.
+- HOME and XDG folders are shared by all runs under `<app data>/hf/`, so the browser
+  download and voice models persist; TMPDIR is per run under `<app data>/runs/<id>/`.
+- Children start through `sandboxed_spawn_argv(mode="strict", extra_writable_dirs=(app data,))`
+  and `popen_limited`, in a new session. Outside Kiro Crew nothing is spawned.
+- The Chrome-sandbox fallback is remembered for the gateway's life once one run needs it.
+- Hand check on this Mac (worker session, outer sandbox `standard`): engine install,
+  browser found, sample rendered (h264 1280x720, 90 frames, 3.0 s), cancel mid-render
+  left no process. The Riedl FFmpeg host answers 403 to the gateway downloader's
+  User-Agent; the check used osxexperts.net zips patched in by the test script.
+
 ## Minimal environment
 
 Built from scratch, never copied from `os.environ`, except `SystemRoot` and the locale. `PATH` holds the Node folder only, so no system FFmpeg is picked up by accident. Adds the telemetry, update and skills keys, the three tool paths, `HYPERFRAMES_PYTHON`, a private `HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and `TMPDIR` under `<app data>/runs/<id>/`, and `HYPERFRAMES_CHROME_SANDBOX=0` only on the fallback retry.

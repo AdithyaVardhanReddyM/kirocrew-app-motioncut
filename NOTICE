@@ -16,9 +16,18 @@ FFmpeg (https://ffmpeg.org)
   Downloaded at runtime as a pinned static build (GPL build for libx264).
   Never committed to this repository.
 
+GSAP (https://gsap.com)
+  Copyright GreenSock. Under the GSAP Standard License
+  (https://gsap.com/standard-license). A copy ships in samples/hello/assets/
+  for the setup card's test render.
+
 Fonts
   Bundled fonts in fonts/ are under the SIL Open Font License 1.1. Each font
   is listed here with its copyright line when it is added.
+
+  Inter (samples/hello/assets/Inter-700.woff2)
+    Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).
+    SIL Open Font License 1.1; licence text in samples/hello/assets/OFL-inter.txt.
 
 Music and sound effects
   Tracks in music/ and sfx/ are CC0. Each is listed here with its source

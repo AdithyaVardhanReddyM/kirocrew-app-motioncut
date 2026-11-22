@@ -55,7 +55,8 @@ def test_ui_dist_is_not_ignored(app_root: Path) -> None:
 
 
 def test_register_routes_returns_records(ctx) -> None:
-    assert routes.register_routes(ctx) == []
+    records = routes.register_routes(ctx)
+    assert all(r.path.startswith("/") and r.method in {"GET", "POST", "PUT", "DELETE"} for r in records)
     assert ctx.health.issues == []
 
 

@@ -19,7 +19,9 @@ from . import _host
 _Handler = Callable[[Any, Any], Awaitable[Any]]
 
 # ── 01-engine-setup: /setup/* ───────────────────────────────────────────────
-ENGINE_ROUTES: tuple[tuple[str, str, _Handler], ...] = ()
+from .setup import routes as _setup_routes  # noqa: E402 - kept inside this section
+
+ENGINE_ROUTES: tuple[tuple[str, str, _Handler], ...] = _setup_routes.ROUTES
 
 # ── 02-agents-mcp-jobs: /projects, /projects/{project_id}, /jobs/* ──────────
 PROJECT_ROUTES: tuple[tuple[str, str, _Handler], ...] = ()

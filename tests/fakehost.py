@@ -45,5 +45,19 @@ class FakeCtx:
 
 
 # ── 01-engine-setup fakes ───────────────────────────────────────────────────
+
+
+@dataclass
+class FakeScrubbed:
+    text: str
+
+
+class FakeScrub:
+    """``ctx.scrub``: replaces the word SECRET, like a credential redactor."""
+
+    def outbound(self, text: str) -> FakeScrubbed:
+        return FakeScrubbed(text.replace("SECRET", "[REDACTED]"))
+
+
 # ── 02-agents-mcp-jobs fakes ────────────────────────────────────────────────
 # ── 04-voice-music fakes ────────────────────────────────────────────────────

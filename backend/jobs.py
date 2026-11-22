@@ -20,8 +20,13 @@ from . import _host
 
 logger = logging.getLogger("kirocrew.app.motioncut")
 
+from .setup import rows as _setup_rows  # noqa: E402 - 01-engine-setup
+
 #: kind -> (runner, cancellable). Each spec adds its own kinds here.
-KINDS: dict[str, tuple[Callable[[Any], None], bool]] = {}
+KINDS: dict[str, tuple[Callable[[Any], None], bool]] = {
+    # ── 01-engine-setup ──
+    **_setup_rows.KINDS,
+}
 
 _state: dict[str, Any] = {"running": False, "job_sdk": False}
 
