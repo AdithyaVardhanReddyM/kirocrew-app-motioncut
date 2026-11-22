@@ -1,0 +1,25 @@
+Motioncut
+Copyright 2026 The Motioncut authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party software and content
+--------------------------------
+
+HyperFrames (https://github.com/heygen-com/hyperframes)
+  Copyright HeyGen. Licensed under the Apache License, Version 2.0.
+  Installed at runtime from the pinned engine/package-lock.json; not
+  vendored in this repository. Any HyperFrames registry blocks added with
+  `hyperframes add` are listed here when they are added.
+
+FFmpeg (https://ffmpeg.org)
+  Downloaded at runtime as a pinned static build (GPL build for libx264).
+  Never committed to this repository.
+
+Fonts
+  Bundled fonts in fonts/ are under the SIL Open Font License 1.1. Each font
+  is listed here with its copyright line when it is added.
+
+Music and sound effects
+  Tracks in music/ and sfx/ are CC0. Each is listed here with its source
+  when it is added.

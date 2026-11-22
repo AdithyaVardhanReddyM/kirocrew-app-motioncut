@@ -1,0 +1,13 @@
+{
+  "name": "motioncut-engine",
+  "private": true,
+  "description": "Pins HyperFrames and its tree for Motioncut. Installed with: npm ci --ignore-scripts (PUPPETEER_SKIP_DOWNLOAD=1).",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "hyperframes": "0.9.81",
+    "@hyperframes/player": "0.9.81"
+  }
+}

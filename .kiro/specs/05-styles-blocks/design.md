@@ -1,0 +1,43 @@
+# Design Document: 05-styles-blocks
+
+## Overview
+
+Styles are data; blocks are HTML that read tokens through CSS variables. A project holds a copy of its style's tokens in `data-composition-variables`, so the inspector and a style switch both edit one place.
+
+```
+styles/<id>/tokens.json ──▶ project index.html (data-composition-variables)
+                                   ▲
+blocks/<block>/block.html ─copy─▶ compositions/<scene>.html  (reads var(--mc-*))
+```
+
+Source: `docs/PLAN.md` ("Styles", "Blocks"), 2026-11-23.
+
+**To confirm in implementation (task 1):** how `data-composition-variables` is declared and read at the pinned HyperFrames version; how a sub-composition reads a variable; `hyperframes add` behaviour and licence lines for registry blocks; check rules that block a looping 5 s sample. Take the Phase 0 spike's findings first.
+
+## Confirmed
+
+_Empty until task 1._
+
+## Layout
+
+| Path | Job |
+| --- | --- |
+| `styles/<id>/` | 12 preset folders |
+| `styles/schema.json` | `tokens.json` schema |
+| `blocks/<name>/block.html`, `block.json` | Block source and its params and one-line use |
+| `backend/styles.py` | List, read, apply (rewrite variables) |
+| `backend/blocks.py` | List, add (copy with new ids) |
+| `scripts/render_samples.py` | Renders every preset's sample and thumb; run by hand, output committed |
+| `backend/routes.py` (`STYLE_ROUTES`) | `/styles`, `/styles/{style_id}`, `/blocks` |
+
+## Token names
+
+All variables prefixed `--mc-`: palette roles (`bg`, `text`, `accent`, `highlight`, `series-1..6`), type (`font-display`, `font-body`, sizes per ratio), motion (`shot-len`, `ease-in`, `ease-out`, `hold`), shape (`radius`). Exact list fixed in task 2.
+
+## Naming rule
+
+A test scans `styles/` and `blocks/` for a deny list of creator, channel and brand names. The list lives in `tests/data/deny_names.txt`.
+
+## Testing
+
+pytest: schema for all presets, apply keeps content, block add ids, deny-list scan. `hyperframes check` on every block × preset × ratio runs as a local script for now, not in CI.

@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Node (ui/ and engine/ install trees). ui/dist/ is committed on purpose:
+# Kiro Crew installs apps by plain clone with no build step (KiroCrewApps rule R1).
+# Never add ui/dist/ here.
+node_modules/
+
+# Install-time state the gateway writes into an installed copy.
+data/
+.app_secret
+installed.json
+app-crons.json
+
+# Local secrets and scratch
+.env
+*.local.json
+.DS_Store

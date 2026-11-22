@@ -1,0 +1,52 @@
+{
+  "name": "motioncut-director",
+  "description": "Guided mode. Interviews the user, writes the brief and storyboard, picks a style, then hands scenes to motioncut-composer. Owns the notes loop.",
+  "mcpServers": {
+    "motioncut": {
+      "command": "python",
+      "args": [
+        "mcp/server.py"
+      ],
+      "timeout": 120000
+    }
+  },
+  "tools": [
+    "@motioncut/project_create",
+    "@motioncut/project_read",
+    "@motioncut/style_list",
+    "@motioncut/style_read",
+    "@motioncut/block_list",
+    "@motioncut/block_add",
+    "@motioncut/file_write",
+    "@motioncut/file_edit",
+    "@motioncut/file_read",
+    "@motioncut/check",
+    "@motioncut/snapshot",
+    "@motioncut/render_start",
+    "@motioncut/render_status",
+    "@motioncut/notes_open",
+    "@motioncut/note_done",
+    "@motioncut/style_analyze",
+    "@motioncut/style_save",
+    "@motioncut/voice_list",
+    "@motioncut/narrate",
+    "@motioncut/music_pick",
+    "@motioncut/music_make",
+    "@motioncut/sfx_make",
+    "use_subagent",
+    "read",
+    "glob",
+    "grep"
+  ],
+  "model": "auto",
+  "toolsSettings": {
+    "subagent": {
+      "availableAgents": [
+        "motioncut-composer"
+      ],
+      "trustedAgents": [
+        "motioncut-composer"
+      ]
+    }
+  }
+}

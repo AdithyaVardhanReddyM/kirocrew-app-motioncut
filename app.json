@@ -1,0 +1,103 @@
+{
+  "name": "motioncut",
+  "version": "0.0.1",
+  "displayName": "Motioncut",
+  "description": "Describe an explainer, data story or product video in chat and watch it get built. Fix it in a real editor view and render an MP4, all on your own machine. Runs on HyperFrames.",
+  "author": "AdithyaVardhanReddyM",
+  "license": "Apache-2.0",
+  "minKiroCrewVersion": "0.12.0",
+  "tags": [
+    "video",
+    "infographics",
+    "motion-graphics",
+    "explainer",
+    "productivity"
+  ],
+  "defaultEnabled": false,
+  "agents": [
+    "agents/motioncut-director.json",
+    "agents/motioncut-quick.json",
+    "agents/motioncut-composer.json",
+    "agents/motioncut-stylist.json"
+  ],
+  "skills": [
+    "skills/motioncut"
+  ],
+  "permissions": {
+    "api": [
+      "/api/apps/motioncut",
+      "/api/apps/motioncut/*"
+    ],
+    "mcpTools": [
+      "@motioncut/project_create",
+      "@motioncut/project_read",
+      "@motioncut/style_list",
+      "@motioncut/style_read",
+      "@motioncut/block_list",
+      "@motioncut/block_add",
+      "@motioncut/file_write",
+      "@motioncut/file_edit",
+      "@motioncut/file_read",
+      "@motioncut/check",
+      "@motioncut/snapshot",
+      "@motioncut/render_start",
+      "@motioncut/render_status",
+      "@motioncut/notes_open",
+      "@motioncut/note_done",
+      "@motioncut/style_analyze",
+      "@motioncut/style_save",
+      "@motioncut/voice_list",
+      "@motioncut/narrate",
+      "@motioncut/music_pick",
+      "@motioncut/music_make",
+      "@motioncut/sfx_make"
+    ],
+    "network": true,
+    "storage": true
+  },
+  "credentialMasks": [
+    "secrets/"
+  ],
+  "dependencies": {
+    "optionalCommands": [
+      "ffmpeg",
+      "ffprobe",
+      "node"
+    ]
+  },
+  "backend": {
+    "hooks": {
+      "routes": "backend.routes:register_routes",
+      "on_startup": "backend.jobs:on_startup",
+      "on_shutdown": "backend.jobs:on_shutdown"
+    }
+  },
+  "ui": {
+    "entry": "dist/index.mjs",
+    "pages": [
+      {
+        "route": "/apps/motioncut",
+        "label": "Motioncut"
+      }
+    ]
+  },
+  "contributes": {
+    "panelTabs": [
+      {
+        "id": "video",
+        "title": "Video",
+        "menuLabel": "Video",
+        "menuDescription": "Watch this chat's video take shape",
+        "icon": "Layers",
+        "entry": "dist/panel.mjs"
+      }
+    ]
+  },
+  "platform": {
+    "os": [
+      "macos",
+      "windows",
+      "linux"
+    ]
+  }
+}
