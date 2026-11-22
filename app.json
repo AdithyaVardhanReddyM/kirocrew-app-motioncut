@@ -2,6 +2,7 @@
   "name": "motioncut",
   "version": "0.0.1",
   "displayName": "Motioncut",
+  "iconPath": "assets/icon.png",
   "description": "Describe an explainer, data story or product video in chat and watch it get built. Fix it in a real editor view and render an MP4, all on your own machine. Runs on HyperFrames.",
   "author": "AdithyaVardhanReddyM",
   "license": "Apache-2.0",

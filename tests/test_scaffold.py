@@ -12,6 +12,7 @@ FROZEN_KEYS = {
     "name", "version", "displayName", "description", "author", "license",
     "minKiroCrewVersion", "tags", "defaultEnabled", "agents", "skills", "permissions",
     "credentialMasks", "dependencies", "backend", "ui", "contributes", "platform",
+    "iconPath",
 }
 
 
@@ -20,8 +21,8 @@ def _manifest(app_root: Path) -> dict:
 
 
 def test_manifest_keys_are_frozen(app_root: Path) -> None:
-    # Store fields (iconPath, heroes, screenshots, highlights, useCases) arrive in
-    # spec 07; add them to FROZEN_KEYS in that PR.
+    # iconPath arrived with the owner's icon (spec 00). The other store fields
+    # (heroes, screenshots, highlights, useCases) arrive in spec 07; add them then.
     assert set(_manifest(app_root)) == FROZEN_KEYS
 
 

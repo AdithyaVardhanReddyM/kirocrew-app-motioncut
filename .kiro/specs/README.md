@@ -4,7 +4,7 @@ One spec per build phase of `docs/PLAN.md`, plus the UI spec. Each folder has `r
 
 | # | Spec | What it builds | Needs |
 | --- | --- | --- | --- |
-| 00 | [ui-design-system](00-ui-design-system/) | Shared parts, theme, own CSS, and **every screen** (the one UI spec). Visual direction TBD (design lab) | scaffold |
+| 00 | [ui-design-system](00-ui-design-system/) | Shared parts, theme, own CSS, and **every screen** (the one UI spec). Visual direction D2 · Native+ | scaffold |
 | 01 | [engine-setup](01-engine-setup/) | Pins, HyperFrames/FFmpeg/browser install, sandboxed runner, 3 s sample | spike |
 | 02 | [agents-mcp-jobs](02-agents-mcp-jobs/) | Four agents, MCP tool server, job kinds, projects, Guided and Quick, check-look-fix loop | 01 |
 | 03 | [editor](03-editor/) | Preview serving, scenes, variables, timeline edits, notes, render queue and reports | 02 |

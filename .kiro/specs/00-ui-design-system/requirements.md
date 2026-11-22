@@ -4,7 +4,7 @@
 
 The shared look and building parts for every Motioncut screen: the setup card, Home, the editor, Settings → Voice and music, the style gallery and token editor, and the chat side-panel tab. Written from `docs/PLAN.md` ("What the user sees"). This is the **one UI spec**: it owns every screen and the committed `ui/dist/` bundle (`PLAN-REVIEW.md` #8). Specs 01 to 07 own routes, data and behaviour; this spec builds their screens. One owner keeps the committed bundle from conflicting across PRs.
 
-The concrete visual direction (palette, type scale, spacing, corner radius, motion) is **TBD**. A separate design-lab item fills it in; until then the parts use the host's theme values only.
+The visual direction is **D2 · Native+**, picked from the design lab on 2026-11-23 and written into `design.md` ("Visual direction").
 
 **Out of scope:** the visual direction itself; routes and backend behaviour (owned by 01 to 07); the composition styles inside videos (spec 05).
 
@@ -55,7 +55,7 @@ The concrete visual direction (palette, type scale, spacing, corner radius, moti
 2. A screen SHALL call only routes its owning spec documents. A missing route SHALL be asked of that spec, not added here.
 3. UI PRs SHALL land one at a time: rebase, rebuild `ui/dist/`, CI green, then merge.
 
-### 7. Visual direction (TBD)
+### 7. Visual direction (D2 · Native+)
 
 1. The visual direction SHALL be filled in by the design-lab item and written into `design.md` ("Visual direction").
 2. Until then, `tokens.ts` SHALL hold neutral stand-in values that map to host theme values.
