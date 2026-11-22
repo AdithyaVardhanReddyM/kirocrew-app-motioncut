@@ -1,0 +1,43 @@
+{
+  "name": "comparison",
+  "use": "Two sides with points each: before and after, us and them.",
+  "prefix": "mcb-comparison",
+  "duration": 5,
+  "params": [
+    {
+      "id": "left",
+      "type": "string",
+      "label": "Left title",
+      "default": "Before",
+      "maxLength": 24
+    },
+    {
+      "id": "left_points",
+      "type": "string",
+      "label": "Left points (|)",
+      "default": "Notes in five apps|Weekly status meeting|Lost decisions",
+      "maxLength": 300
+    },
+    {
+      "id": "right",
+      "type": "string",
+      "label": "Right title",
+      "default": "After",
+      "maxLength": 24
+    },
+    {
+      "id": "right_points",
+      "type": "string",
+      "label": "Right points (|)",
+      "default": "One shared page|Async updates|Every decision linked",
+      "maxLength": 300
+    },
+    {
+      "id": "vs",
+      "type": "string",
+      "label": "Middle label",
+      "default": "vs",
+      "maxLength": 6
+    }
+  ]
+}

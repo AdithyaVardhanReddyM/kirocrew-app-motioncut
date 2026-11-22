@@ -1,0 +1,86 @@
+<template>
+  <!-- Motioncut block: title-card. Opening title: kicker, headline and one line under it.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "line"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #line-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
+      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+    .line-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
+      text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
+    .line-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
+      box-shadow: var(--mc-shadow); border: calc(var(--mc-stroke) * 1px) solid var(--mc-line); }
+    .line-heading { font-size: calc(var(--mc-size-title) * 1px); margin: 0 0 calc(var(--mc-margin) * 0.4px); }
+    .line-muted { color: var(--mc-muted); }
+    .line-frame { position: absolute; inset: calc(var(--mc-margin) * 1px); display: flex; flex-direction: column; }
+
+    #line-body { position: absolute; left: calc(var(--mc-margin) * 1px); right: calc(var(--mc-margin) * 1px);
+      bottom: calc(var(--mc-margin) * 1.3px); max-width: calc(var(--mc-text-max) * 1%); }
+    #line-kicker { display: inline-block; background: var(--mc-highlight); color: var(--mc-on-highlight);
+      padding: 0.28em 0.7em; border-radius: calc(var(--mc-radius) * 0.6px); font-weight: 700;
+      font-size: calc(var(--mc-size-caption) * 0.8px); letter-spacing: 0.08em; text-transform: uppercase; }
+    #line-headline { font-size: calc(var(--mc-size-display) * 1px); margin: 0.32em 0 0.28em; }
+    #line-rule { width: 24%; height: calc(var(--mc-size-body) * 0.3px); background: var(--mc-accent);
+      border-radius: 999px; transform-origin: left center; }
+    #line-sub { margin-top: 0.7em; color: var(--mc-muted); max-width: 32em; line-height: 1.35; }
+  </style>
+  <div id="root" data-composition-id="line" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "kicker", "type": "string", "label": "Kicker", "default": "New series", "maxLength": 32}, {"id": "headline", "type": "string", "label": "Headline", "default": "Make the hard part simple", "maxLength": 60}, {"id": "subline", "type": "string", "label": "Line under", "default": "A short line that sets up the whole video", "maxLength": 90}]'>
+    <div id="line-stage" class="clip" data-start="0" data-duration="2.4" data-track-index="0">
+      <div id="line-body">
+        <span id="line-kicker" data-var-text="kicker">New series</span>
+        <h1 id="line-headline" class="line-display" data-var-text="headline">Make the hard part simple</h1>
+        <div id="line-rule"></div>
+        <p id="line-sub" data-var-text="subline">A short line that sets up the whole video</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "line";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const list = (n, d) => tok(n, d).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const $ = (s) => stage.querySelector(s);
+      const $$ = (s) => Array.from(stage.querySelectorAll(s));
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.5)));
+      const EO = tok("mc-ease-out", "power3.out");
+      const EI = tok("mc-ease-in", "power2.in");
+      const ST = num("mc-stagger", 0.08);
+      const MODE = tok("mc-enter", "rise");
+      const FROM = {
+        rise: [{ opacity: 0, y: 60 }, { opacity: 1, y: 0 }],
+        pop: [{ opacity: 0, scale: 0.72 }, { opacity: 1, scale: 1 }],
+        slide: [{ opacity: 0, x: -120 }, { opacity: 1, x: 0 }],
+        fade: [{ opacity: 0 }, { opacity: 1 }],
+        scale: [{ opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1 }],
+        wipe: [{ clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)" }],
+      };
+      const D = (d) => d * k;
+      const enter = (tl, t, at, dur, mode) => {
+        const [a, b] = FROM[mode || MODE] || FROM.rise;
+        return tl.fromTo(t, { ...a }, { ...b, duration: D(dur || 0.6), ease: EO, stagger: ST }, at);
+      };
+      const EXIT = tok("mc-exit", "fade");
+      const exit = (tl, t, end) => {
+        if (EXIT === "none") return tl;
+        const to = EXIT === "drop" ? { opacity: 0, y: 40 } : EXIT === "slide" ? { opacity: 0, x: 120 } : { opacity: 0 };
+        return tl.fromTo(t, { opacity: 1, x: 0, y: 0 }, { ...to, duration: 0.3, ease: EI }, end - 0.34);
+      };
+      const tl = gsap.timeline({ paused: true });
+      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 4;
+
+      enter(tl, "#line-kicker", 0.1, 0.5);
+      enter(tl, "#line-headline", 0.22, 0.7);
+      tl.fromTo("#line-rule", { scaleX: 0 }, { scaleX: 1, duration: D(0.7), ease: EO }, 0.5);
+      enter(tl, "#line-sub", 0.62, 0.6);
+      exit(tl, "#line-body", DUR);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

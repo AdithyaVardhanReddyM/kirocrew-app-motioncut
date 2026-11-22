@@ -1,0 +1,22 @@
+{
+  "name": "icon-grid",
+  "use": "Up to six features, each an icon and a short line.",
+  "prefix": "mcb-icon-grid",
+  "duration": 5,
+  "params": [
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Title",
+      "default": "What you get",
+      "maxLength": 50
+    },
+    {
+      "id": "items",
+      "type": "string",
+      "label": "Items (icon:Text with |)",
+      "default": "bolt:Ready in minutes|shield:Private by default|chart:Clear numbers|globe:Works anywhere|chat:Notes in plain words|check:Checked before it ships",
+      "maxLength": 500
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "name": "logo-outro",
+  "use": "Closing card: a mark, the name, a line and a link.",
+  "prefix": "mcb-logo-outro",
+  "duration": 3.5,
+  "params": [
+    {
+      "id": "brand",
+      "type": "string",
+      "label": "Name",
+      "default": "Your channel",
+      "maxLength": 30
+    },
+    {
+      "id": "tagline",
+      "type": "string",
+      "label": "Line",
+      "default": "New videos every Tuesday",
+      "maxLength": 60
+    },
+    {
+      "id": "link",
+      "type": "string",
+      "label": "Link",
+      "default": "example.com/subscribe",
+      "maxLength": 50
+    }
+  ]
+}

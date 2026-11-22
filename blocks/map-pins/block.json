@@ -1,0 +1,22 @@
+{
+  "name": "map-pins",
+  "use": "An abstract map with places that pin in one by one; the map eases in slowly.",
+  "prefix": "mcb-map-pins",
+  "duration": 5,
+  "params": [
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Title",
+      "default": "Where our users are",
+      "maxLength": 50
+    },
+    {
+      "id": "pins",
+      "type": "string",
+      "label": "Pins (Place:x:y in percent, with |)",
+      "default": "Lisbon:44:36|Lagos:49:58|Mumbai:66:50|Seoul:81:35|Sao Paulo:31:70",
+      "maxLength": 400
+    }
+  ]
+}

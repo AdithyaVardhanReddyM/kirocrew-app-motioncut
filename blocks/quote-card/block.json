@@ -1,0 +1,29 @@
+{
+  "name": "quote-card",
+  "use": "A short quote with who said it.",
+  "prefix": "mcb-quote-card",
+  "duration": 4.5,
+  "params": [
+    {
+      "id": "quote",
+      "type": "string",
+      "label": "Quote",
+      "default": "Small notes kept every day beat big plans kept never.",
+      "maxLength": 140
+    },
+    {
+      "id": "author",
+      "type": "string",
+      "label": "Who",
+      "default": "A note to self",
+      "maxLength": 40
+    },
+    {
+      "id": "role",
+      "type": "string",
+      "label": "Role",
+      "default": "Week 12 journal",
+      "maxLength": 50
+    }
+  ]
+}

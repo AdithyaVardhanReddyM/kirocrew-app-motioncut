@@ -1,0 +1,22 @@
+{
+  "name": "lower-third",
+  "use": "Name and role over footage, low on the left.",
+  "prefix": "mcb-lower-third",
+  "duration": 4,
+  "params": [
+    {
+      "id": "name",
+      "type": "string",
+      "label": "Name",
+      "default": "Sam Rivera",
+      "maxLength": 40
+    },
+    {
+      "id": "role",
+      "type": "string",
+      "label": "Role",
+      "default": "Head of support",
+      "maxLength": 50
+    }
+  ]
+}

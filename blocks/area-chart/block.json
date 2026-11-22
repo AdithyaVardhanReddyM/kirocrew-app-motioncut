@@ -1,0 +1,36 @@
+{
+  "name": "area-chart",
+  "use": "A filled area that sweeps in left to right; good for totals over time.",
+  "prefix": "mcb-area-chart",
+  "duration": 5,
+  "params": [
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Title",
+      "default": "Hours saved each month",
+      "maxLength": 50
+    },
+    {
+      "id": "data",
+      "type": "string",
+      "label": "Points (Label:value with |)",
+      "default": "Q1:120|Q2:180|Q3:260|Q4:410|Q5:520|Q6:690",
+      "maxLength": 400
+    },
+    {
+      "id": "unit",
+      "type": "string",
+      "label": "Unit",
+      "default": " h",
+      "maxLength": 6
+    },
+    {
+      "id": "note",
+      "type": "string",
+      "label": "Note",
+      "default": "All teams, cumulative",
+      "maxLength": 60
+    }
+  ]
+}

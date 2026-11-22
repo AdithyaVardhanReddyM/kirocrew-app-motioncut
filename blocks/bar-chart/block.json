@@ -1,0 +1,42 @@
+{
+  "name": "bar-chart",
+  "use": "Horizontal bars. Set race on and give each bar several values to make a bar race.",
+  "prefix": "mcb-bar-chart",
+  "duration": 5,
+  "params": [
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Title",
+      "default": "Where new users come from",
+      "maxLength": 50
+    },
+    {
+      "id": "data",
+      "type": "string",
+      "label": "Bars (Label:value or Label:v1,v2,v3 with |)",
+      "default": "Search:62|Friends:48|Video:31|Email:18",
+      "maxLength": 400
+    },
+    {
+      "id": "unit",
+      "type": "string",
+      "label": "Unit",
+      "default": "%",
+      "maxLength": 6
+    },
+    {
+      "id": "race",
+      "type": "boolean",
+      "label": "Race",
+      "default": false
+    },
+    {
+      "id": "periods",
+      "type": "string",
+      "label": "Race periods (|)",
+      "default": "",
+      "maxLength": 200
+    }
+  ]
+}

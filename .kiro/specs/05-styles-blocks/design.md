@@ -16,7 +16,16 @@ Source: `docs/PLAN.md` ("Styles", "Blocks"), 2026-11-23.
 
 ## Confirmed
 
-_Empty until task 1._
+Checked 2026-11-23 on HyperFrames 0.9.81 (the spike's pinned engine):
+
+- Variables declared on `index.html`'s `<html data-composition-variables>` are set as `--<id>` on the root and cascade into every mounted scene, in CSS and through `getComputedStyle` in a scene script. So tokens live once, in `index.html`, as `mc-*` variables.
+- A scene's own variables (block params) come from its host's `data-variable-values`; text binds with `data-var-text`. They stay inside that mount.
+- Number variables arrive unitless: CSS uses `calc(var(--mc-x) * 1px)`.
+- Scene files: everything inside `<template>`, root `id="root"`, host id = composition id = timeline key, `fromTo` only, no `top`/`left` tweens (lint error `gsap_non_transform_motion`).
+- Fonts other than HyperFrames' bundled set need `@font-face` in the file that names them; blocks name fonts only through `var(--mc-font-*)`, and `index.html` holds the faces pointing at `assets/fonts/`.
+- `hyperframes add` and registry blocks: not used yet.
+- Token list, flatten rule and starter contract: `styles/README.md`. Block copy rule: `blocks/README.md`.
+- Owner, 2026-11-23: 4 built-ins now (Desk Notes, Product Walkthrough, Data Story, Kinetic Type); the other 8 later.
 
 ## Layout
 

@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- Motioncut starter for the "Product Walkthrough" style.
+     The --mc-* variables below are this project's copy of styles/product-walkthrough/tokens.json (16:9).
+     Switching style rewrites only this list. assets/ (fonts, gsap.min.js) is added by project_create. -->
+<html lang="en" data-composition-variables='[
+  {"id": "mc-bg", "type": "color", "label": "Colour: bg", "default": "#f5f7fc"},
+  {"id": "mc-surface", "type": "color", "label": "Colour: surface", "default": "#ffffff"},
+  {"id": "mc-text", "type": "color", "label": "Colour: text", "default": "#121633"},
+  {"id": "mc-muted", "type": "color", "label": "Colour: muted", "default": "#596080"},
+  {"id": "mc-line", "type": "color", "label": "Colour: line", "default": "#e1e5f2"},
+  {"id": "mc-accent", "type": "color", "label": "Colour: accent", "default": "#4361ee"},
+  {"id": "mc-on-accent", "type": "color", "label": "Colour: on accent", "default": "#ffffff"},
+  {"id": "mc-highlight", "type": "color", "label": "Colour: highlight", "default": "#c9f2e3"},
+  {"id": "mc-on-highlight", "type": "color", "label": "Colour: on highlight", "default": "#0f5a43"},
+  {"id": "mc-series-1", "type": "color", "label": "Chart series 1", "default": "#4361ee"},
+  {"id": "mc-series-2", "type": "color", "label": "Chart series 2", "default": "#2bb58a"},
+  {"id": "mc-series-3", "type": "color", "label": "Chart series 3", "default": "#f2a93b"},
+  {"id": "mc-series-4", "type": "color", "label": "Chart series 4", "default": "#8b7cf6"},
+  {"id": "mc-series-5", "type": "color", "label": "Chart series 5", "default": "#5cc8e8"},
+  {"id": "mc-series-6", "type": "color", "label": "Chart series 6", "default": "#a3acc9"},
+  {"id": "mc-font-display", "type": "string", "label": "Display font", "default": "\"Inter\", sans-serif"},
+  {"id": "mc-font-body", "type": "string", "label": "Body font", "default": "\"Inter\", sans-serif"},
+  {"id": "mc-weight-display", "type": "number", "label": "Display weight", "default": 750},
+  {"id": "mc-weight-body", "type": "number", "label": "Body weight", "default": 450},
+  {"id": "mc-case", "type": "string", "label": "Display case", "default": "none"},
+  {"id": "mc-tracking", "type": "number", "label": "Display tracking (em)", "default": -0.03},
+  {"id": "mc-size-display", "type": "number", "label": "Size: display (px)", "default": 112},
+  {"id": "mc-size-title", "type": "number", "label": "Size: title (px)", "default": 60},
+  {"id": "mc-size-body", "type": "number", "label": "Size: body (px)", "default": 34},
+  {"id": "mc-size-caption", "type": "number", "label": "Size: caption (px)", "default": 40},
+  {"id": "mc-size-figure", "type": "number", "label": "Size: figure (px)", "default": 230},
+  {"id": "mc-margin", "type": "number", "label": "Margin (px)", "default": 120},
+  {"id": "mc-text-max", "type": "number", "label": "Text width (% of frame)", "default": 62},
+  {"id": "mc-radius", "type": "number", "label": "Corner radius (px)", "default": 20},
+  {"id": "mc-stroke", "type": "number", "label": "Card border (px)", "default": 1},
+  {"id": "mc-shadow", "type": "string", "label": "Card shadow (CSS)", "default": "0 24px 60px rgba(30,40,100,0.12), 0 2px 8px rgba(30,40,100,0.06)"},
+  {"id": "mc-enter", "type": "string", "label": "Enter", "default": "rise"},
+  {"id": "mc-exit", "type": "string", "label": "Exit", "default": "fade"},
+  {"id": "mc-ease-in", "type": "string", "label": "Ease in (GSAP)", "default": "power2.in"},
+  {"id": "mc-ease-out", "type": "string", "label": "Ease out (GSAP)", "default": "power3.out"},
+  {"id": "mc-energy", "type": "number", "label": "Motion energy (0-1)", "default": 0.6},
+  {"id": "mc-stagger", "type": "number", "label": "Stagger (s)", "default": 0.08},
+  {"id": "mc-shot-len", "type": "number", "label": "Typical shot (s)", "default": 4},
+  {"id": "mc-hold", "type": "number", "label": "Hold before a cut (s)", "default": 0.6},
+  {"id": "mc-captions", "type": "boolean", "label": "Captions on", "default": false},
+  {"id": "mc-caption-position", "type": "string", "label": "Caption position", "default": "bottom"},
+  {"id": "mc-caption-style", "type": "string", "label": "Caption look", "default": "plain"},
+  {"id": "mc-wpm", "type": "number", "label": "Narration pace (wpm)", "default": 160}
+]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="assets/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Inter"; src: url("assets/fonts/Inter.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--mc-bg);
+        font-family: var(--mc-font-body); color: var(--mc-text); -webkit-font-smoothing: antialiased; }
+      .pw-glow { position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.55; }
+      #pw-g1 { width: 900px; height: 900px; left: 900px; top: -360px; background: var(--mc-accent); opacity: 0.22; }
+      #pw-g2 { width: 800px; height: 800px; left: -260px; top: 520px; background: var(--mc-highlight); opacity: 0.8; }
+      #pw-dots { position: absolute; inset: 0; opacity: 0.5;
+        background-image: radial-gradient(var(--mc-line) 1.5px, transparent 1.6px); background-size: 36px 36px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="23" data-width="1920" data-height="1080">
+      <div id="pw-dots" data-layout-ignore></div>
+      <div id="pw-g1" class="pw-glow" data-layout-ignore></div>
+      <div id="pw-g2" class="pw-glow" data-layout-ignore></div>
+      <div id="intro" data-composition-id="intro" data-composition-src="compositions/intro.html"
+        data-variable-values='{"kicker": "Product tour", "headline": "Hand-offs without the chaos", "subline": "See how a request moves from idea to done in one shared board"}'
+        data-start="0" data-duration="5" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="tour" data-composition-id="tour" data-composition-src="compositions/tour.html"
+        data-variable-values='{}'
+        data-start="5" data-duration="6" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="features" data-composition-id="features" data-composition-src="compositions/features.html"
+        data-variable-values='{"title": "Built for busy teams", "items": "bolt:Set up in five minutes|shield:Private by default|chat:Comments in context|chart:Clear weekly numbers"}'
+        data-start="11" data-duration="5" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="stat" data-composition-id="stat" data-composition-src="compositions/stat.html"
+        data-variable-values='{"value": 12480, "suffix": "+", "label": "teams moved their hand-offs here"}'
+        data-start="16" data-duration="3.5" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="outro" data-composition-id="outro" data-composition-src="compositions/outro.html"
+        data-variable-values='{"brand": "Your product", "tagline": "Start free, no card needed", "link": "example.com/start"}'
+        data-start="19.5" data-duration="3.5" data-track-index="1" data-width="1920" data-height="1080"></div>
+    </div>
+    <script>
+      (function () {
+        const tl = gsap.timeline({ paused: true });
+        const DUR = 23;
+        tl.fromTo("#pw-g1", { x: 0, y: 0 }, { x: -240, y: 120, duration: DUR, ease: "sine.inOut" }, 0);
+        tl.fromTo("#pw-g2", { x: 0, y: 0 }, { x: 260, y: -90, duration: DUR, ease: "sine.inOut" }, 0);
+        tl.set({}, {}, DUR);
+        window.__timelines["main"] = tl;
+      })();
+    </script>
+  </body>
+</html>

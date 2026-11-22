@@ -1,0 +1,93 @@
+<template>
+  <!-- Motioncut block: icon-grid. Up to six features, each an icon and a short line.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "mcb-icon-grid"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #mcb-icon-grid-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
+      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+    .mcb-icon-grid-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
+      text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
+    .mcb-icon-grid-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
+      box-shadow: var(--mc-shadow); border: calc(var(--mc-stroke) * 1px) solid var(--mc-line); }
+    .mcb-icon-grid-heading { font-size: calc(var(--mc-size-title) * 1px); margin: 0 0 calc(var(--mc-margin) * 0.4px); }
+    .mcb-icon-grid-muted { color: var(--mc-muted); }
+    .mcb-icon-grid-frame { position: absolute; inset: calc(var(--mc-margin) * 1px); display: flex; flex-direction: column; }
+
+    #mcb-icon-grid-title { font-size: calc(var(--mc-size-title) * 1px); }
+    #mcb-icon-grid-grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--mc-margin) * 0.3px);
+      margin-top: calc(var(--mc-margin) * 0.35px); align-content: center; }
+    .mcb-icon-grid-cell { display: flex; align-items: center; gap: 0.7em; padding: calc(var(--mc-margin) * 0.28px); }
+    .mcb-icon-grid-ic { flex: none; width: 2.4em; height: 2.4em; border-radius: calc(min(var(--mc-radius), 24) * 1px);
+      background: var(--mc-highlight); display: flex; align-items: center; justify-content: center; }
+    .mcb-icon-grid-ic svg { width: 62%; height: 62%; fill: none; stroke: var(--mc-on-highlight); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .mcb-icon-grid-tx { font-weight: 600; line-height: 1.2; }
+  </style>
+  <div id="root" data-composition-id="mcb-icon-grid" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "title", "type": "string", "label": "Title", "default": "What you get", "maxLength": 50}, {"id": "items", "type": "string", "label": "Items (icon:Text with |)", "default": "bolt:Ready in minutes|shield:Private by default|chart:Clear numbers|globe:Works anywhere|chat:Notes in plain words|check:Checked before it ships", "maxLength": 500}]'>
+    <div id="mcb-icon-grid-stage" class="clip" data-start="0" data-duration="5" data-track-index="0">
+      <div class="mcb-icon-grid-frame">
+        <div id="mcb-icon-grid-title" class="mcb-icon-grid-display" data-var-text="title">What you get</div>
+        <div id="mcb-icon-grid-grid"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "mcb-icon-grid";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const list = (n, d) => tok(n, d).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const $ = (s) => stage.querySelector(s);
+      const $$ = (s) => Array.from(stage.querySelectorAll(s));
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.5)));
+      const EO = tok("mc-ease-out", "power3.out");
+      const EI = tok("mc-ease-in", "power2.in");
+      const ST = num("mc-stagger", 0.08);
+      const MODE = tok("mc-enter", "rise");
+      const FROM = {
+        rise: [{ opacity: 0, y: 60 }, { opacity: 1, y: 0 }],
+        pop: [{ opacity: 0, scale: 0.72 }, { opacity: 1, scale: 1 }],
+        slide: [{ opacity: 0, x: -120 }, { opacity: 1, x: 0 }],
+        fade: [{ opacity: 0 }, { opacity: 1 }],
+        scale: [{ opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1 }],
+        wipe: [{ clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)" }],
+      };
+      const D = (d) => d * k;
+      const enter = (tl, t, at, dur, mode) => {
+        const [a, b] = FROM[mode || MODE] || FROM.rise;
+        return tl.fromTo(t, { ...a }, { ...b, duration: D(dur || 0.6), ease: EO, stagger: ST }, at);
+      };
+      const EXIT = tok("mc-exit", "fade");
+      const exit = (tl, t, end) => {
+        if (EXIT === "none") return tl;
+        const to = EXIT === "drop" ? { opacity: 0, y: 40 } : EXIT === "slide" ? { opacity: 0, x: 120 } : { opacity: 0 };
+        return tl.fromTo(t, { opacity: 1, x: 0, y: 0 }, { ...to, duration: 0.3, ease: EI }, end - 0.34);
+      };
+      const tl = gsap.timeline({ paused: true });
+      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 5;
+
+      const ICONS = {"bolt": "M13 2 4 14h7l-1 8 9-12h-7z", "shield": "M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5z", "chart": "M4 20V10M10 20V4M16 20v-8M2 20h20", "globe": "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20", "clock": "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 6v6l4 2", "star": "M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z", "user": "M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21c0-4 4-6 8-6s8 2 8 6", "chat": "M4 4h16v12H8l-4 4z", "lock": "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4", "leaf": "M5 19C5 9 11 4 20 4c0 9-5 15-15 15zM5 19l8-8", "code": "M8 6l-6 6 6 6M16 6l6 6-6 6", "spark": "M12 2v6M12 16v6M2 12h6M16 12h6M5 5l4 4M15 15l4 4M19 5l-4 4M9 15l-4 4", "check": "M4 12l5 5L20 6", "heart": "M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3a4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"};
+      const items = list("items", "").slice(0, 6).map(pair);
+      const grid = $("#mcb-icon-grid-grid");
+      if (items.length <= 4) grid.style.gridTemplateColumns = "repeat(2, 1fr)";
+      items.forEach(([ic, tx]) => {
+        const c = document.createElement("div");
+        c.className = "mcb-icon-grid-cell mcb-icon-grid-card";
+        c.innerHTML = '<div class="mcb-icon-grid-ic"><svg viewBox="0 0 24 24"><path></path></svg></div><div class="mcb-icon-grid-tx"></div>';
+        c.querySelector("path").setAttribute("d", ICONS[ic] || ICONS.spark);
+        c.querySelector(".mcb-icon-grid-tx").textContent = tx;
+        grid.appendChild(c);
+      });
+      enter(tl, "#mcb-icon-grid-title", 0.05, 0.5);
+      tl.fromTo($$(".mcb-icon-grid-cell"), { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: D(0.5), ease: EO, stagger: 0.12 }, 0.3);
+      exit(tl, "#mcb-icon-grid-stage .mcb-icon-grid-frame", DUR);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

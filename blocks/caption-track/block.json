@@ -1,0 +1,24 @@
+{
+  "name": "caption-track",
+  "use": "Captions from a text, paced by the style's words per minute; the spoken word lights up.",
+  "prefix": "mcb-caption-track",
+  "duration": 8,
+  "params": [
+    {
+      "id": "text",
+      "type": "string",
+      "label": "Text",
+      "default": "Here is the plan for this week. Three goals, one page, and a calm Friday review.",
+      "maxLength": 1000
+    },
+    {
+      "id": "delay",
+      "type": "number",
+      "label": "Start after (s)",
+      "default": 0.2,
+      "min": 0,
+      "max": 60,
+      "step": 0.1
+    }
+  ]
+}
