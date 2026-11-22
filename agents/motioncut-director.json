@@ -5,11 +5,19 @@
     "motioncut": {
       "command": "python",
       "args": [
-        "mcp/server.py"
+        "mcp/server.py",
+        "--data",
+        "{APP_DATA}"
       ],
       "timeout": 120000
     }
   },
+  "prompt": "file://{APP_ROOT}/prompts/director.md",
+  "resources": [
+    "file://{APP_ROOT}/skills/motioncut/SKILL.md",
+    "file://{APP_ROOT}/skills/motioncut/references/pacing.md",
+    "file://{APP_ROOT}/skills/motioncut/references/style-format.md"
+  ],
   "tools": [
     "@motioncut/project_create",
     "@motioncut/project_read",
@@ -48,5 +56,6 @@
         "motioncut-composer"
       ]
     }
-  }
+  },
+  "welcomeMessage": "What video do you want to make? Tell me the topic and who it is for."
 }

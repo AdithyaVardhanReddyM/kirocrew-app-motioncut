@@ -5,11 +5,19 @@
     "motioncut": {
       "command": "python",
       "args": [
-        "mcp/server.py"
+        "mcp/server.py",
+        "--data",
+        "{APP_DATA}"
       ],
       "timeout": 120000
     }
   },
+  "prompt": "file://{APP_ROOT}/prompts/quick.md",
+  "resources": [
+    "file://{APP_ROOT}/skills/motioncut/SKILL.md",
+    "file://{APP_ROOT}/skills/motioncut/references/pacing.md",
+    "file://{APP_ROOT}/skills/motioncut/references/style-format.md"
+  ],
   "tools": [
     "@motioncut/project_create",
     "@motioncut/project_read",
@@ -49,5 +57,6 @@
         "motioncut-composer"
       ]
     }
-  }
+  },
+  "welcomeMessage": "Paste some text, a table or a URL, and I'll turn it into a first cut."
 }

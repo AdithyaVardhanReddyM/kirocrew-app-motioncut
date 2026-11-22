@@ -49,3 +49,12 @@ def sample_dir() -> Path:
 def hyperframes_entry() -> Path:
     """The JS entry every run starts with ``node``; never ``npx`` or a shim."""
     return engine_dir() / "node_modules" / "hyperframes" / "bin" / "hyperframes.mjs"
+
+
+# ── 02-agents-mcp-jobs ──────────────────────────────────────────────────────
+
+
+def projects_dir() -> Path:
+    """Project folders. shortcut: fixed in v1; Settings may move it once the spike shows
+    the sandboxed tool server can write elsewhere (spec 02 req 4.2)."""
+    return data() / "projects"

@@ -5,11 +5,18 @@
     "motioncut": {
       "command": "python",
       "args": [
-        "mcp/server.py"
+        "mcp/server.py",
+        "--data",
+        "{APP_DATA}"
       ],
       "timeout": 120000
     }
   },
+  "prompt": "file://{APP_ROOT}/prompts/stylist.md",
+  "resources": [
+    "file://{APP_ROOT}/skills/motioncut/SKILL.md",
+    "file://{APP_ROOT}/skills/motioncut/references/style-format.md"
+  ],
   "tools": [
     "@motioncut/project_create",
     "@motioncut/project_read",
@@ -37,5 +44,6 @@
     "glob",
     "grep"
   ],
-  "model": "auto"
+  "model": "auto",
+  "welcomeMessage": "Which look do you want? I can show you the built-in styles."
 }
