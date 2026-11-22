@@ -34,7 +34,9 @@ from . import editor_routes as _editor_routes  # noqa: E402 - kept inside this s
 EDITOR_ROUTES: tuple[tuple[str, str, _Handler], ...] = _editor_routes.ROUTES
 
 # ── 04-voice-music: /settings/voice, /settings/elevenlabs/* ────────────────
-VOICE_ROUTES: tuple[tuple[str, str, _Handler], ...] = ()
+from . import voice_routes as _voice_routes  # noqa: E402 - kept inside this section
+
+VOICE_ROUTES: tuple[tuple[str, str, _Handler], ...] = _voice_routes.ROUTES
 
 # ── 05-styles-blocks: /styles, /styles/{style_id}, /blocks ──────────────────
 STYLE_ROUTES: tuple[tuple[str, str, _Handler], ...] = ()

@@ -77,3 +77,54 @@ class FakeRequest:
 
 
 # ── 04-voice-music fakes ────────────────────────────────────────────────────
+
+
+class FakeResponse:
+    def __init__(self, body: bytes) -> None:
+        self.body = body
+
+    def read(self) -> bytes:
+        return self.body
+
+    def __enter__(self) -> "FakeResponse":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        return None
+
+
+@dataclass
+class FakeElevenLabs:
+    """Stands in for ``providers.elevenlabs._open``: canned answers by path, every request kept.
+
+    Shapes follow ElevenLabs' API reference (2026-11-23); not recorded from a live key.
+    ``fail`` holds HTTP codes to raise, one per call, before answering normally.
+    """
+
+    requests: list[Any] = field(default_factory=list)
+    fail: list[int] = field(default_factory=list)
+
+    def __call__(self, req: Any, timeout: float) -> FakeResponse:  # noqa: ARG002
+        import base64
+        import io
+        import json
+        import urllib.error
+
+        self.requests.append(req)
+        if self.fail:
+            code = self.fail.pop(0)
+            raise urllib.error.HTTPError(req.full_url, code, "fake", {}, io.BytesIO(b'{"detail": "nope"}'))  # type: ignore[arg-type]
+        path = req.full_url.split("elevenlabs.io", 1)[1]
+        if path.startswith("/v1/user/subscription"):
+            body: Any = {"tier": "creator", "character_count": 1000, "character_limit": 100000}
+        elif path.startswith("/v1/voices"):
+            body = {"voices": [{"voice_id": "v1", "name": "River", "preview_url": "https://x/p.mp3"}]}
+        elif "/with-timestamps" in path:
+            text = json.loads(req.data)["text"]
+            body = {"audio_base64": base64.b64encode(b"ID3fake-mp3").decode(), "alignment": {
+                "characters": list(text),
+                "character_start_times_seconds": [i * 0.1 for i in range(len(text))],
+                "character_end_times_seconds": [i * 0.1 + 0.1 for i in range(len(text))]}}
+        else:  # /v1/music, /v1/sound-generation: raw audio bytes
+            return FakeResponse(b"ID3fake-audio")
+        return FakeResponse(json.dumps(body).encode())

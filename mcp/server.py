@@ -8,7 +8,8 @@ Every tool call prompts the user (Kiro Crew strips ``autoApprove`` from app
 servers), so the tools are few and each does a whole step. Files-only tools run
 here; tools that start Chrome or do slow work (check, snapshot, render) write a
 request file that the app backend's runner picks up, and wait for it
-(spec 02 design.md, "Where each tool runs"). This process never reads ``secrets/``.
+(spec 02 design.md, "Where each tool runs"). This process never reads ``secrets/``: voice, music and sound tools hand the
+work to the backend, which alone reads the ElevenLabs key (spec 04).
 
 Usage: ``python mcp/server.py --data <app data dir>``.
 """
@@ -287,6 +288,22 @@ def t_note_done(ctx: Context, a: dict[str, Any]) -> Content:
     raise ToolError(f"No note {note_id!r}; call notes_open")
 
 
+def _voice(kind: str, keys: tuple[str, ...]) -> Callable[[Context, dict[str, Any]], Content]:
+    """A spec 04 tool: the backend's runner does the work (provider calls never run here)."""
+
+    def tool(ctx: Context, a: dict[str, Any]) -> Content:
+        project = ctx.project(a.get("project"))
+        state = _wait(project, kind, {k: a[k] for k in keys if k in a}, WAIT)
+        _failed(state)
+        if state.get("state") != "done":
+            return text(f"{kind} is still running as job {state['id']}; call project_read in a minute.")
+        result = dict(state.get("result") or {})
+        result.pop("seconds", None)
+        return text(result)
+
+    return tool
+
+
 def _later(spec: str) -> Callable[[Context, dict[str, Any]], Content]:
     def tool(ctx: Context, a: dict[str, Any]) -> Content:  # noqa: ARG001
         raise ToolError(f"Not set up yet: this tool arrives with Motioncut's {spec}. Make the video without it.")
@@ -355,11 +372,33 @@ TOOLS: dict[str, tuple[str, dict[str, Any], Callable[[Context, dict[str, Any]], 
                   t_note_done),
     "style_analyze": ("Not set up yet (learn a style).", _schema({}, []), _later("Learn a style")),
     "style_save": ("Not set up yet (learn a style).", _schema({}, []), _later("Learn a style")),
-    "voice_list": ("Not set up yet (voice and music).", _schema({}, []), _later("voice and music")),
-    "narrate": ("Not set up yet (voice and music).", _schema({}, []), _later("voice and music")),
-    "music_pick": ("Not set up yet (voice and music).", _schema({}, []), _later("voice and music")),
-    "music_make": ("Not set up yet (voice and music).", _schema({}, []), _later("voice and music")),
-    "sfx_make": ("Not set up yet (voice and music).", _schema({}, []), _later("voice and music")),
+    "voice_list": (
+        "The narration voices of the provider set in Settings (or `provider`), and the default.",
+        _schema({**_P, "provider": {"type": "string", "enum": ["local", "elevenlabs"]}}, ["project"]),
+        _voice("voices", ("provider",))),
+    "narrate": (
+        "Voice ONE scene's narration with the provider set in Settings. Saves audio/narration/<scene> "
+        "and <scene>.words.json (word timings and caption cues). Re-voicing a changed line costs one scene. "
+        "Before narrating a whole video, tell the user the total character count.",
+        _schema({**_P, "scene": {"type": "string"}, "text": {"type": "string"},
+                 "voice": {"type": "string", "description": "Voice id from voice_list; default from Settings"}},
+                ["project", "scene", "text"]),
+        _voice("narrate", ("scene", "text", "voice"))),
+    "music_pick": (
+        "Pick a music track from the library or the user's music folder, copy it into audio/music/, "
+        "mark its beats. Returns an <audio> clip tag to mount.",
+        _schema({**_P, "mood": {"type": "string"}, "tempo": {"type": "string", "enum": ["slow", "medium", "fast"]},
+                 "length": {"type": "number", "description": "Seconds"}}, ["project", "mood"]),
+        _voice("music_pick", ("mood", "tempo", "length"))),
+    "music_make": (
+        "Make a music track with ElevenLabs. Spends credits: ask the user first, then pass confirmed: true.",
+        _schema({**_P, "prompt": {"type": "string"}, "length": {"type": "number"},
+                 "confirmed": {"type": "boolean"}}, ["project", "prompt", "confirmed"]),
+        _voice("music_make", ("prompt", "length", "confirmed"))),
+    "sfx_make": (
+        "A sound effect: ElevenLabs when on in Settings, else the bundled sound set. Saves audio/sfx/.",
+        _schema({**_P, "prompt": {"type": "string"}, "length": {"type": "number"}}, ["project", "prompt"]),
+        _voice("sfx_make", ("prompt", "length"))),
 }
 
 

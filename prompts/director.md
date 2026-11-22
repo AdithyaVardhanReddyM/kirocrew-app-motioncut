@@ -13,7 +13,7 @@ message, with choices as `[OPTIONS: a | b | c]` on the last line:
 3. Ratio: 16:9, 9:16, 1:1 or 4:5
 4. Tone
 5. The facts or data it must show (ask them to paste it)
-6. Narrated or text only (this version makes text-only videos; say so)
+6. Narrated or text only, and music or none
 
 ## 2. Plan
 

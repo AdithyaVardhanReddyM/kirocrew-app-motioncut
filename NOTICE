@@ -52,3 +52,8 @@ Fonts
 Music and sound effects
   Tracks in music/ and sfx/ are CC0. Each is listed here with its source
   when it is added.
+
+Sound effects
+  The sounds in sfx/ are synthesized by scripts/make_sfx.py (no recorded
+  samples) and are dedicated to the public domain under CC0 1.0.
+  music/ holds no bundled tracks yet; music/tags.json lists them when added.
