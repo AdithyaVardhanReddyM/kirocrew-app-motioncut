@@ -140,7 +140,7 @@ def status() -> dict[str, Any]:
             ff_row.message = "Motioncut has no FFmpeg build for this computer"
             ff_row.actions = []
         elif _system_ffmpeg() is not None:
-            ff_row.actions.append("use-system")
+            ff_row.actions.insert(0, "use-system")
             ff_row.message = "A system FFmpeg with libx264 was found"
     rows.append(ff_row)
     br = browser_path()

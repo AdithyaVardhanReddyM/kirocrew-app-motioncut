@@ -3,8 +3,13 @@
 Source: ``docs/spike-findings.md`` ("FFmpeg pins"), 2026-11-23. An update is a
 change to this file in a new app version, never a runtime upgrade.
 
-* macOS: Martin Riedl's signed, notarized builds (FFmpeg 9.1), one zip per tool.
-  Intel macOS release builds stop in January 2027.
+* macOS: osxexperts.net static builds, one zip per tool: FFmpeg 9.1 on Apple
+  Silicon, 8.0 on Intel (the newest Intel build there). Hashes taken 2026-11-23.
+  shortcut: these URLs carry no version, so an upstream update changes the bytes
+  and the download then fails closed on the hash ("refused"); re-pin in a new
+  app version when that happens. Martin Riedl's notarized builds (the spike's
+  pick) answer HTTP 403 to the gateway downloader's User-Agent, and
+  ``download_to`` takes one URL, so they are not kept as a second candidate.
 * Linux and Windows: BtbN's month-end autobuild (FFmpeg 8.1), one archive with
   both tools under ``bin/``. Only month-end tags are pinned: daily tags are
   pruned. shortcut: BtbN hashes are GitHub asset digests, not a local
@@ -37,7 +42,7 @@ class FFmpegPin:
     assets: tuple[Asset, ...]
 
 
-_RIEDL = "https://ffmpeg.martin-riedl.de/download/macos"
+_OSXEXPERTS = "https://www.osxexperts.net"
 _BTBN = (
     "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/"
     "ffmpeg-n8.1.3-27-g8dca1586f4-"
@@ -48,29 +53,29 @@ FFMPEG: dict[str, FFmpegPin] = {
         "9.1",
         (
             Asset(
-                f"{_RIEDL}/arm64/1795207104_9.1/ffmpeg.zip",
-                "1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1",
-                29,
+                f"{_OSXEXPERTS}/ffmpeg91arm.zip",
+                "2d645bb619ba294ae7a4f7a01aa251d549610bfdcd82c7ec03fc963afcb59d5a",
+                28,
             ),
             Asset(
-                f"{_RIEDL}/arm64/1795207104_9.1/ffprobe.zip",
-                "6ef2df5f575042923a28537ab37adf936f28bf3e7b85de23a1447ed447ec1dbd",
-                29,
+                f"{_OSXEXPERTS}/ffprobe91arm.zip",
+                "32e8c86f5373dacdfddb30724342b11ef07dfdbfaa2f8062912e8d719f979c7e",
+                28,
             ),
         ),
     ),
     "macos-x64": FFmpegPin(
-        "9.1",
+        "8.0",
         (
             Asset(
-                f"{_RIEDL}/amd64/1795212433_9.1/ffmpeg.zip",
-                "35b3d82cccc2c1d644d49d15f5e57eb913a08ef68f798042c90eecec62c51f1e",
-                34,
+                f"{_OSXEXPERTS}/ffmpeg80intel.zip",
+                "2d24d22db78c87f394a5822867acd5c5dc5e762cd261a44bd26923f3a5af3e07",
+                26,
             ),
             Asset(
-                f"{_RIEDL}/amd64/1795212433_9.1/ffprobe.zip",
-                "41ca7b7cba7992e33f1da3f1bf54db8ec103a4d387b1bfac3162062e8b1074ad",
-                34,
+                f"{_OSXEXPERTS}/ffprobe80intel.zip",
+                "0b6576104a95c1b39d4939e2df86f8f7cf1d55287ff57da48777d94605d12feb",
+                26,
             ),
         ),
     ),

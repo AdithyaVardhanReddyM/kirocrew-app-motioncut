@@ -104,8 +104,12 @@ Optional rows (voice, local voices, captions) are placeholders until spec 04.
 - The Chrome-sandbox fallback is remembered for the gateway's life once one run needs it.
 - Hand check on this Mac (worker session, outer sandbox `standard`): engine install,
   browser found, sample rendered (h264 1280x720, 90 frames, 3.0 s), cancel mid-render
-  left no process. The Riedl FFmpeg host answers 403 to the gateway downloader's
-  User-Agent; the check used osxexperts.net zips patched in by the test script.
+  left no process.
+- macOS FFmpeg pins moved from Martin Riedl to osxexperts.net (conductor's decision,
+  2026-11-23): the Riedl host answers 403 to the gateway downloader's User-Agent.
+  osxexperts URLs carry no version, so an upstream update fails closed on the hash.
+  Apple Silicon 9.1, Intel 8.0. If a system FFmpeg with libx264 is found, the row
+  lists `use-system` first.
 
 ## Minimal environment
 

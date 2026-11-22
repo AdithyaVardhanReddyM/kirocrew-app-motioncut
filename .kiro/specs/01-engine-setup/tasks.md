@@ -65,5 +65,5 @@ Needs the Phase 0 spike item's findings. The setup card screen is built in `00-u
 - [ ] 10. Checks
   - [x] 10.1 `ruff check backend tests && mypy backend && python -m pytest`
   - [ ] 10.2 CI green (ubuntu-latest)
-  - [x] 10.3 Manual on this Mac: fresh install, all rows, test render, cancel mid-render leaves no Chrome or FFmpeg process (FFmpeg row needed a non-Riedl source; see design.md "As built")
+  - [x] 10.3 Manual on this Mac: fresh install, all rows, test render, cancel mid-render leaves no Chrome or FFmpeg process (macOS FFmpeg pins moved to osxexperts.net; see design.md "As built")
     - _Requirements: 8.4, 6.5_
