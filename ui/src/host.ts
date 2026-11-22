@@ -50,3 +50,27 @@ export function useOpenProjectChat() {
     else openChat(message ? { agent: AGENTS.guided, message, autoSend: false } : { agent: AGENTS.guided })
   }, [openChat])
 }
+
+/**
+ * The stylist chat for a style draft (spec 06): reuse the draft's chat, or start
+ * one, store its key on the draft, and open it with the draft id in the first message.
+ */
+export function useOpenDraftChat(setChat: (draftId: string, slotKey: string, agent: string) => Promise<unknown>) {
+  const { openChat } = useChatLauncher()
+  return useCallback(async (draftId: string, slotKey: string | undefined, title: string) => {
+    const agent = AGENTS.style
+    if (slotKey) {
+      openChat({ slotKey })
+      return
+    }
+    const message = `Help me tune the style draft ${draftId}. Look at the measured video and the sample, then suggest changes.`
+    const made = createChat ? await createChat({ agent, title }) : undefined
+    const key = (made && (made.slotKey ?? made.key)) || undefined
+    if (!key) {
+      openChat({ agent, message, autoSend: false })
+      return
+    }
+    await setChat(draftId, key, agent)
+    openChat({ slotKey: key, message, autoSend: false })
+  }, [openChat, setChat])
+}

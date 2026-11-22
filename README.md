@@ -25,8 +25,10 @@ Once the app is on, you get:
   and a storyboard), **Motioncut Quick** (a first cut from text, a link or
   numbers), **Motioncut Composer** (builds scenes for the other two) and
   **Motioncut Stylist** (learns a style from a video you give it).
-- A **Video** tab in the chat side panel that will show the chat's video
-  (its screen is still being built).
+- A **Video** tab in the chat side panel: the chat's video preview, its
+  scenes, Render and Send notes.
+- **Voice and music** settings (Local voices or your own ElevenLabs key) and
+  **Learn a style** (drop a video, tune the draft, save it).
 
 **Get started:** install Motioncut from the App Store, trust it, turn it on,
 then open the Motioncut page and finish the setup card.
@@ -46,21 +48,23 @@ Tell the Director what the feature does and who it is for. It asks a few
 questions, writes a storyboard, and builds the scenes in the **Product
 Walkthrough** style.
 
-<!-- TODO(screenshot): editor with a Product Walkthrough project, light. Filled by the UI task. -->
+![Home: start a video, your projects and the built-in styles](assets/screenshots/home-light.png)
 
 ### 2. Turn a few numbers into a data story
 
 Paste the numbers into a Quick chat, for example a quarter's revenue. Quick
 picks the **Data Story** style and builds a first cut with charts that count up.
 
-<!-- TODO(screenshot): a Data Story project in the editor preview. Filled by the UI task. -->
+![The editor: scenes, live preview, inspector and timeline](assets/screenshots/editor-light.png)
+
+![Settings: voice and music, with your own ElevenLabs key](assets/screenshots/settings-light.png)
 
 ### 3. Copy the look of a video you like
 
 Give the Stylist a short video. It measures the colours, type and pacing, shows
 its draft beside your video, and saves it as your own style.
 
-<!-- TODO(screenshot): Learn a style side by side. The screen is not built yet. -->
+![Learn a style: your video beside the draft style, with the token editor](assets/screenshots/learn-light.png)
 
 ## Watch it
 
@@ -141,11 +145,11 @@ Delete that folder to remove everything.
 
 - **The whole app inside Kiro Crew.** No one has installed it from a clone,
   trusted it and made a video end to end. The screens were checked only in a
-  local test page.
-- **The Video side-panel tab.** Its data route exists; its screen is still the
-  empty state.
-- **Settings, Learn a style and editor wiring screens.** The backend for each is
-  built; the screens are still being built.
+  local test page with sample data; the screenshots above come from that page.
+- **The Video side-panel tab inside a live chat.** Built and checked only in
+  the local test page.
+- **Settings and Learn a style against the real backend.** Each screen follows
+  its route contract, but was not run against a live install.
 - **Windows and Linux.** Declared in `app.json`, but only macOS was checked, and
   only from a worker session.
 - **Rendering in CI.** CI runs lint, types and unit tests only. No video is

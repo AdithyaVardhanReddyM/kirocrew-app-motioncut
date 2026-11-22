@@ -17,13 +17,13 @@ The owner's call (2026-11-23): the listing issue and the version tag wait until 
 - [ ] 2. Panel tab
   - [x] 2.1 `GET projects/by-chat/{slot_key}` in the 02 route section
     - _Requirements: 1.2_
-  - [ ] 2.2 Hand the tab screen to spec 00 (VideoTab); check hidden stops polling. Contract in `design.md`
+  - [x] 2.2 Hand the tab screen to spec 00 (VideoTab); check hidden stops polling. Contract in `design.md`
     - _Requirements: 1.3, 1.4, 1.5_
 
 - [ ] 3. Media
   - [x] 3.1 Icon and heroes in light and dark (generated placeholders, `assets/icon-source/make_store_art.py`)
     - _Requirements: 2.4_
-  - [ ] 3.2 `capture/` adapted; screenshots for 3 use cases; recording (UI task; README slots are TODO)
+  - [ ] 3.2 `capture/` adapted; screenshots for 3 use cases; recording (screenshots done from the local harness; `capture/` and the recording wait for owner testing)
     - _Requirements: 2.1_
 
 - [ ] 4. README

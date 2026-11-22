@@ -26,7 +26,10 @@ const api: AppApi = {
   },
 }
 export function useAppApi(): AppApi { return api }
-export function useAppInfo() { return { name: 'motioncut', version: '0.0.1', active: true } }
+const panelTab = new URLSearchParams(location.search).get('s') === 'panel'
+export function useAppInfo() {
+  return { name: 'motioncut', version: '0.0.1', active: true, ...(panelTab ? { session: { sessionKey: 'chat-harness-1' } } : {}) }
+}
 export function useChatLauncher() {
   return { openChat: (opts?: unknown) => console.info('[harness] openChat', opts) }
 }

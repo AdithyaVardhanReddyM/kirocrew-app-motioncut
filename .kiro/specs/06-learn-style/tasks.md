@@ -41,7 +41,7 @@ Needs `05-styles-blocks` finished. Languages: Python (`backend/`), TypeScript (`
     - _Requirements: 6.2, 6.3_
   - [x] 5.3 Duplicate and New style routes
     - _Requirements: 6.1, 6.4_
-  - [ ] 5.4 UI: after spec 00. Learn a style screen (drop, progress, side-by-side), token editor (colour, font, sliders for pace, energy, radius, ease) with live sample, New style and Duplicate buttons, Vitest for editor state
+  - [x] 5.4 UI: after spec 00. Learn a style screen (drop, progress, side-by-side), token editor (colour, font, sliders for pace, energy, radius, ease) with live sample, New style and Duplicate buttons, Vitest for editor state
     - _Requirements: 4.2, 6.1 to 6.4_
 
 - [ ] 6. Checks

@@ -1,0 +1,202 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { voice } from '../model/api'
+import type { KeyCheck, MusicSource, Narration, Voice, VoiceSettings, VoiceSettingsRead } from '../model/types'
+import { Button, Field, Panel, PasswordField, Segmented, Select, Slider, StatusLine } from '../parts'
+
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+const NARRATION: { value: Narration; label: string }[] = [
+  { value: 'local', label: 'Local' }, { value: 'elevenlabs', label: 'ElevenLabs' }, { value: 'off', label: 'Off' },
+]
+const SOURCES: { value: MusicSource; label: string }[] = [
+  { value: 'library', label: 'Library' }, { value: 'elevenlabs', label: 'ElevenLabs' }, { value: 'off', label: 'Off' },
+]
+
+/** One settings row: a name and a line on the left, the control on the right. */
+function Row({ name, desc, children }: { name: string; desc?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="set-row">
+      <div className="set-l"><div className="name">{name}</div>{desc && <div className="desc">{desc}</div>}</div>
+      <div className="set-c">{children}</div>
+    </div>
+  )
+}
+
+/**
+ * Settings → Voice and music (spec 04). Each change is saved at once (sliders
+ * after a short pause). The ElevenLabs key field is write-only: it always starts
+ * empty and is cleared after a save, and no route sends the key back.
+ */
+export function Settings({ onBack }: { onBack: () => void }) {
+  const [read, setRead] = useState<VoiceSettingsRead | null>(null)
+  const [conf, setConf] = useState<VoiceSettings | null>(null)
+  const [voices, setVoices] = useState<Voice[]>([])
+  const [key, setKey] = useState('')
+  const [account, setAccount] = useState<KeyCheck | null>(null)
+  const [keyBusy, setKeyBusy] = useState(false)
+  const [status, setStatus] = useState<{ text: string; problem: boolean } | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const fail = (e: unknown) => setStatus({ text: msg(e), problem: true })
+
+  useEffect(() => {
+    voice.read().then((r) => { setRead(r); setConf(r.settings) }, (e) => setLoadError(msg(e)))
+  }, [])
+
+  const provider = conf?.narration === 'elevenlabs' ? 'elevenlabs' : 'local'
+  const hasKey = !!read?.elevenlabs.hasKey
+  useEffect(() => {
+    if (!conf || conf.narration === 'off' || (provider === 'elevenlabs' && !hasKey)) { setVoices([]); return }
+    let alive = true
+    voice.voices(provider).then((v) => alive && setVoices(v.voices), () => alive && setVoices([]))
+    return () => { alive = false }
+  }, [provider, hasKey, conf?.narration])
+
+  const save = (changes: Partial<VoiceSettings>, wait = 0) => {
+    setConf((c) => (c ? { ...c, ...changes } : c))
+    if (timer.current) clearTimeout(timer.current)
+    const go = () => voice.save(changes).then((a) => { setConf(a.settings); setStatus({ text: 'Saved.', problem: false }) }, fail)
+    if (wait) timer.current = setTimeout(go, wait)
+    else void go()
+  }
+
+  const saveKey = async () => {
+    const k = key.trim()
+    if (!k) return
+    setKeyBusy(true)
+    try {
+      const a = await voice.saveKey(k)
+      setAccount(a)
+      setRead((r) => (r ? { ...r, elevenlabs: { ...r.elevenlabs, hasKey: true } } : r))
+      setStatus({ text: 'Key checked and saved.', problem: false })
+    } catch (e) {
+      fail(e)
+    } finally {
+      setKey('')
+      setKeyBusy(false)
+    }
+  }
+  const testKey = async () => {
+    setKeyBusy(true)
+    try { setAccount(await voice.testKey()); setStatus({ text: 'The key works.', problem: false }) } catch (e) { fail(e) } finally { setKeyBusy(false) }
+  }
+  const removeKey = async () => {
+    setKeyBusy(true)
+    try {
+      await voice.removeKey()
+      setAccount(null)
+      setRead((r) => (r ? { ...r, elevenlabs: { ...r.elevenlabs, hasKey: false } } : r))
+      setStatus({ text: 'Key removed.', problem: false })
+    } catch (e) { fail(e) } finally { setKeyBusy(false) }
+  }
+
+  const voiceOptions = useMemo(() => {
+    const cur = provider === 'elevenlabs' ? conf?.elevenlabsVoice : conf?.localVoice
+    const list = voices.map((v) => ({ value: v.id, label: v.name || v.id }))
+    if (cur && !list.some((o) => o.value === cur)) list.unshift({ value: cur, label: cur })
+    if (!cur) list.unshift({ value: '', label: 'Pick a voice' })
+    return list
+  }, [voices, provider, conf?.elevenlabsVoice, conf?.localVoice])
+
+  if (loadError) {
+    return (
+      <div className="ed-missing">
+        <StatusLine text={`Settings could not be read. ${loadError}`} problem />
+        <Button icon="back" onClick={onBack}>Back to Home</Button>
+      </div>
+    )
+  }
+  if (!read || !conf) return null
+  const el = read.elevenlabs
+  const needKey = !el.hasKey && (conf.narration === 'elevenlabs' || conf.music === 'elevenlabs' || conf.sfx === 'elevenlabs')
+
+  return (
+    <div className="settings">
+      <div className="crumb-row">
+        <Button kind="quiet" icon="back" onClick={onBack}>Home</Button>
+      </div>
+      <div className="set-head">
+        <h2 className="h1">Voice and music</h2>
+        <p className="muted small">Local voices and the music library work offline. ElevenLabs uses your own key and plan.</p>
+      </div>
+      {status && (
+        <div className="ed-status">
+          <StatusLine text={status.text} problem={status.problem} />
+          <Button kind="quiet" icon="x" aria-label="Dismiss" onClick={() => setStatus(null)} />
+        </div>
+      )}
+
+      <Panel as="section" className="set-card" aria-labelledby="set-narr">
+        <h3 id="set-narr" className="h2 set-title">Narration</h3>
+        <Row name="Voice from" desc="Captions follow the spoken words, whichever you pick.">
+          <Segmented label="Narration" value={conf.narration} options={NARRATION} onChange={(v) => save({ narration: v })} />
+        </Row>
+        {conf.narration !== 'off' && (
+          <>
+            <Row name="Default voice" desc={provider === 'elevenlabs' && !el.hasKey ? 'Add your ElevenLabs key to list its voices.' : 'Agents use this unless you ask for another.'}>
+              <Select label="Default voice" hideLabel value={(provider === 'elevenlabs' ? conf.elevenlabsVoice : conf.localVoice) ?? ''}
+                options={voiceOptions}
+                onChange={(v) => save(provider === 'elevenlabs' ? { elevenlabsVoice: v } : { localVoice: v })} />
+            </Row>
+            <Row name="Speed" desc={<span className="mono">{conf.speed.toFixed(2)}×</span>}>
+              <Slider label="Speed" min={0.7} max={1.2} step={0.05} value={conf.speed} onChange={(v) => save({ speed: v }, 300)} />
+            </Row>
+            {provider === 'elevenlabs' && (
+              <Row name="Stability" desc={<span className="mono">{Math.round(conf.stability * 100)}%</span>}>
+                <Slider label="Stability" min={0} max={1} step={0.05} value={conf.stability} onChange={(v) => save({ stability: v }, 300)} />
+              </Row>
+            )}
+          </>
+        )}
+      </Panel>
+
+      <Panel as="section" className="set-card" aria-labelledby="set-music">
+        <h3 id="set-music" className="h2 set-title">Music and sound</h3>
+        <Row name="Music from" desc={conf.music === 'elevenlabs' ? read.musicNote : 'The library is free music that ships with Motioncut.'}>
+          <Segmented label="Music" value={conf.music} options={SOURCES} onChange={(v) => save({ music: v })} />
+        </Row>
+        <Row name="Sound effects from">
+          <Segmented label="Sound effects" value={conf.sfx} options={SOURCES} onChange={(v) => save({ sfx: v })} />
+        </Row>
+        <Row name="Your music folder" desc="Optional. A full path; its tracks join the library.">
+          <MusicFolder value={conf.musicFolder} onSave={(v) => save({ musicFolder: v })} />
+        </Row>
+      </Panel>
+
+      <Panel as="section" className="set-card" aria-labelledby="set-key">
+        <h3 id="set-key" className="h2 set-title">ElevenLabs</h3>
+        {el.hasKey ? (
+          <Row name="Key saved" desc={account ? `${account.plan} plan · ${account.charsLeft.toLocaleString()} characters left` : 'Stored on this Mac. It is never shown again.'}>
+            <div className="row">
+              <Button disabled={keyBusy} onClick={() => void testKey()}>Test</Button>
+              <Button kind="quiet" disabled={keyBusy} onClick={() => void removeKey()}>Remove</Button>
+            </div>
+          </Row>
+        ) : (
+          <div className="set-row key-row">
+            <form className="key-form" onSubmit={(e) => { e.preventDefault(); void saveKey() }}>
+              <PasswordField label="API key" value={key} placeholder="Paste your ElevenLabs key" disabled={!el.canSave || keyBusy}
+                onChange={(e) => setKey(e.target.value)} />
+              <Button kind="primary" type="submit" disabled={!el.canSave || keyBusy || !key.trim()}>{keyBusy ? 'Checking' : 'Check and save'}</Button>
+            </form>
+            {el.canSave
+              ? <p className="faint small">The key is tested first, then kept in the app's private folder. Agents never see it.</p>
+              : <StatusLine text={el.reason || 'This Kiro Crew cannot store keys yet.'} />}
+            {needKey && <StatusLine text="ElevenLabs is picked above but no key is saved. Those jobs will stop until you add one." problem />}
+          </div>
+        )}
+      </Panel>
+    </div>
+  )
+}
+
+function MusicFolder({ value, onSave }: { value: string; onSave: (v: string) => void }) {
+  const [v, setV] = useState(value)
+  useEffect(() => setV(value), [value])
+  return (
+    <form className="row" onSubmit={(e) => { e.preventDefault(); onSave(v.trim()) }}>
+      <Field label="Music folder" className="mono" value={v} placeholder="/Users/you/Music/Motioncut" onChange={(e) => setV(e.target.value)} />
+      <Button type="submit" disabled={v.trim() === value}>Save</Button>
+    </form>
+  )
+}

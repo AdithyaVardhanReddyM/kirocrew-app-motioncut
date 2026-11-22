@@ -10,6 +10,5 @@ import { setTransport } from './model/api'
 
 export default function MotioncutPage() {
   setTransport(useAppApi())
-  // shortcut: Settings → Voice and music is spec 04's screen; the row's link is a no-op until then.
   return <App />
 }

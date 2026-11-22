@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Art, StyleArt } from '../art/Art'
-import { isHarness, projects, styles } from '../model/api'
+import { isHarness, learn, projects, styles } from '../model/api'
 import type { ProjectSummary, StyleSummary } from '../model/types'
 import { useStartChat, type StartMode } from '../host'
-import { Button, Card, EmptyState, Icon, Px, SkeletonCard, StatusLine, type IconName } from '../parts'
+import { Button, Card, EmptyState, Icon, Menu, Px, SkeletonCard, StatusLine, type IconName } from '../parts'
 import { clock } from './format'
 import { SetupCard } from './Setup'
 
@@ -22,9 +22,10 @@ function Poster({ p }: { p: ProjectSummary }) {
   )
 }
 
-function StyleTile({ s }: { s: StyleSummary }) {
+function StyleTile({ s, onDuplicate }: { s: StyleSummary; onDuplicate: () => void }) {
   return (
     <article className="style" tabIndex={0} aria-label={`${s.name}, ${s.builtIn ? 'built-in' : 'learned'} style`}>
+      <div className="style-menu"><Menu label={`${s.name} actions`} items={[{ label: 'Duplicate and tune', onSelect: onDuplicate }]} /></div>
       <div className="sample">
         {s.sample
           ? <video src={s.sample} muted loop playsInline preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -37,7 +38,12 @@ function StyleTile({ s }: { s: StyleSummary }) {
   )
 }
 
-export function Home({ onOpen, onSettings }: { onOpen: (id: string) => void; onSettings: () => void }) {
+export function Home({ onOpen, onSettings, onLearn }: {
+  onOpen: (id: string) => void
+  onSettings: () => void
+  /** Open Learn a style: the drop screen, or a draft by id. */
+  onLearn: (draft?: string) => void
+}) {
   const [list, setList] = useState<ProjectSummary[] | null>(null)
   const [styleList, setStyleList] = useState<StyleSummary[]>([])
   const [demo, setDemo] = useState(false)
@@ -55,7 +61,12 @@ export function Home({ onOpen, onSettings }: { onOpen: (id: string) => void; onS
   }, [])
 
   const go = (mode: StartMode, title: string) => {
+    if (mode === 'style') return onLearn()
     start(mode, title).catch((e) => setError((e as Error).message))
+  }
+  /** New style (no base) or Duplicate (a base style): a draft, then its screen. */
+  const draft = (from?: string, title?: string) => {
+    learn.create(from, title).then((v) => onLearn(v.draft.id), (e) => setError((e as Error).message))
   }
 
   return (
@@ -105,10 +116,10 @@ export function Home({ onOpen, onSettings }: { onOpen: (id: string) => void; onS
       <div className="sec-head">
         <h2 className="h2">Styles</h2>
         <span className="faint small">Hover to play</span>
-        <Button icon="plus" onClick={() => go('style', 'New style')}>New style</Button>
+        <Button icon="plus" onClick={() => draft()}>New style</Button>
       </div>
       <div className="grid-style">
-        {styleList.map((s) => <StyleTile key={s.id} s={s} />)}
+        {styleList.map((s) => <StyleTile key={s.id} s={s} onDuplicate={() => draft(s.id, `${s.name} copy`)} />)}
       </div>
     </>
   )

@@ -57,13 +57,13 @@ Comes first, and owns every screen. Done 2026-11-23: build, theme, parts, D2 dir
     - _Requirements: 6.1_
   - [x] 7.3 Editor: top bar, player, scenes, inspector, timeline, notes, render queue (03)
     - _Requirements: 6.1_
-  - [ ] 7.4 Settings → Voice and music (04)
+  - [x] 7.4 Settings → Voice and music (04)
     - _Requirements: 6.1_
   - [ ] 7.5 Style gallery (05)
     - _Requirements: 6.1_
-  - [ ] 7.6 Learn a style and token editor (06)
+  - [x] 7.6 Learn a style and token editor (06)
     - _Requirements: 6.1_
-  - [ ] 7.7 Video panel tab (07)
+  - [x] 7.7 Video panel tab (07)
     - _Requirements: 6.1_
 
 - [ ] 8. Checks
@@ -76,6 +76,6 @@ Comes first, and owns every screen. Done 2026-11-23: build, theme, parts, D2 dir
 - 3.3 theme-switch test and 4.4 per-part keyboard, focus and name tests (owner: build first, test later).
 - 7.3 editor: wire spec 03 routes when they land (files, timeline edits, variables, notes send, render jobs and reports); load `@hyperframes/player` for the preview slot; real posters and scene stills.
 - 7.5 style gallery: serve spec 05's samples through a `/styles` route (`STYLE_ROUTES` is still empty), then drop the stand-in art.
-- 7.4 Settings → Voice and music (04), 7.6 Learn a style and token editor (06), 7.7 Video panel tab content (07; `panel.mjs` is an empty state now).
+- 7.4, 7.6 and 7.7 done (feat/final-screens): checked in the local harness only, not against a live install.
 - 8.2 hand check inside Kiro Crew on this Mac, light then dark, AA contrast (checked in the local harness only so far).
 
