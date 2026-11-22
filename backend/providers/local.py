@@ -40,13 +40,11 @@ def kokoro_python() -> Path:
 def _tools(python: bool = False) -> hf_runner.Tools:
     from ..setup import rows
 
+    py = kokoro_python()
+    if python and not py.is_file():
+        raise ProviderError(NOT_SET_UP)
     tools = rows.tools()
-    if python:
-        py = kokoro_python()
-        if not py.is_file():
-            raise ProviderError(NOT_SET_UP)
-        tools = replace(tools, python=py)
-    return tools
+    return replace(tools, python=py) if python else tools
 
 
 def transcribe(audio: Path, project: Path, key: str) -> list[dict[str, Any]]:
