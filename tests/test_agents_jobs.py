@@ -111,6 +111,16 @@ def test_project_create_makes_the_folder(app: Path, tmp_path: Path) -> None:
     assert projects.list_all(tmp_path / "projects")[0]["id"] == data["id"]
 
 
+def test_project_by_chat_finds_the_linked_project(app: Path, tmp_path: Path) -> None:
+    root = tmp_path / "projects"
+    data = projects.create(root, "Chat video", "16:9", "tiny")
+    assert projects.by_chat(root, "chat:1") is None
+    projects.set_chat(root, data["id"], "chat:1")
+    assert projects.by_chat(root, "chat:1")["project"]["id"] == data["id"]
+    with pytest.raises(ValueError):
+        projects.by_chat(root, "../x")
+
+
 def test_project_create_refuses_bad_input(app: Path, tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         projects.create(tmp_path, "", "16:9", "tiny")

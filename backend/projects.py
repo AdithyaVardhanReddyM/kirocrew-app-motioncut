@@ -255,6 +255,16 @@ def set_chat(projects_root: Path, project_id: str, slot_key: str, agent: str = "
     return update_meta(project, chat={"slotKey": slot_key, "agent": agent[:80], "at": job_files.now()})
 
 
+def by_chat(projects_root: Path, slot_key: str) -> dict[str, Any] | None:
+    """The newest project tied to chat *slot_key* (spec 07's Video tab), or None."""
+    if not isinstance(slot_key, str) or not re.match(r"^[\w.:-]{1,200}$", slot_key):
+        raise ValueError("slotKey must be 1 to 200 letters, digits or . : - _")
+    for c in list_all(projects_root):  # newest first
+        if isinstance(c.get("chat"), dict) and c["chat"].get("slotKey") == slot_key:
+            return read(projects_root, c["id"])
+    return None
+
+
 # ── scenes ──────────────────────────────────────────────────────────────────
 
 
