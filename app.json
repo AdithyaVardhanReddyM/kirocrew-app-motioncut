@@ -85,7 +85,8 @@
       "@motioncut/sfx_make"
     ],
     "network": true,
-    "storage": true
+    "storage": true,
+    "jobs": true
   },
   "credentialMasks": [
     "secrets/"

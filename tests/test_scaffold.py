@@ -73,3 +73,9 @@ def test_job_hooks_report_missing_job_sdk(ctx) -> None:
     asyncio.run(jobs.on_startup(ctx))
     assert jobs.state()["job_sdk"] is False
     assert ctx.health.issues
+
+
+def test_manifest_asks_for_the_job_runner(app_root: Path) -> None:
+    # Kiro Crew builds ctx.job only for apps whose manifest grants "jobs": true
+    # (kiro_crew/apps/context.py); without it the setup card cannot install anything.
+    assert _manifest(app_root)["permissions"].get("jobs") is True
