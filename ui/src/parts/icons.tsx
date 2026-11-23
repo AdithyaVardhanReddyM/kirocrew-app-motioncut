@@ -1,6 +1,6 @@
 /** The lab's 24-px stroke icons. Each is decorative; its button carries the name. */
 const PATHS: Record<string, React.ReactNode> = {
-  chat: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />,
+  chat: <><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.2c-.5.4-1.3 0-1.3-.6V17h0A1.5 1.5 0 0 1 4 15.5z" /><path d="M8.5 10.5h7M8.5 13.5h4" /></>,
   play: <path d="M7 5l12 7-12 7z" fill="currentColor" />,
   pause: <path d="M8 5v14M16 5v14" />,
   back: <path d="M15 6l-6 6 6 6" />,
@@ -19,7 +19,7 @@ const PATHS: Record<string, React.ReactNode> = {
   wave: <path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2" />,
   more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
   cursor: <path d="M5 3l14 7.5-6 1.8-2.6 6.2z" />,
-  comment: <><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z" /><path d="M12.5 8.5v6M9.5 11.5h6" /></>,
+  comment: <><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.2c-.5.4-1.3 0-1.3-.6V17h0A1.5 1.5 0 0 1 4 15.5z" /><path d="M12 7.5v6M9 10.5h6" /></>,
   folder: <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" />,
   file: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" /></>,
   image: <><rect x="3.5" y="4.5" width="17" height="15" rx="1.5" /><circle cx="9" cy="10" r="1.8" /><path d="M4 18l5.5-5.5 4 4 2.5-2.5 4 4" /></>,
@@ -29,6 +29,7 @@ const PATHS: Record<string, React.ReactNode> = {
   search: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></>,
   trash: <path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13" />,
   minus: <path d="M5 12h14" />,
+  safe: <><rect x="3" y="5" width="18" height="14" rx="1.5" strokeDasharray="2.5 2" /><rect x="7" y="8.5" width="10" height="7" rx="1" /></>,
 }
 
 export type IconName = keyof typeof PATHS

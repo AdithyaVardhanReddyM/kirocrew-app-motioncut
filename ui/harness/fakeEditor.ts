@@ -7,6 +7,22 @@
 
 import type { Job, Note, ProjectFile, RenderReport, Timeline, TlRow, Variable } from '../src/model/types'
 import fixture from './project.json'
+import indexHtml from './project/index.html?raw'
+
+/** Scene files, for the scene fields route (as editor.scene_fields reads them). */
+const sceneFiles = import.meta.glob('./project/compositions/*.html', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const hostValues: Record<string, Record<string, unknown>> = {}
+for (const m of indexHtml.matchAll(/<div\b[^>]*\bid="([^"]+)"[^>]*data-variable-values='([^']*)'/g)) {
+  try { hostValues[m[1]] = JSON.parse(m[2].replace(/&#39;/g, "'").replace(/&amp;/g, '&')) } catch { /* skip */ }
+}
+function sceneFields(scene: string) {
+  const text = sceneFiles[`./project/compositions/${scene}.html`]
+  if (!text) throw new Error(`No scene '${scene}' in this video`)
+  const defs = JSON.parse((/data-composition-variables='(\[.*?\])'/s.exec(text)?.[1] ?? '[]').replace(/&#39;/g, "'").replace(/&amp;/g, '&')) as { id: string; type: string; label: string; default: unknown; maxLength?: number }[]
+  const pictures = new Set([...text.matchAll(/data-var-src="([\w-]+)"/g)].map((x) => x[1]))
+  const values = hostValues[scene] ?? {}
+  return { scene, src: `compositions/${scene}.html`, fields: defs.map((d) => ({ ...d, value: d.id in values ? values[d.id] : d.default, picture: pictures.has(d.id) })) }
+}
 
 const base = fixture as unknown as { duration: number; tracks: Timeline['tracks']; variables: Variable[] }
 const now = () => new Date().toISOString()
@@ -166,10 +182,17 @@ export function fakeEditorRoute(method: string, path: string, body?: unknown): u
   if (!m) throw new Error(`no route ${path}`)
   const sub = m[1] ?? ''
   const b = (body ?? {}) as Record<string, unknown>
-  const key = `${method} ${sub.replace(/\/notes\/[^/]+\/remove$/, '/notes/:id/remove').replace(/\/renders\/\d+\/reveal$/, '/renders/:n/reveal').replace(/\/jobs\/[^/]+\/cancel$/, '/jobs/:id/cancel')}`
+  const key = `${method} ${sub.replace(/\/notes\/[^/]+\/remove$/, '/notes/:id/remove').replace(/\/renders\/\d+\/reveal$/, '/renders/:n/reveal').replace(/\/jobs\/[^/]+\/cancel$/, '/jobs/:id/cancel').replace(/^\/scenes\/(?!order$)[^/]+\/fields$/, '/scenes/:id/fields')}`
   switch (key) {
     case 'GET ': return read()
     case 'GET /changed': return { changed: s.changed }
+    case 'GET /scenes/:id/fields': return sceneFields(decodeURIComponent(sub.split('/')[2]))
+    case 'PUT /scenes/:id/fields': {
+      const scene = decodeURIComponent(sub.split('/')[2])
+      remember(`${scene} content`)
+      hostValues[scene] = { ...(hostValues[scene] ?? {}), ...(b.values as Record<string, unknown>) }
+      return sceneFields(scene)
+    }
     case 'GET /files': return { folders, files, upload: { maxBytes: 1024 ** 3, types: ['.png', '.jpg', '.svg', '.mp4', '.mov', '.mp3', '.wav'] } }
     case 'POST /files': {
       const dir = String(b.folder || 'assets')

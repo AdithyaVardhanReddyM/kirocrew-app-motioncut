@@ -33,23 +33,39 @@ export function latestFailure(jobs: Job[], reports: RenderReport[], dismissed: R
   return failed && failed.at > newest ? failed.j : null
 }
 
-/** What the report's checks found, in a few words. */
-export function checkLine(r: RenderReport): { checks: string; frozen: string; problem: boolean; stuck: boolean } {
+export interface Check {
+  tone: 'ok' | 'warn' | 'info'
+  text: string
+  /** What it means, for the chip's tooltip. */
+  hint: string
+}
+
+/**
+ * What the report's checks found, as chips. A still stretch that runs to the end is
+ * the closing hold, not a fault; a video with no audio track is only noted (text-only
+ * videos have none).
+ */
+export function checkChips(r: RenderReport): Check[] {
   const c = r.checks
-  if (!c) return { checks: r.format === 'png' || r.format === 'gif' ? 'None for this format' : 'Not checked', frozen: '–', problem: false, stuck: false }
-  if (c.error) return { checks: 'Could not check', frozen: '–', problem: true, stuck: false }
-  const found: string[] = []
-  if (c.hasAudio === false) found.push('no sound')
-  if (c.silent?.length) found.push(`${c.silent.length} silent`)
-  if (c.clipped) found.push('loud peaks')
-  const frozen = c.frozen ?? []
-  const still = frozen.reduce((s, f) => s + (f.duration || 0), 0)
-  return {
-    checks: found.length ? found.join(', ') : 'All clear',
-    frozen: frozen.length ? `${frozen.length} · ${still.toFixed(1)} s` : 'None',
-    problem: found.length > 0,
-    stuck: frozen.length > 0,
+  if (!c) {
+    return [{ tone: 'info', text: r.format === 'png' || r.format === 'gif' ? 'No checks for this format' : 'Not checked',
+      hint: 'Length, sound and frozen frames are checked for MP4 and WebM renders.' }]
   }
+  if (c.error) return [{ tone: 'warn', text: 'Could not check', hint: String(c.error) }]
+  const len = r.duration || c.duration || 0
+  const end = len ? len - 0.15 : Infinity
+  const out: Check[] = []
+  const stuck = (c.frozen ?? []).filter((f) => f.end !== null && f.end !== undefined && f.end < end && (f.duration ?? 0) > 0)
+  if (stuck.length) {
+    const total = stuck.reduce((x, f) => x + (f.duration ?? 0), 0)
+    out.push({ tone: 'warn', text: stuck.length === 1 ? `Still ${total.toFixed(1)} s at ${clock(stuck[0].start)}` : `Still ${stuck.length}× · ${total.toFixed(1)} s`,
+      hint: 'The picture does not change for a second or more in the middle of the video. Check that scene in the preview.' })
+  }
+  if (c.silent?.length) out.push({ tone: 'warn', text: `${c.silent.length} silent gap${c.silent.length === 1 ? '' : 's'}`, hint: 'The sound drops out for a while.' })
+  if (c.clipped) out.push({ tone: 'warn', text: 'Loud peaks', hint: 'The sound is loud enough to distort. Turn the music or voice down.' })
+  if (!out.length) out.push({ tone: 'ok', text: 'Checks passed', hint: 'No frozen stretches, gaps or loud peaks.' })
+  if (c.hasAudio === false) out.push({ tone: 'info', text: 'No sound', hint: 'The video has no audio track. Expected for a text-only video.' })
+  return out
 }
 
 const ago = (iso?: string) => {
@@ -117,7 +133,6 @@ export function RenderQueue({ jobs, reports, options, onOptions, onRender, onCan
         </div>
       ))}
       {reports.map((r) => {
-        const c = checkLine(r)
         return (
           <div key={r.n} className="job">
             <div className="top">
@@ -126,10 +141,14 @@ export function RenderQueue({ jobs, reports, options, onOptions, onRender, onCan
               <Button kind="quiet" onClick={() => onReveal(r.n)} aria-label={`Show render ${r.n} in folder`}>Show in folder</Button>
             </div>
             <div className="rep">
-              <div><span>Length</span><b className="mono">{clock(r.duration || r.checks?.duration || 0)}</b></div>
-              <div><span>Size</span><b className="mono">{bytes(r.sizeBytes || r.checks?.sizeBytes || 0)}</b></div>
-              <div><span>Checks</span><b data-tone={c.problem ? 'problem' : undefined}>{c.checks}</b></div>
-              <div><span>Frozen</span><b data-tone={c.stuck ? 'problem' : undefined}>{c.frozen}</b></div>
+              <span className="r-fact mono">{clock(r.duration || r.checks?.duration || 0)}</span>
+              <span className="r-fact mono">{bytes(r.sizeBytes || r.checks?.sizeBytes || 0)}</span>
+              {r.checks?.width && r.checks?.height ? <span className="r-fact mono">{r.checks.width}×{r.checks.height}</span> : null}
+              {checkChips(r).map((x) => (
+                <span key={x.text} className={`r-chip ${x.tone}`} title={x.hint}>
+                  <i aria-hidden="true">{x.tone === 'ok' ? '✓' : x.tone === 'warn' ? '!' : 'i'}</i>{x.text}
+                </span>
+              ))}
             </div>
           </div>
         )

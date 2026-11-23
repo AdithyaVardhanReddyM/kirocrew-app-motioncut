@@ -216,6 +216,118 @@ def _set_variables(project: Path, values: Any) -> list[dict[str, Any]]:
 
 # ── scenes ──────────────────────────────────────────────────────────────────
 
+# A scene's own fields: what the block declares (``data-composition-variables`` in its
+# file) and what this video fills in (``data-variable-values`` on its host in index.html).
+# Elements show them through ``data-var-text`` / ``data-var-src``, so picking an element
+# on the preview leads to the field that fills it.
+
+_SCENE_VARS = re.compile(r"""data-composition-variables\s*=\s*'(\[.*?\])'""", re.S)
+_VAR_SRC = re.compile(r'data-var-src="([A-Za-z_][\w-]{0,79})"')
+_VALUES_ATTR = re.compile(r"""\sdata-variable-values\s*=\s*(?:'[^']*'|"[^"]*")""", re.S)
+_WEB_LINK = re.compile(r"^\s*(?:[a-z][a-z0-9+.-]*:)?//", re.I)
+
+
+def _host(index_html: str, scene_id: str) -> tuple[re.Match[str], dict[str, str]]:
+    for m, found in projects.host_matches(index_html):
+        if found.get("id") == scene_id:
+            return m, found
+    raise ValueError(f"No scene {scene_id!r} in this video")
+
+
+def _scene_defs(project: Path, src: str) -> tuple[list[dict[str, Any]], set[str]]:
+    """The scene file's field definitions, and the fields used as a picture's ``src``."""
+    try:
+        text = safe_path.inside(project, src).read_text(encoding="utf-8")
+    except (OSError, safe_path.PathRefused):
+        return [], set()
+    m = _SCENE_VARS.search(text)
+    try:
+        items = json.loads(html.unescape(m.group(1))) if m else []
+    except ValueError:
+        items = []
+    defs = [v for v in items if isinstance(v, dict) and isinstance(v.get("id"), str)]
+    return defs, set(_VAR_SRC.findall(text))
+
+
+def scene_fields(project: Path, scene_id: str) -> dict[str, Any]:
+    """``{scene, src, fields: [{id, type, label, value, picture, maxLength?, min?, max?, step?}]}``."""
+    index = _index(project)
+    _, found = _host(index, scene_id)
+    src = found.get("data-composition-src", "")
+    defs, pictures = _scene_defs(project, src)
+    try:
+        values = json.loads(found.get("data-variable-values") or "{}")
+    except ValueError:
+        values = {}
+    values = values if isinstance(values, dict) else {}
+    fields = []
+    for d in defs:
+        f = {k: d[k] for k in ("id", "type", "label", "maxLength", "min", "max", "step") if k in d}
+        f["value"] = values.get(d["id"], d.get("default", ""))
+        f["picture"] = d["id"] in pictures
+        fields.append(f)
+    return {"scene": scene_id, "src": src, "fields": fields}
+
+
+def _field_value(project: Path, d: dict[str, Any], picture: bool, value: Any) -> Any:
+    name, kind = d["id"], d.get("type", "string")
+    if kind == "boolean":
+        if not isinstance(value, bool):
+            raise ValueError(f"{name} takes true or false")
+        return value
+    if kind == "number":
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
+            raise ValueError(f"{name} takes a number")
+        lo, hi = d.get("min"), d.get("max")
+        if (isinstance(lo, (int, float)) and value < lo) or (isinstance(hi, (int, float)) and value > hi):
+            raise ValueError(f"{name} takes a number from {lo} to {hi}")
+        return value
+    if not isinstance(value, str):
+        raise ValueError(f"{name} takes text")
+    limit = d.get("maxLength") if isinstance(d.get("maxLength"), int) else 2000
+    if len(value) > limit:
+        raise ValueError(f"{name} takes up to {limit} characters")
+    if "<" in value:
+        raise ValueError(f"{name} cannot hold <")
+    if _WEB_LINK.match(value):
+        raise ValueError(f"{name}: write a link without http(s)://; pictures must be files in assets/")
+    if picture and value:
+        if not value.startswith("assets/"):
+            raise ValueError(f"{name} takes a picture in assets/, like assets/logo.png")
+        if not safe_path.inside(project, value).is_file():
+            raise ValueError(f"{value} is not in the project; add it in the Files panel first")
+    return value
+
+
+def set_scene_values(project: Path, scene_id: str, values: Any) -> dict[str, Any]:
+    """Change some of a scene's fields (its host's ``data-variable-values``). One undo step."""
+    if not isinstance(values, dict) or not values:
+        raise ValueError("Send values as {field: value}")
+    with locked(project):
+        index = _index(project)
+        m, found = _host(index, scene_id)
+        defs, pictures = _scene_defs(project, found.get("data-composition-src", ""))
+        by_id = {d["id"]: d for d in defs}
+        try:
+            current = json.loads(found.get("data-variable-values") or "{}")
+        except ValueError:
+            current = {}
+        current = current if isinstance(current, dict) else {}
+        for key, value in values.items():
+            if key not in by_id:
+                raise ValueError(f"Scene {scene_id} has no field {key!r}")
+            current[key] = _field_value(project, by_id[key], key in pictures, value)
+        body = re.sub(r"\n[ \t]*(?=\n)", "", _VALUES_ATTR.sub("", m.group(1)))
+        body = f"{body.rstrip()}\n        data-variable-values='{projects._attr_json(current)}'"
+        with edit(project, f"{scene_id} content", files=["index.html"]):
+            text = _index(project)
+            m2, _ = _host(text, scene_id)
+            text = text[:m2.start(1)] + body + text[m2.end(1):]
+            (project / "index.html").write_text(text, encoding="utf-8")
+    return scene_fields(project, scene_id)
+
+
+
 def reorder(project: Path, order: Any) -> list[dict[str, Any]]:
     """Put the mounted scenes in *order*, back to back from the first one's start.
 

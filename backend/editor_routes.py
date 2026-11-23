@@ -175,6 +175,17 @@ async def put_text(request: Any, ctx: Any) -> web.Response:
     return await _do(request, ctx, "editor_text", work)
 
 
+async def get_scene_fields(request: Any, ctx: Any) -> web.Response:
+    scene = request.match_info.get("scene_id", "")
+    return await _do(request, ctx, None, lambda p: editor.scene_fields(p, scene))
+
+
+async def put_scene_fields(request: Any, ctx: Any) -> web.Response:
+    scene = request.match_info.get("scene_id", "")
+    body = await _body(request)
+    return await _do(request, ctx, "editor_scene_fields", lambda p: editor.set_scene_values(p, scene, body.get("values")))
+
+
 # ── timeline and undo ───────────────────────────────────────────────────────
 
 
@@ -356,6 +367,8 @@ ROUTES: tuple[tuple[str, str, _Handler], ...] = (
     ("PUT", "/projects/{project_id}/variables", put_variables),
     ("PUT", "/projects/{project_id}/scenes/order", put_scene_order),
     ("PUT", "/projects/{project_id}/text", put_text),
+    ("GET", "/projects/{project_id}/scenes/{scene_id}/fields", get_scene_fields),
+    ("PUT", "/projects/{project_id}/scenes/{scene_id}/fields", put_scene_fields),
     ("GET", "/projects/{project_id}/timeline", get_timeline),
     ("POST", "/projects/{project_id}/timeline", post_timeline),
     ("POST", "/projects/{project_id}/undo", post_undo),

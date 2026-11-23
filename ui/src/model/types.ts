@@ -155,7 +155,8 @@ export interface RenderChecks {
   height?: number
   fps?: number
   hasAudio?: boolean
-  frozen?: { start: number; end: number; duration: number }[]
+  /** `end` and `duration` are null when the stretch runs to the end of the video. */
+  frozen?: { start: number; end: number | null; duration: number | null }[]
   silent?: { start: number; end: number; duration: number }[]
   maxVolumeDb?: number | null
   clipped?: boolean
@@ -281,4 +282,24 @@ export interface ProjectFiles {
   folders: string[]
   files: ProjectFile[]
   upload: { maxBytes: number; types: string[] }
+}
+
+/** One field of a scene (what its block declares, as this video fills it). */
+export interface SceneField {
+  id: string
+  type: 'string' | 'number' | 'boolean' | 'color'
+  label: string
+  value: string | number | boolean
+  /** Used as a picture's `src`: a path in assets/. */
+  picture: boolean
+  maxLength?: number
+  min?: number
+  max?: number
+  step?: number
+}
+
+export interface SceneFields {
+  scene: string
+  src: string
+  fields: SceneField[]
 }

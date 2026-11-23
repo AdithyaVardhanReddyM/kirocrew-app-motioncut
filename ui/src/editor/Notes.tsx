@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { Note, Ratio } from '../model/types'
 import { Button, Panel } from '../parts'
 import { stamp } from '../pages/format'
@@ -6,20 +6,16 @@ import { openNotes, thumbBox } from './layout'
 import type { Draft } from './Preview'
 
 /**
- * The notes tray. Comment or Draw on the preview starts a draft here; Enter
- * saves it. Clicking a note jumps the player to its moment. Send to agent posts
+ * The notes tray. Comment or Draw on the preview opens a note on the video;
+ * saved notes list here. Clicking a note jumps the player to its moment. Send to agent posts
  * every open note to the project's chat; the agent closes each with
  * `note_done`, and its reply shows under the note.
  */
-export function Notes({ notes, draft, ratio, saving, stillUrl, onSave, onCancel, onJump, onRemove, onSend }: {
+export function Notes({ notes, draft, ratio, stillUrl, onJump, onRemove, onSend }: {
   notes: Note[]
   draft: Draft | null
   ratio: Ratio
-  /** A note is being saved: Enter and Save wait, so it is saved once. */
-  saving: boolean
   stillUrl: (rel: string) => string
-  onSave: (text: string) => void
-  onCancel: () => void
   onJump: (n: Note) => void
   onRemove: (n: Note) => void
   onSend: () => void
@@ -37,8 +33,8 @@ export function Notes({ notes, draft, ratio, saving, stillUrl, onSave, onCancel,
         <span className="grow" />
         <Button kind="primary" icon="send" disabled={!open.length} onClick={onSend}>Send to agent</Button>
       </div>
-      {draft && <DraftRow draft={draft} saving={saving} onSave={onSave} onCancel={onCancel} />}
-      {!open.length && !draft && <p className="status-line">Use Comment or Draw on the preview to leave a note.</p>}
+      {draft && <p className="status-line">Writing a note at {stamp(draft.time)} on the video…</p>}
+      {!open.length && !draft && <p className="status-line">Press C to comment or D to draw on the video, then type what should change.</p>}
       {open.map((n, i) => (
         <div key={n.id} className="note">
           <span className="num" aria-hidden="true">{i + 1}</span>
@@ -73,35 +69,5 @@ export function Notes({ notes, draft, ratio, saving, stillUrl, onSave, onCancel,
         </div>
       )}
     </Panel>
-  )
-}
-
-function DraftRow({ draft, saving, onSave, onCancel }: {
-  draft: Draft
-  saving: boolean
-  onSave: (text: string) => void
-  onCancel: () => void
-}) {
-  const [text, setText] = useState('')
-  const field = useRef<HTMLInputElement>(null)
-  // Focus without scrolling the page down to the tray: the pin was just placed on the preview.
-  useEffect(() => field.current?.focus({ preventScroll: true }), [])
-  const save = () => { if (text.trim() && !saving) onSave(text.trim()) }
-  return (
-    <div className="note draft">
-      <span className="num" aria-hidden="true">+</span>
-      <div>
-        <input ref={field} className="field" placeholder="What should change here?" aria-label="New note" value={text}
-          maxLength={2000} onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') onCancel()
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) save()
-          }} />
-        <div className="at">{stamp(draft.time)}{draft.stroke ? ' · drawn' : draft.circle ? ' · circled' : ''}{draft.target ? ` · on ${draft.target}` : ''} · Enter saves, Esc drops</div>
-      </div>
-      <div className="note-side">
-        <Button kind="quiet" disabled={!text.trim() || saving} onClick={save}>{saving ? 'Saving' : 'Save'}</Button>
-      </div>
-    </div>
   )
 }

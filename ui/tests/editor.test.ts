@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import fixture from '../harness/project.json'
 import { lanes, localTime, moveDelta, openNotes, sceneCards, sceneInfo, thumbBox } from '../src/editor/layout'
 import { textSpots } from '../src/editor/Inspector'
-import { checkLine, latestFailure } from '../src/editor/RenderQueue'
+import { checkChips, latestFailure } from '../src/editor/RenderQueue'
 import { stamp, timecode } from '../src/pages/format'
 import type { Job, Note, RenderReport, Timeline } from '../src/model/types'
 
@@ -39,7 +39,10 @@ describe('editor layout', () => {
 
   it('names frozen stretches in the report', () => {
     const r = { n: 1, format: 'mp4', checks: { hasAudio: true, frozen: [{ start: 1, end: 2, duration: 1 }], silent: [] } } as unknown as RenderReport
-    expect(checkLine(r)).toMatchObject({ checks: 'All clear', frozen: '1 · 1.0 s', stuck: true })
+    expect(checkChips(r).map((c) => c.tone)).toContain('warn')
+    // A still stretch running to the end is the closing hold; no audio is only noted.
+    const hold = { ...r, duration: 7, checks: { ...r.checks!, duration: 7, hasAudio: false, silent: [], clipped: false, frozen: [{ start: 6, end: null, duration: null }] } } as RenderReport
+    expect(checkChips(hold).map((c) => [c.tone, c.text])).toEqual([['ok', 'Checks passed'], ['info', 'No sound']])
   })
 
   it('never drags an element before 0 in its own file', () => {

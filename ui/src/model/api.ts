@@ -12,7 +12,7 @@
 import type { AppApi } from '@kirocrew/app-sdk'
 import { BUILTIN_STYLE_IDS, FAKE_PROJECTS, FAKE_SETUP_BUSY, FAKE_STYLES } from './fake'
 import type {
-  DraftView, Host, Job, KeyCheck, Note, ProjectFile, ProjectFiles, ProjectRead, ProjectSummary, Ratio, RenderFormat, RenderQuality, RenderReport, SetupStatus, StyleSummary,
+  DraftView, Host, Job, KeyCheck, Note, ProjectFile, ProjectFiles, ProjectRead, SceneFields, ProjectSummary, Ratio, RenderFormat, RenderQuality, RenderReport, SetupStatus, StyleSummary,
   StyleTokens, Timeline, TokenPatch, Variable, Voice, VoiceSettings, VoiceSettingsRead,
 } from './types'
 
@@ -247,6 +247,10 @@ export const editor = {
   jobs: (id: string) => send<{ jobs: Job[] } | Job[]>('GET', `${at(id)}/jobs`).then((a) => (Array.isArray(a) ? a : a.jobs ?? [])),
   job: (id: string, job: string) => send<Job>('GET', `${at(id)}/jobs/${encodeURIComponent(job)}`),
   cancel: (id: string, job: string) => send<unknown>('POST', `${at(id)}/jobs/${encodeURIComponent(job)}/cancel`),
+  /** A scene's fields (its words, pictures and options) and their values in this video. */
+  sceneFields: (id: string, scene: string) => send<SceneFields>('GET', `${at(id)}/scenes/${encodeURIComponent(scene)}/fields`),
+  setSceneFields: (id: string, scene: string, values: Record<string, string | number | boolean>) =>
+    send<SceneFields>('PUT', `${at(id)}/scenes/${encodeURIComponent(scene)}/fields`, { values }),
   /** The Files panel: assets/, audio/, compositions/, renders/. */
   files: (id: string) => send<ProjectFiles>('GET', `${at(id)}/files`),
   /** Adds files to assets/ (or a folder inside it). Answers what was saved, renamed if the name was taken. */

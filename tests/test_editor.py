@@ -387,3 +387,20 @@ def test_drawn_notes_say_where_and_on_what(ctx: Any, project: Path) -> None:
     assert "marked by hand from 10% to 40% across, 20% to 35% down, on element #title" in msg
     for bad in ({"stroke": [[10, 20]]}, {"stroke": [[10, 200], [1, 1]]}, {"target": "title\"><script>"}):
         assert call(editor_routes.post_note, ctx, {"time": 1, "spot": {"x": 1, "y": 1}, "text": "x", **bad}).status == 400
+
+
+def test_scene_fields_read_write_and_refuse(ctx: Any, project: Path) -> None:
+    (project / "compositions" / "a.html").write_text(
+        """<div data-composition-variables='[{"id": "title", "type": "string", "label": "Title", "default": "Hi", "maxLength": 20},"""
+        """ {"id": "logo", "type": "string", "label": "Logo", "default": ""}, {"id": "n", "type": "number", "label": "N", "default": 1, "min": 0, "max": 5}]'>"""
+        """<h1 data-var-text="title"></h1><img data-var-src="logo"></div>""", encoding="utf-8")
+    got = answer(call(editor_routes.get_scene_fields, ctx, scene_id="a"))
+    assert [(f["id"], f["value"], f["picture"]) for f in got["fields"]] == [("title", "Hi", False), ("logo", "", True), ("n", 1, False)]
+    put = answer(call(editor_routes.put_scene_fields, ctx, {"values": {"title": "Hello", "logo": "assets/x.png", "n": 3}}, scene_id="a"))
+    assert [f["value"] for f in put["fields"]] == ["Hello", "assets/x.png", 3]
+    index = (project / "index.html").read_text(encoding="utf-8")
+    assert """data-variable-values='{"title": "Hello", "logo": "assets/x.png", "n": 3}'""" in index
+    assert editor.undo_info(project)["what"] == "a content"
+    for bad in ({"title": "x" * 21}, {"logo": "//evil.com/a.png"}, {"logo": "assets/gone.png"}, {"n": 9}, {"zzz": 1}):
+        assert call(editor_routes.put_scene_fields, ctx, {"values": bad}, scene_id="a").status == 400
+    assert call(editor_routes.get_scene_fields, ctx, scene_id="nope").status == 400
