@@ -6,7 +6,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-callout-stage { position: absolute; inset: 0; overflow: hidden; color: var(--mc-text);
-      font-family: var(--mc-font-body); font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+      font-family: var(--mc-font-body); font-weight: var(--mc-weight-body); font-size: max(28px, calc(var(--mc-size-body) * 1px)); }
     #mcb-callout-stage[data-field=bg] { background: var(--mc-bg); }
     #mcb-callout-stage[data-field=surface] { background: var(--mc-surface); }
     #mcb-callout-stage[data-field=accent] { background: var(--mc-accent); color: var(--mc-on-accent); }
@@ -39,7 +39,7 @@
     .mcb-callout-hide { display: none; }
   </style>
   <div id="root" data-composition-id="mcb-callout" data-width="1920" data-height="1080"
-    data-composition-variables='[{"id": "title", "type": "string", "label": "Headline (optional)", "default": "Why they jammed", "maxLength": 40}, {"id": "object", "type": "string", "label": "Object word, when there is no photo", "default": "T H", "maxLength": 10}, {"id": "image", "type": "string", "label": "Photo URL (optional)", "default": "", "maxLength": 400}, {"id": "tags", "type": "string", "label": "Tags, | between (up to 3)", "default": "typed together|arms crash|jam", "maxLength": 90}, {"id": "field", "type": "string", "label": "Paper: bg, surface, accent, highlight, text or series-2", "default": "bg", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.07, "min": 0, "max": 0.2}]'>
+    data-composition-variables='[{"id": "title", "type": "string", "label": "Headline (optional)", "default": "Why they jammed", "maxLength": 40}, {"id": "object", "type": "string", "label": "Object word, when there is no photo", "default": "T H", "maxLength": 10}, {"id": "image", "type": "string", "label": "Image path in assets/ (from asset_fetch), optional", "default": "", "maxLength": 400}, {"id": "tags", "type": "string", "label": "Tags, | between (up to 3)", "default": "typed together|arms crash|jam", "maxLength": 90}, {"id": "field", "type": "string", "label": "Paper: bg, surface, accent, highlight, text or series-2", "default": "bg", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.07, "min": 0, "max": 0.2}]'>
     <div id="mcb-callout-stage" class="clip" data-start="0" data-duration="3.2" data-track-index="0">
       <div id="mcb-callout-cam">
         <div id="mcb-callout-title" data-var-text="title">Why they jammed</div>

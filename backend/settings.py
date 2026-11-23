@@ -38,13 +38,22 @@ def _file() -> Path:
 
 
 def load() -> dict[str, Any]:
+    """The saved settings over the defaults, each key checked on its own.
+
+    A bad value (a hand-edited file) falls back to its default alone. A music
+    folder that is gone for now (an unplugged drive) is kept: it is checked when
+    saved and when used, not here.
+    """
     raw = job_files.read_json(_file())
     out = dict(DEFAULTS)
     if isinstance(raw, dict):
-        try:
-            out.update(clean(raw))
-        except ValueError:
-            pass  # a hand-edited bad file falls back to the defaults
+        for key in DEFAULTS:
+            if key not in raw:
+                continue
+            try:
+                out.update(clean({key: raw[key]}, must_exist=False))
+            except ValueError:
+                pass
     return out
 
 
@@ -65,8 +74,11 @@ def _number(value: Any, name: str, low: float, high: float) -> float:
     return round(num, 3)
 
 
-def clean(changes: dict[str, Any]) -> dict[str, Any]:
-    """The known keys of *changes*, checked. Raises ``ValueError`` with a plain reason."""
+def clean(changes: dict[str, Any], must_exist: bool = True) -> dict[str, Any]:
+    """The known keys of *changes*, checked. Raises ``ValueError`` with a plain reason.
+
+    *must_exist*: a music folder must exist now (saving); ``False`` only checks its shape (loading).
+    """
     out: dict[str, Any] = {}
     for job, options in CHOICES.items():
         if job in changes:
@@ -83,7 +95,7 @@ def clean(changes: dict[str, Any]) -> dict[str, Any]:
         out["stability"] = _number(changes["stability"], "stability", 0.0, 1.0)
     if "musicFolder" in changes:
         folder = str(changes["musicFolder"] or "").strip()
-        if folder and (not os.path.isabs(folder) or not Path(folder).is_dir()):
+        if folder and (not os.path.isabs(folder) or (must_exist and not Path(folder).is_dir())):
             raise ValueError("musicFolder must be the full path of a folder that exists")
         out["musicFolder"] = folder
     return out

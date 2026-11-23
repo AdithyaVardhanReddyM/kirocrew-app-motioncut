@@ -15,7 +15,17 @@ from pathlib import Path, PurePosixPath
 PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 #: Top-level names in a project that only the app writes (jobs, renders, state).
-APP_OWNED = frozenset({"project.json", "jobs", "renders", "snapshots", ".changed", "poster.png"})
+#: ``notes.json`` too: agents close notes with the ``note_done`` tool. Every name
+#: starting with ``.`` (``.undo/``, ``.changed``, ``.lock``, ``.hyperframes/``) is the
+#: app's as well, at any depth.
+APP_OWNED = frozenset({"project.json", "jobs", "renders", "snapshots", ".changed", "poster.png", "notes.json"})
+_OWNED_KEYS = frozenset(n.casefold() for n in APP_OWNED)
+
+
+def _key(name: str) -> str:
+    """A name as the file system compares it: case-folded (macOS, Windows) and, as
+    Windows does, without trailing dots or spaces."""
+    return name.rstrip(". ").casefold()
 
 
 class PathRefused(ValueError):
@@ -50,8 +60,8 @@ def inside(root: Path, rel: str) -> Path:
 def writable(root: Path, rel: str) -> Path:
     """Like :func:`inside`, but also refuses the files only the app writes."""
     target = inside(root, rel)
-    first = target.relative_to(root.resolve()).parts
-    if not first or first[0] in APP_OWNED:
+    parts = target.relative_to(root.resolve()).parts
+    if not parts or _key(parts[0]) in _OWNED_KEYS or any(p.startswith(".") for p in (*parts, *_parts(rel))):
         raise PathRefused(f"{rel!r} is written by Motioncut itself, not by agents")
     return target
 

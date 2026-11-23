@@ -35,7 +35,7 @@ Sizes in px per ratio (**chosen**; the centred line is the title size, about the
 | Ratio | Display | Title | Body | Caption | Figure | Margin |
 | --- | --- | --- | --- | --- | --- | --- |
 | 16:9 | 150 | 60 | 34 | 40 | 240 | 112 |
-| 9:16 | 120 | 54 | 32 | 40 | 200 | 72 |
+| 9:16 | 120 | 54 | 32 | 40 | 200 | 120 |
 | 1:1 | 110 | 50 | 29 | 36 | 184 | 72 |
 | 4:5 | 114 | 52 | 30 | 37 | 192 | 72 |
 
@@ -49,6 +49,7 @@ top edge and mirrored at the bottom. Labels, tags and diagram titles use Inter.
 - Grid: 12 columns; margin as above. **chosen**
 - Text may take at most 60% of the frame width; the centred line usually takes under 45%. **measured**
 - Safe area: copy stays in the middle; pictures may run off the frame edges. **measured**
+- 9:16: words stay in the band the phone apps leave clear, 288 to 1248 px down; the blocks move their frame there on their own. **chosen**
 
 The middle of the frame belongs to the words. Pictures sit around them, never under them, at
 mixed sizes and three depths. Plenty of empty white: if the frame feels full, remove a tile.

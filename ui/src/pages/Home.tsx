@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Art, StyleArt } from '../art/Art'
-import { isHarness, learn, projects, styles } from '../model/api'
-import type { ProjectSummary, StyleSummary } from '../model/types'
+import { Art, PaletteArt, StyleArt } from '../art/Art'
+import { isHarness, learn, openDraft, projects, styles, type DraftCard, type StyleCard } from '../model/api'
+import type { ProjectSummary } from '../model/types'
 import { useStartChat, type StartMode } from '../host'
-import { Button, Card, EmptyState, Icon, Menu, Px, SkeletonCard, StatusLine, type IconName } from '../parts'
+import { Button, Card, Dialog, EmptyState, Icon, Menu, Px, SkeletonCard, StatusLine, type IconName } from '../parts'
 import { clock } from './format'
 import { SetupCard } from './Setup'
 
@@ -15,9 +15,12 @@ const STARTS: { mode: StartMode; k: string; d: string; icon: IconName }[] = [
 
 function Poster({ p }: { p: ProjectSummary }) {
   const [w, h] = p.ratio.split(':').map(Number)
+  const [failed, setFailed] = useState(false)
   return (
     <div className="ratio-frame" style={{ aspectRatio: `${w}/${h}`, fontSize: w >= h ? 11 : 9 }}>
-      {p.poster ? <img src={p.poster} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Art art={p.art} />}
+      {p.poster && !failed
+        ? <img src={p.poster} alt="" loading="lazy" onError={() => setFailed(true)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        : <Art art={p.art} />}
     </div>
   )
 }
@@ -42,28 +45,64 @@ function SampleLoop({ src, poster }: { src: string; poster?: string }) {
   )
 }
 
-function StyleTile({ s, onDuplicate }: { s: StyleSummary; onDuplicate: () => void }) {
+const kindOf = (s: StyleCard) => (s.builtIn ? 'Built-in' : s.source === 'custom' ? 'Custom' : 'Learned')
+
+/** The sample loop, else the poster still, else a stand-in (a built-in's art or the style's own colours). */
+function StyleFace({ s }: { s: StyleCard }) {
+  const [failed, setFailed] = useState(false)
+  if (s.sample) return <SampleLoop src={s.sample} poster={s.poster} />
+  if (s.poster && !failed) return <img src={s.poster} alt="" loading="lazy" onError={() => setFailed(true)} />
+  return <StyleArt art={s.art} palette={s.palette} />
+}
+
+function StyleTile({ s, busy, onDuplicate, onDelete }: { s: StyleCard; busy: boolean; onDuplicate: () => void; onDelete: () => void }) {
+  const items = [{ label: 'Duplicate and tune', onSelect: () => { if (!busy) onDuplicate() } }]
+  if (!s.builtIn) items.push({ label: 'Delete', onSelect: onDelete })
   return (
-    <article className="style" tabIndex={0} aria-label={`${s.name}, ${s.builtIn ? 'built-in' : 'learned'} style`}>
-      <div className="style-menu"><Menu label={`${s.name} actions`} items={[{ label: 'Duplicate and tune', onSelect: onDuplicate }]} /></div>
-      <div className="sample">
-        {s.sample ? <SampleLoop src={s.sample} poster={s.poster} /> : <StyleArt art={s.art} />}
-      </div>
-      <div className="n">{s.name}<small>{s.builtIn ? 'Built-in' : 'Learned'}</small></div>
+    <article className="style" tabIndex={0} aria-label={`${s.name}, ${kindOf(s).toLowerCase()} style`}>
+      <div className="style-menu"><Menu label={`${s.name} actions`} items={items} /></div>
+      <div className="sample"><StyleFace s={s} /></div>
+      <div className="n">{s.name}<small>{kindOf(s)}</small></div>
     </article>
   )
 }
 
-export function Home({ onOpen, onSettings, onLearn }: {
+/** One unsaved draft: open it again, or discard it. */
+function DraftTile({ d, onOpen, onDiscard }: { d: DraftCard; onOpen: () => void; onDiscard: () => void }) {
+  return (
+    <div className="style draft-tile">
+      <div className="style-menu"><Menu label={`${d.title} actions`} items={[{ label: 'Discard', onSelect: onDiscard }]} /></div>
+      <button type="button" className="draft-open" onClick={onOpen} aria-label={`Resume ${d.title}`}>
+        <div className="sample">{d.palette.bg ? <PaletteArt palette={d.palette} /> : <Art />}</div>
+        <div className="n"><span className="trunc">{d.title}</span><small>{d.measuring ? 'Measuring' : d.hasVideo ? 'From a video' : 'Unsaved'}</small></div>
+      </button>
+    </div>
+  )
+}
+
+/** Reopen the draft that was open when Motioncut was left, once per page load. */
+let reopened = false
+
+export function Home({ onOpen, onSettings, onLearn, theme }: {
   onOpen: (id: string) => void
+  theme: 'light' | 'dark'
   onSettings: () => void
   /** Open Learn a style: the drop screen, or a draft by id. */
   onLearn: (draft?: string) => void
 }) {
   const [list, setList] = useState<ProjectSummary[] | null>(null)
-  const [styleList, setStyleList] = useState<StyleSummary[]>([])
+  const [styleList, setStyleList] = useState<StyleCard[]>([])
+  const [drafts, setDrafts] = useState<DraftCard[]>([])
+  const [styleBusy, setStyleBusy] = useState(false)
+  const [styleError, setStyleError] = useState('')
+  const [styleDone, setStyleDone] = useState('')
+  const [doomedStyle, setDoomedStyle] = useState<StyleCard | null>(null)
+  const [doomedDraft, setDoomedDraft] = useState<DraftCard | null>(null)
   const [demo, setDemo] = useState(false)
   const [error, setError] = useState('')
+  const [done, setDone] = useState('')
+  const [doomed, setDoomed] = useState<ProjectSummary | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const start = useStartChat()
 
   useEffect(() => {
@@ -73,6 +112,17 @@ export function Home({ onOpen, onSettings, onLearn }: {
       (e) => { if (alive) { setList([]); setError((e as Error).message) } },
     )
     styles.list().then((a) => alive && setStyleList(a.data), () => undefined)
+    learn.drafts().then((list) => {
+      if (!alive) return
+      setDrafts(list)
+      const last = openDraft.get()
+      if (last && !list.some((x) => x.id === last)) openDraft.set('')
+      if (last && !reopened && list.some((x) => x.id === last)) {
+        reopened = true
+        onLearn(last)
+      }
+      reopened = true
+    }, () => undefined)
     return () => { alive = false }
   }, [])
 
@@ -80,9 +130,51 @@ export function Home({ onOpen, onSettings, onLearn }: {
     if (mode === 'style') return onLearn()
     start(mode, title).catch((e) => setError((e as Error).message))
   }
+  const closeDelete = () => { if (!deleting) setDoomed(null) }
+  const remove = () => {
+    if (!doomed) return
+    const p = doomed
+    setDeleting(true)
+    projects.remove(p.id).then(
+      (r) => {
+        setList((l) => l && l.filter((x) => x.id !== p.id))
+        setError('')
+        setDone(`Deleted “${p.title}”. Its folder stays in Motioncut's deleted-projects folder for ${r.days} days.`)
+      },
+      (e) => { setDone(''); setError((e as Error).message) },
+    ).finally(() => { setDeleting(false); setDoomed(null) })
+  }
   /** New style (no base) or Duplicate (a base style): a draft, then its screen. */
   const draft = (from?: string, title?: string) => {
-    learn.create(from, title).then((v) => onLearn(v.draft.id), (e) => setError((e as Error).message))
+    if (styleBusy) return
+    setStyleBusy(true)
+    setStyleError('')
+    setStyleDone('')
+    learn.create(from, title).then((v) => onLearn(v.draft.id), (e) => { setStyleError((e as Error).message); setStyleBusy(false) })
+  }
+  const closeStyleDelete = () => { if (!styleBusy) { setDoomedStyle(null); setDoomedDraft(null) } }
+  const removeStyle = () => {
+    const s = doomedStyle
+    if (!s) return
+    setStyleBusy(true)
+    learn.deleteStyle(s.id).then(
+      () => { setStyleList((l) => l.filter((x) => x.id !== s.id)); setStyleError(''); setStyleDone(`Deleted the style “${s.name}”.`) },
+      (e) => { setStyleDone(''); setStyleError((e as Error).message) },
+    ).finally(() => { setStyleBusy(false); setDoomedStyle(null) })
+  }
+  const discardDraft = () => {
+    const d = doomedDraft
+    if (!d) return
+    setStyleBusy(true)
+    learn.discard(d.id).then(
+      () => {
+        setDrafts((l) => l.filter((x) => x.id !== d.id))
+        if (openDraft.get() === d.id) openDraft.set('')
+        setStyleError('')
+        setStyleDone(`Discarded the draft “${d.title}”.`)
+      },
+      (e) => { setStyleDone(''); setStyleError((e as Error).message) },
+    ).finally(() => { setStyleBusy(false); setDoomedDraft(null) })
   }
 
   return (
@@ -107,6 +199,7 @@ export function Home({ onOpen, onSettings, onLearn }: {
       </section>
 
       <StatusLine text={error} problem />
+      <StatusLine text={done} />
 
       <div className="sec-head">
         <h2 className="h2">Projects</h2>
@@ -123,9 +216,14 @@ export function Home({ onOpen, onSettings, onLearn }: {
       ) : (
         <div className="grid-proj">
           {list.map((p) => (
-            <Card key={p.id} onOpen={() => onOpen(p.id)} poster={<Poster p={p} />} title={p.title}
-              meta={<><span className="mono">{clock(p.length)}</span><span>{p.ratio}</span><span>{p.style}</span></>}
-              foot={p.lastRender} />
+            <div key={p.id} className="proj-wrap">
+              <Card onOpen={() => onOpen(p.id)} poster={<Poster p={p} />} title={p.title}
+                meta={<><span className="mono">{clock(p.length)}</span><span>{p.ratio}</span><span>{p.style}</span></>}
+                foot={p.lastRender} />
+              {(!demo || isHarness()) && (
+                <div className="proj-menu"><Menu label={`${p.title} actions`} items={[{ label: 'Delete', onSelect: () => setDoomed(p) }]} /></div>
+              )}
+            </div>
           ))}
         </div>
       )}
@@ -133,11 +231,38 @@ export function Home({ onOpen, onSettings, onLearn }: {
       <div className="sec-head">
         <h2 className="h2">Styles</h2>
         <span className="faint small">Each one plays a 5 s sample</span>
-        <Button icon="plus" onClick={() => draft()}>New style</Button>
+        <Button icon="plus" disabled={styleBusy} onClick={() => draft()}>New style</Button>
       </div>
+      <StatusLine text={styleError} problem />
+      <StatusLine text={styleDone} />
+      {drafts.length > 0 && (
+        <section className="drafts" aria-labelledby="mc-drafts-title">
+          <h3 className="label" id="mc-drafts-title">Style drafts, not saved yet</h3>
+          <div className="grid-style">
+            {drafts.map((d) => <DraftTile key={d.id} d={d} onOpen={() => onLearn(d.id)} onDiscard={() => setDoomedDraft(d)} />)}
+          </div>
+        </section>
+      )}
       <div className="grid-style">
-        {styleList.map((s) => <StyleTile key={s.id} s={s} onDuplicate={() => draft(s.id, `${s.name} copy`)} />)}
+        {styleList.map((s) => (
+          <StyleTile key={s.id} s={s} busy={styleBusy} onDuplicate={() => draft(s.id, `${s.name} copy`)} onDelete={() => setDoomedStyle(s)} />
+        ))}
       </div>
+
+      <Dialog open={doomed !== null} title={`Delete “${doomed?.title ?? ''}”?`} theme={theme} onClose={closeDelete}
+        footer={<><Button onClick={closeDelete} disabled={deleting}>Cancel</Button><Button kind="primary" onClick={remove} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete'}</Button></>}>
+        <p className="muted">It leaves your projects now. Its folder, renders included, is kept for 30 days in Motioncut's deleted-projects folder, then cleared. Its chat stays.</p>
+      </Dialog>
+      <Dialog open={doomedStyle !== null} title={`Delete the style “${doomedStyle?.name ?? ''}”?`} theme={theme} onClose={closeStyleDelete}
+        footer={<><Button onClick={closeStyleDelete} disabled={styleBusy}>Cancel</Button><Button kind="primary" onClick={removeStyle} disabled={styleBusy}>{styleBusy ? 'Deleting…' : 'Delete'}</Button></>}>
+        <p className="muted">It is deleted from this Mac now, with its stills and any video kept with it. This cannot be undone. Videos already made in it keep their look.</p>
+      </Dialog>
+      <Dialog open={doomedDraft !== null} title={`Discard “${doomedDraft?.title ?? ''}”?`} theme={theme} onClose={closeStyleDelete}
+        footer={<><Button onClick={closeStyleDelete} disabled={styleBusy}>Keep it</Button><Button kind="primary" onClick={discardDraft} disabled={styleBusy}>{styleBusy ? 'Discarding…' : 'Discard'}</Button></>}>
+        <p className="muted">{doomedDraft?.hasVideo
+          ? 'The draft and the copy of its video are deleted from this Mac now. This cannot be undone. The video file you dropped is not touched.'
+          : 'The draft is deleted from this Mac now. This cannot be undone.'}</p>
+      </Dialog>
     </>
   )
 }

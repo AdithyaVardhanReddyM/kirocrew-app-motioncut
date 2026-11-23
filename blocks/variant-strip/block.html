@@ -20,13 +20,13 @@
     .mcb-variant-strip-layer { position: absolute; inset: 0; }
     .mcb-variant-strip-layer img, .mcb-variant-strip-art, .mcb-variant-strip-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
     #mcb-variant-strip-ring { position: absolute; left: 0; top: 0; border: 3px solid currentColor; border-radius: calc(var(--mc-radius) * 1px + 5px); }
-    #mcb-variant-strip-label { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: calc(var(--mc-size-body) * 1px); font-weight: 600; }
+    #mcb-variant-strip-label { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: max(28px, calc(var(--mc-size-body) * 1px)); font-weight: 600; }
     .mcb-variant-strip-name { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: calc(var(--mc-size-body) * 1.05px); }
     #mcb-variant-strip-rule { position: absolute; left: 0; top: 0; height: 2px; background: currentColor; transform-origin: 0% 50%; }
     .mcb-variant-strip-src { display: none; }
   </style>
   <div id="root" data-composition-id="mcb-variant-strip" data-width="1920" data-height="1080"
-    data-composition-variables='[{"id": "label", "type": "string", "label": "Small label above the picture", "default": "A horse", "maxLength": 40}, {"id": "names", "type": "string", "label": "Name of each look, split by | (3-6)", "default": "Clay|Cartoon|Etching|Collage", "maxLength": 160}, {"id": "images", "type": "string", "label": "Picture URLs, one per look, split by | (empty: abstract art)", "default": "", "maxLength": 4000}, {"id": "field", "type": "string", "label": "Ground: bg (the canvas), surface (white), text (night) or accent", "default": "bg", "maxLength": 7}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.04, "min": 0, "max": 0.2}]'>
+    data-composition-variables='[{"id": "label", "type": "string", "label": "Small label above the picture", "default": "A horse", "maxLength": 40}, {"id": "names", "type": "string", "label": "Name of each look, split by | (3-6)", "default": "Clay|Cartoon|Etching|Collage", "maxLength": 160}, {"id": "images", "type": "string", "label": "Image paths in assets/ (from asset_fetch), one per look, split by | (empty: abstract art)", "default": "", "maxLength": 4000}, {"id": "field", "type": "string", "label": "Ground: bg (the canvas), surface (white), text (night) or accent", "default": "bg", "maxLength": 7}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.04, "min": 0, "max": 0.2}]'>
     <div id="mcb-variant-strip-stage" class="clip" data-start="0" data-duration="4.4" data-track-index="0">
       <div id="mcb-variant-strip-cam">
         <div id="mcb-variant-strip-label"></div>

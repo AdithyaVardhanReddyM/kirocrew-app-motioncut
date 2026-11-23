@@ -28,3 +28,33 @@ Measured on the first 2 minutes only.
 - Sizes: keep the 4 ratios in `type.sizes`; scale them from the 16:9 values.
 - The name says what the look is ("Warm Paper Notes", "Neon Grid Data"). Never a
   creator, channel, show or brand name.
+
+## Token shapes `style_tokens` accepts
+
+Send only the values you change, nested as in `tokens.json`
+(`{"palette": {"accent": "#e4572e"}, "sound": {"wpm": 150}}`). Anything else is refused
+with the path that is wrong.
+
+| Path | Shape |
+| --- | --- |
+| `palette.bg`, `surface`, `text`, `muted`, `line`, `accent`, `on_accent`, `highlight`, `on_highlight` | `"#rrggbb"`: six lower-case hex digits |
+| `palette.series` | exactly 6 of those |
+| `type.display` / `body` / `mono` / `hand` | `{"family": "<bundled family>", "fallback": "sans-serif" \| "serif" \| "monospace" \| "cursive", "weight": 100-900}`; `display` also takes `case` (`none`, `uppercase`, `lowercase`) and `tracking` (-0.1 to 0.3) |
+| `type.sizes["16:9"]`, `["9:16"]`, `["1:1"]`, `["4:5"]` | whole px: `display` 24-400, `title` 20-240, `body` 16-120, `caption` 16-160, `figure` 40-600, `margin` 0-400 |
+| `layout` | `columns` 1-24 (whole), `text_max` 20-100 (% width) |
+| `motion.enter` | `rise`, `pop`, `slide`, `fade`, `scale`, `wipe` or `blur` |
+| `motion.exit` | `fade`, `drop`, `slide` or `none` |
+| `motion.transition` | `cut`, `fade`, `slide`, `wipe` or `zoom` |
+| `motion.ease_in`, `ease_out` | a GSAP ease: `power1`-`power4`, `back`, `elastic`, `bounce`, `circ`, `expo` or `sine` + `.in` / `.out` / `.inOut`, optionally `(1.4)`; or `none`, `linear`, `steps(n)` |
+| `motion.energy`, `stagger` | 0 to 1 |
+| `motion.shot_len` | seconds, 0.3-30; `shot_range` `[low, high]` seconds; `hold` 0-10 |
+| `shape` | `radius` 0-80, `stroke` 0-12, `shadow` a CSS box-shadow without `;{}<>` or quotes |
+| `texture` | `none`, `paper`, `glow`, `grid`, `dots` or `grain` |
+| `captions` | `on` true/false, `position` `top`/`center`/`bottom`, `style` `box`/`plain`/`pop` |
+| `sound.wpm` | a whole number 60-260 (round a measured 151.6 to 152) |
+| `sound.tempo` | `[low, high]`, two whole numbers 40-220 (a measured 118 bpm → `[114, 122]`) |
+| `sound.sfx_on_hits` | true/false |
+| `measured` | list of the dotted paths you set from numbers (`"palette.bg"`, `"sound.tempo"`) |
+
+Fonts: the family must be one of the bundled fonts (the refusal lists them); `fonts` is
+kept in step with the type roles for you.

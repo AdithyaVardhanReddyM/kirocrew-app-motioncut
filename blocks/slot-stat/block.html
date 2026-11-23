@@ -8,7 +8,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-slot-stat-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
-      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      font-size: max(28px, calc(var(--mc-size-body) * 1px)); -webkit-font-smoothing: antialiased;
       --ground: var(--mc-bg); --ink: var(--mc-text); --pop: var(--mc-text); --sub: color-mix(in srgb, var(--mc-text) 72%, var(--mc-bg));
       --soft: color-mix(in srgb, var(--mc-text) 16%, transparent); background: var(--ground); color: var(--ink); }
     #mcb-slot-stat-stage[data-field=surface] { --ground: var(--mc-surface); --sub: var(--mc-muted); }
@@ -21,7 +21,7 @@
     .mcb-slot-stat-fig { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
       font-variant-numeric: tabular-nums; line-height: 0.92; white-space: nowrap; }
     .mcb-slot-stat-cond { font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
-    .mcb-slot-stat-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: calc(var(--mc-size-caption) * 0.72px); }
+    .mcb-slot-stat-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: max(28px, calc(var(--mc-size-caption) * 0.72px)); }
     .mcb-slot-stat-src { display: none; }
     .mcb-slot-stat-hide { display: none !important; }
     #mcb-slot-stat-cam { position: absolute; inset: 0; }

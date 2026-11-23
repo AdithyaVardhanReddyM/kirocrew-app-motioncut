@@ -8,7 +8,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-bubble-wipe-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
-      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      font-size: max(28px, calc(var(--mc-size-body) * 1px)); -webkit-font-smoothing: antialiased;
       --ink: var(--mc-text); --pay: var(--mc-accent); --sub: var(--mc-muted); --base: var(--mc-bg);
       --b1: color-mix(in srgb, var(--mc-accent) 58%, transparent); --b2: color-mix(in srgb, var(--mc-highlight) 90%, transparent);
       --glass: color-mix(in srgb, var(--mc-surface) 80%, transparent); --edge: color-mix(in srgb, var(--mc-surface) 94%, transparent);
@@ -65,7 +65,7 @@
     <div id="mcb-bubble-wipe-stage" class="clip" data-start="0" data-duration="2.8" data-track-index="0">
       <div id="mcb-bubble-wipe-glow" class="mcb-bubble-wipe-glow"><div class="mcb-bubble-wipe-rays"></div></div>
       <div id="mcb-bubble-wipe-to">
-        <div id="mcb-bubble-wipe-pattern"></div>
+        <div id="mcb-bubble-wipe-pattern" data-layout-ignore></div>
         <div id="mcb-bubble-wipe-cam">
           <div id="mcb-bubble-wipe-words">
             <div id="mcb-bubble-wipe-l1"><span id="mcb-bubble-wipe-icon" class="mcb-bubble-wipe-tile mcb-bubble-wipe-hide"></span><span id="mcb-bubble-wipe-t1"></span></div>

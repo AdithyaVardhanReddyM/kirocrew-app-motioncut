@@ -7,7 +7,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-treemap-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
-      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      font-size: max(28px, calc(var(--mc-size-body) * 1px)); -webkit-font-smoothing: antialiased;
       --ground: var(--mc-bg); --ink: var(--mc-text); --pop: var(--mc-text); --sub: color-mix(in srgb, var(--mc-text) 72%, var(--mc-bg));
       --soft: color-mix(in srgb, var(--mc-text) 16%, transparent); background: var(--ground); color: var(--ink); }
     #mcb-treemap-stage[data-field=surface] { --ground: var(--mc-surface); --sub: var(--mc-muted); }
@@ -20,7 +20,7 @@
     .mcb-treemap-fig { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
       font-variant-numeric: tabular-nums; line-height: 0.92; white-space: nowrap; }
     .mcb-treemap-cond { font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
-    .mcb-treemap-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: calc(var(--mc-size-caption) * 0.72px); }
+    .mcb-treemap-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: max(28px, calc(var(--mc-size-caption) * 0.72px)); }
     .mcb-treemap-src { display: none; }
     .mcb-treemap-hide { display: none !important; }
     #mcb-treemap-cam { position: absolute; inset: 0; }
@@ -29,7 +29,7 @@
     .mcb-treemap-in { position: absolute; left: 0.5em; bottom: 0.32em; right: 0.3em; line-height: 0.95; }
     .mcb-treemap-share { display: block; font-size: max(0.44em, calc(var(--mc-size-caption) * 0.72px)); font-family: var(--mc-font-body); font-weight: 650; letter-spacing: 0.02em; margin-bottom: 0.25em; opacity: 0.85; }
     #mcb-treemap-title { position: absolute; left: calc(var(--mc-margin) * 0.3px); top: calc(var(--mc-margin) * 0.3px); padding: 0.35em 0.8em; border-radius: 999px;
-      background: var(--mc-text); color: var(--mc-surface); font-weight: 650; font-size: calc(var(--mc-size-caption) * 0.7px); white-space: nowrap; }
+      background: var(--mc-text); color: var(--mc-surface); font-weight: 650; font-size: max(28px, calc(var(--mc-size-caption) * 0.7px)); white-space: nowrap; }
   </style>
   <div id="root" data-composition-id="mcb-treemap" data-width="1920" data-height="1080"
     data-composition-variables='[{"id": "items", "type": "string", "label": "Parts: Name:Value, | between (2 to 6)", "default": "Search:46|Social:24|Email:14|Direct:10|Other:6", "maxLength": 160}, {"id": "title", "type": "string", "label": "Title (optional)", "default": "", "maxLength": 50}, {"id": "values", "type": "string", "label": "Show shares: yes or no", "default": "yes", "maxLength": 3}, {"id": "field", "type": "string", "label": "Field: bg, surface, accent, highlight or text (dark)", "default": "surface", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera push (0-0.2)", "default": 0.02, "min": 0, "max": 0.2}]'>

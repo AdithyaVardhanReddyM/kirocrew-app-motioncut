@@ -101,6 +101,22 @@ def edit(project: Path, body: dict[str, Any]) -> dict[str, Any]:
         if op == "trim" and len(args) == 2:
             raise ValueError("trim needs start, end or duration")
     args += ["--dir", str(project)]
-    with editor.edit(project, f"{op} {ref}"):
-        _run(project, args)
+    with editor.locked(project):
+        with editor.edit(project, f"{op} {ref}", files=_files_of(project, ref)):
+            _run(project, args)
     return read(project)
+
+
+def _files_of(project: Path, ref: str) -> list[str] | None:
+    """The files an edit of *ref* writes: the one holding its element, plus index.html.
+
+    ``None`` (every HTML file) when no file holds it, so the edit is still covered.
+    """
+    needle = re.compile(rf'\bid="{re.escape(ref[1:])}"')
+    for rel in editor.text_files(project):
+        try:
+            if needle.search((project / rel).read_text(encoding="utf-8", errors="replace")):
+                return sorted({rel, "index.html"})
+        except OSError:
+            continue
+    return None

@@ -1,7 +1,10 @@
 # Blocks
 
 Scene templates in the app's `blocks/` folder. `block_list` returns each block's
-name, one-line use, default duration and params.
+name, one-line use, default duration and params. Each param has its `label` (what it
+means and the format it takes), `default`, and when it has them `maxLength`, `min` /
+`max`, `choices` (the only words it understands) and `asset: true` (an image path in
+`assets/`).
 
 | Block | Use |
 | --- | --- |
@@ -20,8 +23,8 @@ name, one-line use, default duration and params.
 | map-pins | Abstract map with places that pin in |
 | quote-card | A short quote with who said it |
 | lower-third | Name and role over footage |
-| caption-track | Captions paced by the style's words per minute |
-| logo-outro | Closing card: mark, name, line, link |
+| caption-track | Captions from narrate's word timings (`words`), or a `text` paced by the style's words per minute; the one block meant to play over other scenes |
+| logo-outro | Closing card: mark, name, line, link; `logo` shows the brand's logo image instead of the drawn mark |
 | scribble-word | A key word with a hand-drawn circle, underline, arrow or box drawing on, and a hand-written note |
 | callout | An object or a user photo with up to three tags on leader lines that draw out to it |
 | digit-roll | A year or number that builds digit by digit, or paper chips that cover an old number |
@@ -32,7 +35,7 @@ name, one-line use, default duration and params.
 | prompt-bar | A glass search or prompt bar: the question types in, a ghost completion is accepted, the button is clicked and the bar grows into a card of answers |
 | cursor-zoom | An app window or laptop tilts in, the cursor clicks a button, the camera dives in to the click and a toast confirms it |
 | float-cards | A hero object with UI chips floating around it at different depths, or app icons orbiting a person |
-| logo-spark | Logo reveal: a spark sweeps a ring on a night ground, the ring becomes the app icon, a flash to light, the name types in, then tagline, buttons, link |
+| logo-spark | Logo reveal: a spark sweeps a ring on a night ground, the ring becomes the app icon, a flash to light, the name types in, then tagline, buttons, link; `logo` puts the logo image in the icon instead of the letters |
 | bubble-wipe | Transition: a glass bubble swells into a full accent ground; the line repeats faintly behind and the headline lands |
 | proof-count | Social proof: a count ticking up to the customer number, a rating, a strip of plain wordmarks |
 | slot-stat | Huge condensed numbers that roll in letter by letter in their own slots, with a small label; several stats roll one to the next |
@@ -65,24 +68,71 @@ Numbers in their params keep their format while they count (`$3.63B`, `4,812`, `
 
 The six blocks from `tile-scatter` down take `field` (`bg`, the canvas; `surface`, white; `text`,
 night; or `accent`) and `drift` (0 to 0.2). Pictures come from the user (`images`, `chips`,
-`center`: URLs split by `|`); without them each tile is an abstract art card drawn from the
-series colours. Words waiting to be spoken show as the ink at part opacity, so they work on any
+`center`: image paths in `assets/` split by `|`); without them each tile is an abstract art card
+drawn from the series colours. Words waiting to be spoken show as the ink at part opacity, so they work on any
 ground. `word-build` takes `[]` in its line for a picture chip.
+
+## Pictures and logos
+
+Every image param (`image`, `images`, `chips`, `center`, `logo`) takes paths in `assets/`,
+never a web link. Get the file first: `web_search` / `web_fetch` for the file's own link
+(the brand's press kit or site; an SVG or PNG), then `asset_fetch(project, url, name)`,
+which answers with the path to pass (`assets/acme-logo.svg`).
+
+- **A logo:** `logo-outro` with `{"logo": "assets/acme-logo.svg", "brand": "Acme", ...}`, or
+  `logo-spark` with `{"logo": "assets/acme-logo.svg", "brand": "Acme", ...}`. The image is fitted
+  inside the mark's box at 16:9, 9:16 and 1:1; empty `logo` keeps the drawn mark.
+- **A photo or product shot:** `callout` or `photo-print` (`image`).
+- **Several pictures:** `tile-scatter`, `card-fan`, `variant-strip`, `tile-swarm` (`images`,
+  split by `|`), `word-build` (`chips`), `node-link` (`images`).
+
+## Captions
+
+`caption-track` is the only block that plays over another scene. It shows whenever it is
+added (the style's `mc-captions` only says whether the style wants captions by default) and
+keeps the line inside the safe band at the style's caption position.
+
+For a narrated scene `intro` that starts at 0 and lasts 6 s:
+
+1. `block_add(project, "caption-track", "cap-intro", 0, 6, {"words": "audio/narration/intro.words.json"})`.
+   The words' times count from the caption scene's start, which is the narration's start.
+2. `file_edit` index.html: in the `cap-intro` host, change `data-track-index="1"` to `"2"`, so it
+   plays over `intro` instead of beside it.
+
+Without word timings, pass the narration line as `text` instead of `words`; it is paced by the
+style's `mc-wpm`. When `check` reports `content_overlap` between the captions and the scene's
+own words (likely at 9:16, where both share the safe band), set that caption scene's `position`
+param to `top` or `center` (or `bottom`) so it sits clear of the scene's text.
 
 ## `block_add(project, block, scene, start, duration, params)`
 
 One call makes one scene:
 
-1. copies `block.html` to `compositions/<scene>.html`, renaming the block's id prefix
-   to the scene id and setting the frame size to the project's ratio;
-2. mounts a host in `index.html` at `start` seconds for `duration` seconds with
+1. checks the params: a web link (`http(s)://`) in any value is refused (save the file with
+   `asset_fetch` and pass its path; write a shown link as `acme.com/start`), text over a
+   param's `maxLength` is refused (shorten it), a number outside `min`..`max` is clamped and
+   noted in `notes`, unknown params are dropped and listed in `ignoredParams`;
+2. copies `block.html` to `compositions/<scene>.html`, renaming the block's id prefix
+   to the scene id and setting the frame size to the project's ratio. A scene id that is
+   already mounted is refused; a leftover file whose scene is not mounted is replaced
+   (`replaced` in the answer);
+3. mounts a host in `index.html` at `start` seconds for `duration` seconds on track 1 with
    `params` as its `data-variable-values`;
-3. stretches the video length to the last scene's end.
+4. stretches the video length to the last scene's end.
 
 Param formats: lists use `|` between items and `:` inside one (`Search:62|Video:31`);
-a bar race item takes several values (`9 am:22,18,15`). Unknown params are dropped
-and listed in `ignoredParams`.
+a bar race item takes several values (`9 am:22,18,15`).
 
-Scenes do not overlap on track 1: start each one where the last ends. To remove an
-example scene from the starter, delete its host `<div ...></div>` from `index.html`
-with `file_edit`, then fix the root `data-duration` and `const DUR`.
+Scenes do not overlap on track 1: start each one where the last ends. Track 2 is for
+overlays (captions); tracks 8 to 10 are audio (see `hyperframes-format.md`).
+
+## Clearing the starter
+
+Start a project with `project_create(..., examples: false)` when you build from a
+storyboard. If the starter's example scenes are mounted, remove the ones you do not keep
+with one `scene_remove(project, ["intro", "stat"])`: it unmounts them, deletes their
+composition files and shortens the video. Later scenes keep their start times; add the
+storyboard's scenes at their own starts.
+
+At 9:16 the blocks keep their words in the band phone apps leave clear (about 288 to
+1248 px down and 18 % in from each side); keep headlines short there.

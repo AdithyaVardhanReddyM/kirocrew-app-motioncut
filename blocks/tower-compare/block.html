@@ -7,7 +7,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-tower-compare-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
-      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      font-size: max(28px, calc(var(--mc-size-body) * 1px)); -webkit-font-smoothing: antialiased;
       --ground: var(--mc-bg); --ink: var(--mc-text); --pop: var(--mc-text); --sub: color-mix(in srgb, var(--mc-text) 72%, var(--mc-bg));
       --soft: color-mix(in srgb, var(--mc-text) 16%, transparent); background: var(--ground); color: var(--ink); }
     #mcb-tower-compare-stage[data-field=surface] { --ground: var(--mc-surface); --sub: var(--mc-muted); }
@@ -20,7 +20,7 @@
     .mcb-tower-compare-fig { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
       font-variant-numeric: tabular-nums; line-height: 0.92; white-space: nowrap; }
     .mcb-tower-compare-cond { font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
-    .mcb-tower-compare-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: calc(var(--mc-size-caption) * 0.72px); }
+    .mcb-tower-compare-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: max(28px, calc(var(--mc-size-caption) * 0.72px)); }
     .mcb-tower-compare-src { display: none; }
     .mcb-tower-compare-hide { display: none !important; }
     #mcb-tower-compare-cam { position: absolute; inset: 0; transform-origin: 50% 100%; }
@@ -29,7 +29,7 @@
     #mcb-tower-compare-cols { position: absolute; left: 0; right: 0; bottom: 0; top: 0; display: flex; align-items: flex-end; }
     .mcb-tower-compare-col { position: relative; flex: 1; height: 100%; }
     .mcb-tower-compare-bar { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; color: var(--mc-text); }
-    .mcb-tower-compare-lab { position: absolute; left: 0.9em; top: 0.8em; right: 0.6em; opacity: 0.86; font-size: calc(var(--mc-size-caption) * 0.85px); }
+    .mcb-tower-compare-lab { position: absolute; left: 0.9em; top: 0.8em; right: 0.6em; opacity: 0.86; font-size: max(28px, calc(var(--mc-size-caption) * 0.85px)); }
     .mcb-tower-compare-val { position: absolute; left: calc(var(--mc-margin) * 0.22px); bottom: calc(var(--mc-margin) * 0.16px); font-size: calc(var(--mc-size-figure) * 0.52px); }
     #mcb-tower-compare-stage[data-tall=yes] .mcb-tower-compare-val { font-size: calc(var(--mc-size-figure) * 0.3px); }
     #mcb-tower-compare-stage[data-n="4"] .mcb-tower-compare-val { font-size: calc(var(--mc-size-figure) * 0.34px); }

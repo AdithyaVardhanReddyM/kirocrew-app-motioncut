@@ -149,3 +149,143 @@ def test_local_narration_without_kokoro_says_so(host: Any, tmp_path: Path) -> No
     project.mkdir()
     with pytest.raises(ProviderError, match="Local voices are not set up"):
         voice_jobs.narrate(_job(project, "narrate", scene="intro", text="Hi"))
+
+
+def test_a_missing_music_folder_is_kept_and_other_values_survive(host: Any, tmp_path: Path) -> None:
+    gone = str(tmp_path / "unplugged-drive" / "Music")
+    job_files.write_json(host.data_dir / "voice.json",
+                         {"narration": "loud", "speed": 1.1, "musicFolder": gone, "stability": 0.2})
+    conf = settings.load()
+    assert conf["musicFolder"] == gone and conf["speed"] == 1.1 and conf["stability"] == 0.2
+    assert conf["narration"] == "local"  # only the bad value falls back
+    assert settings.save({"speed": 0.9})["musicFolder"] == gone
+    assert job_files.read_json(host.data_dir / "voice.json")["musicFolder"] == gone
+    with pytest.raises(ValueError):
+        settings.save({"musicFolder": gone})  # a new choice must exist
+    status, body = call(voice_routes.read_settings, host, Req())
+    assert status == 200 and body["musicFolderMissing"] is True
+
+
+# ── clip tags: where and how long each sound plays ──────────────────────────
+
+
+def _wav(path: Path, seconds: float, rate: int = 8000) -> Path:
+    import wave
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"\0\0" * int(seconds * rate))
+    return path
+
+
+def _mounted_project(tmp_path: Path, scenes: dict[str, float]) -> Path:
+    project = tmp_path / "p"
+    project.mkdir()
+    hosts = "".join(
+        f'<div id="{sid}" data-composition-id="{sid}" data-composition-src="compositions/{sid}.html" '
+        f'data-start="{start:g}" data-duration="4" data-track-index="1"></div>' for sid, start in scenes.items())
+    (project / "index.html").write_text(
+        f'<div id="root" data-composition-id="main" data-start="0" data-duration="20">{hosts}</div>', encoding="utf-8")
+    return project
+
+
+def _attrs(tag: str) -> dict[str, str]:
+    import re
+
+    return dict(re.findall(r'([a-z-]+)="([^"]*)"', tag))
+
+
+def test_narration_clip_starts_with_its_scene(host: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(voice_jobs, "_ffprobe", lambda: None)
+    secrets_store.save(KEY)
+    settings.save({"narration": "elevenlabs", "elevenlabsVoice": "v1"})
+    project = _mounted_project(tmp_path, {"intro": 0, "point": 6.5})
+    out = voice_jobs.narrate(_job(project, "narrate", scene="point", text="Hello big world."))
+    clip = _attrs(out["clip"])
+    assert clip["id"] == "vo-point" and clip["data-start"] == "6.5" and clip["data-track-index"] == "8"
+    words = job_files.read_json(project / out["words"])["words"]
+    assert float(clip["data-duration"]) == out["duration"] == words[-1]["end"]
+    assert out["start"] == 6.5 and "note" not in out
+    lone = voice_jobs.narrate(_job(project, "narrate", scene="later", text="Not mounted yet."))
+    assert _attrs(lone["clip"])["data-start"] == "0" and "data-start" in lone["note"]
+
+
+def test_local_narration_without_words_is_measured_and_not_cached(
+        host: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend import paths
+    from backend.providers.base import Speech
+
+    spoken: list[str] = []
+
+    def speak(self: Any, text: str, voice: str, out: Path, conf: dict[str, Any]) -> Speech:
+        spoken.append(text)
+        audio = _wav(out.with_suffix(".wav"), 2.5)
+        return Speech(audio, local.transcribe(audio, out.parent, "k"))  # as the real one does
+
+    monkeypatch.setattr(local.Local, "speak", speak)
+    monkeypatch.setattr(local, "transcribe", lambda *a: [])
+    project = _mounted_project(tmp_path, {"intro": 0})
+    first = voice_jobs.narrate(_job(project, "narrate", scene="intro", text="Hello there."))
+    assert first["duration"] == 2.5 and _attrs(first["clip"])["data-duration"] == "2.5"
+    assert first["captions"].startswith("none") and first["cached"] is False
+    again = voice_jobs.narrate(_job(project, "narrate", scene="intro", text="Hello there."))
+    assert again["cached"] is False and len(spoken) == 2  # no words: voiced again, so whisper can add them
+    monkeypatch.setattr(local, "transcribe",
+                        lambda *a: [{"text": "Hello", "start": 0.1, "end": 0.5}, {"text": "there.", "start": 0.6, "end": 1}])
+    third = voice_jobs.narrate(_job(project, "narrate", scene="intro", text="Hello there."))
+    assert third["captions"] == "ok" and third["wordCount"] == 2
+    assert not list(paths.runs_dir().glob("voice-*"))
+
+
+def test_an_old_cached_take_without_words_is_transcribed_on_a_hit(
+        host: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    project = _mounted_project(tmp_path, {"intro": 0})
+    conf = settings.load()
+    params = {"speed": conf["speed"]}
+    h = cache.key("local", conf["localVoice"], params, "Hi you.")
+    cache.put(h, _wav(tmp_path / "old.wav", 1.0), {"words": []})
+    monkeypatch.setattr(local.Local, "speak", lambda *a: pytest.fail("a cached take is not voiced again"))
+    monkeypatch.setattr(local, "transcribe", lambda *a: [{"text": "Hi", "start": 0, "end": 0.3},
+                                                         {"text": "you.", "start": 0.4, "end": 0.8}])
+    out = voice_jobs.narrate(_job(project, "narrate", scene="intro", text="Hi you."))
+    assert out["cached"] is True and out["captions"] == "ok"
+    assert len(cache.get(h)[1]["words"]) == 2
+
+
+def test_the_scratch_folder_goes_even_when_a_provider_fails(
+        host: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend import paths
+
+    def speak(self: Any, text: str, voice: str, out: Path, conf: dict[str, Any]) -> Any:
+        _wav(out.with_suffix(".wav"), 0.5)
+        raise ProviderError("Kokoro fell over")
+
+    monkeypatch.setattr(local.Local, "speak", speak)
+    with pytest.raises(ProviderError):
+        voice_jobs.narrate(_job(_mounted_project(tmp_path, {}), "narrate", scene="intro", text="Hi"))
+    assert not list(paths.runs_dir().glob("voice-*"))
+
+
+def test_music_is_quiet_under_planned_narration_and_clip_ids_are_unique(
+        host: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(voice_jobs, "_beats", lambda *a: None)
+    folder = tmp_path / "Music"
+    _wav(folder / "calm piano.wav", 3.0)
+    settings.save({"musicFolder": str(folder)})
+    project = _mounted_project(tmp_path, {"intro": 0})
+    loud = voice_jobs.music_pick(_job(project, "music_pick", mood="calm"))
+    assert loud["volume"] == voice_jobs.MUSIC_ALONE and _attrs(loud["clip"])["data-duration"] == "20"
+    (project / "brief.md").write_text("# Brief\n\n- Sound: narrated, soft music under it\n", encoding="utf-8")
+    quiet = voice_jobs.music_pick(_job(project, "music_pick", mood="calm", length=12))
+    assert quiet["volume"] == voice_jobs.MUSIC_UNDER_VOICE
+    assert _attrs(quiet["clip"])["data-volume"] == "0.12" and _attrs(quiet["clip"])["data-duration"] == "12"
+    a, b = _attrs(loud["clip"])["id"], _attrs(quiet["clip"])["id"]
+    assert a.startswith("music-calm-piano-") and b.startswith("music-calm-piano-") and a != b
+    (project / "brief.md").write_text("Sound: text only, music\n", encoding="utf-8")
+    assert voice_jobs.narrated(project) is False
+    sfx = voice_jobs.sfx_make(_job(project, "sfx_make", prompt="a soft whoosh transition"))
+    sid = _attrs(sfx["clip"])["id"]
+    assert sid.startswith("sfx-") and not sid.startswith("sfx-sfx-") and sid != "sfx"

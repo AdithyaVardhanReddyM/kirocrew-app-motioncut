@@ -37,7 +37,7 @@ Sizes in px per ratio (**chosen**):
 | Ratio | Display | Title | Body | Caption | Figure | Margin |
 | --- | --- | --- | --- | --- | --- | --- |
 | 16:9 | 116 | 60 | 34 | 40 | 300 | 104 |
-| 9:16 | 100 | 52 | 30 | 36 | 260 | 68 |
+| 9:16 | 100 | 52 | 30 | 36 | 260 | 120 |
 | 1:1 | 88 | 46 | 27 | 32 | 228 | 66 |
 | 4:5 | 92 | 48 | 28 | 33 | 240 | 70 |
 
@@ -50,6 +50,7 @@ are tabular so counters never wobble.
 - Grid: 12 columns; margin as above. **chosen**
 - Text may take at most 64% of the frame width. **chosen**
 - Safe area: keep copy inside the margin; captions own the top band. **chosen**
+- 9:16: words stay in the band the phone apps leave clear, 288 to 1248 px down; the blocks move their frame there on their own. **chosen**
 
 Full-bleed: charts touch the frame edges (columns stand on the bottom edge, area charts
 bleed off it, treemaps fill the frame). The number sits top-left or dead centre. Widget

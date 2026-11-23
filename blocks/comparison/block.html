@@ -5,7 +5,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-comparison-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
-      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+      font-weight: var(--mc-weight-body); font-size: max(28px, calc(var(--mc-size-body) * 1px)); }
     .mcb-comparison-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
       text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
     .mcb-comparison-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
@@ -18,12 +18,17 @@
     .mcb-comparison-side { flex: 1; padding: calc(var(--mc-margin) * 0.5px); display: flex; flex-direction: column; gap: 0.6em; }
     #mcb-comparison-r { border-color: var(--mc-accent); border-width: max(3px, calc(var(--mc-stroke) * 1px)); }
     .mcb-comparison-h { font-size: calc(var(--mc-size-title) * 1px); margin-bottom: 0.3em; }
-    #mcb-comparison-r .mcb-comparison-h { color: var(--mc-accent); }
+    /* The winning side's title sits on an accent chip: on-accent ink always reads on it. */
+    #mcb-comparison-r .mcb-comparison-h { align-self: flex-start; color: var(--mc-on-accent); background: var(--mc-accent);
+      padding: 0.04em 0.28em 0.1em; border-radius: calc(min(var(--mc-radius), 14) * 1px); }
     .mcb-comparison-pt { display: flex; gap: 0.6em; align-items: baseline; line-height: 1.3; }
     .mcb-comparison-pt::before { content: ""; flex: none; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--mc-muted); transform: translateY(-0.1em); }
     #mcb-comparison-r .mcb-comparison-pt::before { background: var(--mc-accent); }
+    .mcb-comparison-src { display: none; }
     #mcb-comparison-vs { align-self: center; flex: none; width: 2.6em; height: 2.6em; border-radius: 50%; display: flex; align-items: center;
       justify-content: center; background: var(--mc-highlight); color: var(--mc-on-highlight); font-weight: 800; }
+    /* 9:16: keep words inside the band the phone apps leave clear (288-1248 px down). */
+    @media (max-aspect-ratio: 3/4) { .mcb-comparison-frame { top: 15.6%; bottom: 35.2%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); } #mcb-comparison-row { top: 15.6%; bottom: 35.2%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); } }
   </style>
   <div id="root" data-composition-id="mcb-comparison" data-width="1920" data-height="1080"
     data-composition-variables='[{"id": "left", "type": "string", "label": "Left title", "default": "Before", "maxLength": 24}, {"id": "left_points", "type": "string", "label": "Left points (|)", "default": "Notes in five apps|Weekly status meeting|Lost decisions", "maxLength": 300}, {"id": "right", "type": "string", "label": "Right title", "default": "After", "maxLength": 24}, {"id": "right_points", "type": "string", "label": "Right points (|)", "default": "One shared page|Async updates|Every decision linked", "maxLength": 300}, {"id": "vs", "type": "string", "label": "Middle label", "default": "vs", "maxLength": 6}]'>
@@ -33,6 +38,8 @@
         <div id="mcb-comparison-vs" data-var-text="vs">vs</div>
         <div id="mcb-comparison-r" class="mcb-comparison-side mcb-comparison-card"><div class="mcb-comparison-h mcb-comparison-display" data-var-text="right">After</div></div>
       </div>
+      <span id="mcb-comparison-src-left" class="mcb-comparison-src" data-var-text="left_points">Notes in five apps|Weekly status meeting|Lost decisions</span>
+      <span id="mcb-comparison-src-right" class="mcb-comparison-src" data-var-text="right_points">One shared page|Async updates|Every decision linked</span>
     </div>
   </div>
   <script>
@@ -75,8 +82,10 @@
       const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 5;
 
       const fill = (el, items) => items.forEach((t) => { const d = document.createElement("div"); d.className = "mcb-comparison-pt"; d.textContent = t; el.appendChild(d); });
-      fill($("#mcb-comparison-l"), list("left_points", ""));
-      fill($("#mcb-comparison-r"), list("right_points", ""));
+      // The point lists arrive as text in hidden spans (an id with "_" does not reach CSS as a variable).
+      const src = (id) => (($("#" + P + "-src-" + id) || {}).textContent || "").split("|").map((x) => x.trim()).filter(Boolean);
+      fill($("#mcb-comparison-l"), src("left"));
+      fill($("#mcb-comparison-r"), src("right"));
       enter(tl, "#mcb-comparison-l", 0.05, 0.6);
       enter(tl, "#mcb-comparison-vs", 0.35, 0.4, "pop");
       enter(tl, "#mcb-comparison-r", 0.45, 0.6);

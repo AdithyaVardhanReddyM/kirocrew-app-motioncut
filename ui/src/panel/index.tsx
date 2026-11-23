@@ -20,7 +20,8 @@ export default function MotioncutPanel() {
   return (
     <div className="mc panel-tab" data-theme={mode}>
       <VideoTab sessionKey={key} active={info.active}
-        onStart={() => openChat({ slotKey: key, message: 'Make a short explainer video about ', autoSend: false })} />
+        onStart={() => openChat({ slotKey: key, message: 'Make a short explainer video about ', autoSend: false })}
+        onSend={(message) => openChat({ slotKey: key, message })} />
     </div>
   )
 }

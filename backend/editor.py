@@ -413,7 +413,8 @@ def _resolve_still(project: Path, note: dict[str, Any]) -> None:
         return
     if state.get("state") not in _ENDED:
         return
-    result = state.get("result") if isinstance(state.get("result"), dict) else {}
+    raw = state.get("result")
+    result: dict[str, Any] = raw if isinstance(raw, dict) else {}
     frames = result.get("frames") if state.get("state") == "done" else None
     first = frames[0] if isinstance(frames, list) and frames and isinstance(frames[0], dict) else {}
     rel = first.get("file")

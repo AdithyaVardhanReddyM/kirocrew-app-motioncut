@@ -32,9 +32,13 @@ export const COLOR_ROLES = [
 
 export type Slider = 'pace' | 'energy' | 'radius'
 
-/** Slider ranges; pace is the usual shot length in seconds. */
-export const SLIDERS: Record<Slider, { label: string; min: number; max: number; step: number; read: (t: StyleTokens) => number; unit: string }> = {
-  pace: { label: 'Pace (shot length)', min: 1, max: 12, step: 0.5, unit: 's', read: (t) => t.motion?.shot_len ?? 4 },
+/**
+ * Slider ranges. Shot length is guidance: the agents plan new videos' scenes around it,
+ * while the sample's scenes keep their own timing, so its hint says so.
+ */
+export const SLIDERS: Record<Slider, { label: string; min: number; max: number; step: number; read: (t: StyleTokens) => number; unit: string; hint?: string }> = {
+  pace: { label: 'Shot length for new videos', min: 0.5, max: 12, step: 0.1, unit: 's', read: (t) => t.motion?.shot_len ?? 4,
+    hint: 'Videos made in this style plan their scenes around it. The sample keeps its timing.' },
   energy: { label: 'Energy', min: 0, max: 1, step: 0.05, unit: '', read: (t) => t.motion?.energy ?? 0.5 },
   radius: { label: 'Corner radius', min: 0, max: 80, step: 1, unit: 'px', read: (t) => t.shape?.radius ?? 12 },
 }
@@ -56,9 +60,12 @@ export function sliderPatch(s: Slider, value: number): TokenPatch {
 
 export const easePatch = (ease: string): TokenPatch => ({ motion: { ease_out: ease } })
 
-/** One font for titles and body; the font list is replaced so the file ships with it. */
+/**
+ * One font for titles and body. `fonts` is left out: the backend adds the chosen font's
+ * file and keeps the typewriter and hand faces (type.mono, type.hand) and theirs.
+ */
 export function fontPatch(font: FontChoice): TokenPatch {
-  return { type: { display: { family: font.family }, body: { family: font.family } }, fonts: [font] }
+  return { type: { display: { family: font.family }, body: { family: font.family } } }
 }
 
 /** Debounced writer: queue patches, flush one merged PUT after `wait` ms of quiet. */

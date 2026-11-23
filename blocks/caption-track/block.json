@@ -1,6 +1,6 @@
 {
   "name": "caption-track",
-  "use": "Captions from a text, paced by the style's words per minute; the spoken word lights up.",
+  "use": "Captions from narrate's word timings (words) or from a text paced by the style's words per minute; the spoken word lights up.",
   "prefix": "mcb-caption-track",
   "duration": 8,
   "params": [
@@ -12,9 +12,23 @@
       "maxLength": 1000
     },
     {
+      "id": "words",
+      "type": "string",
+      "label": "Word timings: path to audio/narration/<scene>.words.json (from narrate); empty: paced by mc-wpm",
+      "default": "",
+      "maxLength": 200
+    },
+    {
+      "id": "position",
+      "type": "string",
+      "label": "Where: top, center or bottom (empty: as the style sets it)",
+      "default": "",
+      "maxLength": 6
+    },
+    {
       "id": "delay",
       "type": "number",
-      "label": "Start after (s)",
+      "label": "Start after (s); without words only",
       "default": 0.2,
       "min": 0,
       "max": 60,

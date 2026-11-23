@@ -2,7 +2,7 @@
   "name": "logo-spark",
   "use": "Logo reveal: a spark sweeps a glowing ring on a night ground, the ring becomes the app icon, a flash to light, the name types beside it, then tagline, buttons and link.",
   "prefix": "mcb-logo-spark",
-  "duration": 4.2,
+  "duration": 4.8,
   "params": [
     {
       "id": "brand",
@@ -17,6 +17,13 @@
       "label": "One or two letters for the app icon",
       "default": "Y",
       "maxLength": 2
+    },
+    {
+      "id": "logo",
+      "type": "string",
+      "label": "Logo image path in assets/ (from asset_fetch); empty: the drawn mark",
+      "default": "",
+      "maxLength": 400
     },
     {
       "id": "tagline",

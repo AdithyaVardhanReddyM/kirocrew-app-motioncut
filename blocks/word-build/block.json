@@ -21,7 +21,7 @@
     {
       "id": "chips",
       "type": "string",
-      "label": "Picture URLs for the [] chips, split by | (empty: art chips)",
+      "label": "Image paths in assets/ (from asset_fetch) for the [] chips, split by | (empty: art chips)",
       "default": "",
       "maxLength": 2000
     },

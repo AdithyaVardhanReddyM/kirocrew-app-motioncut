@@ -37,7 +37,7 @@ Sizes in px per ratio (**chosen**):
 | Ratio | Display | Title | Body | Caption | Figure | Margin |
 | --- | --- | --- | --- | --- | --- | --- |
 | 16:9 | 116 | 64 | 34 | 40 | 240 | 120 |
-| 9:16 | 100 | 56 | 30 | 36 | 206 | 72 |
+| 9:16 | 100 | 56 | 30 | 36 | 206 | 120 |
 | 1:1 | 88 | 50 | 27 | 32 | 182 | 72 |
 | 4:5 | 92 | 52 | 28 | 33 | 190 | 74 |
 
@@ -51,6 +51,7 @@ chips after the first word, an icon tile above the line.
 - Grid: 12 columns; margin as above. **chosen**
 - Text may take at most 62% of the frame width. **chosen**
 - Safe area: keep copy inside the margin; captions own the bottom band. **chosen**
+- 9:16: words stay in the band the phone apps leave clear, 288 to 1248 px down; the blocks move their frame there on their own. **chosen**
 
 Centred and airy: one headline or one UI object per beat, in the middle of the frame, with
 the glow behind it. UI cards and devices take 60-65% of the width; floating chips sit in the

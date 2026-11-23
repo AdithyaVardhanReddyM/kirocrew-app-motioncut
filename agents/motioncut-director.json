@@ -3,9 +3,14 @@
   "description": "Guided mode. Interviews the user, writes the brief and storyboard, picks a style, then hands scenes to motioncut-composer. Owns the notes loop.",
   "mcpServers": {
     "motioncut": {
-      "command": "python",
+      "command": "{UV_BIN}",
       "args": [
-        "mcp/server.py",
+        "run",
+        "--no-project",
+        "--quiet",
+        "--python",
+        ">=3.11",
+        "{APP_ROOT}/mcp/server.py",
         "--data",
         "{APP_DATA}"
       ],
@@ -28,10 +33,13 @@
     "@motioncut/file_write",
     "@motioncut/file_edit",
     "@motioncut/file_read",
+    "@motioncut/asset_fetch",
     "@motioncut/check",
     "@motioncut/snapshot",
     "@motioncut/render_start",
     "@motioncut/render_status",
+    "@motioncut/job_wait",
+    "@motioncut/scene_remove",
     "@motioncut/notes_open",
     "@motioncut/note_done",
     "@motioncut/style_analyze",
@@ -43,6 +51,8 @@
     "@motioncut/sfx_make",
     "use_subagent",
     "read",
+    "web_search",
+    "web_fetch",
     "glob",
     "grep"
   ],

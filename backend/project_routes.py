@@ -8,12 +8,13 @@ files. Contract for spec 00's Home screen (all JSON):
 | ``GET /projects`` | ``{projects: [card]}``; card = id, title, ratio, style, duration, status, lastRender, poster, chat, updatedAt |
 | ``POST /projects`` | ``{title, ratio?, style?}`` -> ``{project}`` (owner) |
 | ``GET /projects/{project_id}`` | ``project_read``'s answer |
+| ``DELETE /projects/{project_id}`` | ``{deleted, bin, days}`` (owner); 409 ``busy`` while a job runs. Moved to ``deleted-projects/``, cleared after ``days`` |
 | ``GET /projects/by-chat/{slot_key}`` | ``{project: <project_read answer> or null}``, newest match (spec 07 Video tab) |
 | ``PUT /projects/{project_id}/chat`` | ``{slotKey, agent?}`` -> ``{project}`` (owner); Home stores the ``createChat`` key |
 | ``GET /projects/{project_id}/changed`` | ``{changed: n}``; poll while visible, reload the preview when it moves |
 | ``GET /projects/{project_id}/jobs`` | ``{jobs: [state]}`` newest first |
 | ``GET /projects/{project_id}/jobs/{job_id}`` | one job state |
-| ``POST /projects/{project_id}/jobs/{job_id}/cancel`` | ``{cancelled: true}`` (owner) |
+| ``POST /projects/{project_id}/jobs/{job_id}/cancel`` | ``{cancelled: true}``; ``{cancelled: false, finished: true}`` when already over; 404 ``no_job`` (owner) |
 """
 
 from __future__ import annotations
@@ -75,6 +76,21 @@ async def read_project(request: Any, ctx: Any) -> web.Response:
     for key in ("brief", "storyboard"):
         data[key] = _host.scrub(data[key])
     data.pop("path", None)
+    return web.json_response(data)
+
+
+async def delete_project(request: Any, ctx: Any) -> web.Response:
+    _host.bind(ctx)
+    if (denied := await _host.require_owner(ctx, request, "project_delete")) is not None:
+        return denied
+    project_id = request.match_info.get("project_id", "")
+    try:
+        data = await asyncio.to_thread(projects.remove, paths.projects_dir(), project_id)
+    except safe_path.PathRefused as exc:
+        return _refuse(str(exc), 404, "no_project")
+    except RuntimeError as exc:
+        return _refuse(str(exc), 409, "busy")
+    _host.audit("project_delete", "ok", resources=data["deleted"])
     return web.json_response(data)
 
 
@@ -155,11 +171,16 @@ async def cancel_job(request: Any, ctx: Any) -> web.Response:
     try:
         project = _project(request)
         job_id = request.match_info.get("job_id", "")
-        job_files.cancel(project, job_id)
+        outcome = job_files.cancel(project, job_id)
     except safe_path.PathRefused as exc:
         return _refuse(str(exc), 404, "no_project")
     except ValueError as exc:
         return _refuse(str(exc), 400, "bad_job")
+    if outcome == job_files.CANCEL_UNKNOWN:
+        return _refuse("No such job", 404, "no_job")
+    if outcome == job_files.CANCEL_FINISHED:
+        # Already over: nothing to stop, and the page just refreshes its list.
+        return web.json_response({"cancelled": False, "finished": True})
     _host.audit("job_cancel", "ok", resources=f"{project.name}/{job_id}")
     return web.json_response({"cancelled": True})
 
@@ -170,6 +191,7 @@ ROUTES = (
     ("GET", "/projects", list_projects),
     ("POST", "/projects", create_project),
     ("GET", "/projects/{project_id}", read_project),
+    ("DELETE", "/projects/{project_id}", delete_project),
     ("PUT", "/projects/{project_id}/chat", set_chat),
     ("GET", "/projects/{project_id}/changed", changed),
     ("GET", "/projects/{project_id}/jobs", list_jobs),

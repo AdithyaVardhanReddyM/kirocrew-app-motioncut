@@ -49,6 +49,25 @@ FILE_KINDS: _FileKinds = {
 
 _state: dict[str, Any] = {"running": False, "job_sdk": False}
 _runner: dict[str, _Runner] = {}
+_swept: list[bool] = []  # non-empty once this process cleared old runs
+
+
+def sweep_leftovers() -> int:
+    """Once per gateway process: stop children a crashed gateway left running and
+    delete the old ``runs/*`` folders. BLOCKING; never raises."""
+    from . import procs
+
+    if _swept:
+        return 0
+    _swept.append(True)
+    try:
+        count = procs.sweep_runs(_paths.runs_dir(), _paths.hyperframes_entry())
+    except Exception:  # noqa: BLE001 - tidying must never stop the app starting
+        logger.exception("motioncut: could not clear old runs")
+        return 0
+    if count:
+        logger.info("motioncut: cleared %d old run folder(s)", count)
+    return count
 
 
 def state() -> dict[str, Any]:
@@ -69,6 +88,7 @@ async def on_startup(ctx: Any) -> None:
         _state["job_sdk"] = False
         _host.mark_degraded(ctx, "slow work is refused: this Kiro Crew has no job runner for apps")
     if "files" not in _runner:
+        await asyncio.to_thread(sweep_leftovers)
         runner = _Runner(_paths.projects_dir, FILE_KINDS)
         runner.start()
         _runner["files"] = runner

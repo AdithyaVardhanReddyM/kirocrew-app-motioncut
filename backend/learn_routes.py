@@ -77,15 +77,35 @@ def _view(data: Path, draft_id: str) -> dict[str, Any]:
 
 
 def _start(project: Path, kind: str, args: dict[str, Any] | None = None) -> str:
-    return job_files.submit(project, kind, args or {})
+    """Queue a job, or hand back the one of that kind already queued or running."""
+    return styles_user.active_job(project, kind) or job_files.submit(project, kind, args or {})
+
+
+class _TooBig(Exception):
+    pass
 
 
 async def drop(request: Any, ctx: Any) -> web.Response:
-    """``POST /styles/learn``: a multipart ``video`` upload, or JSON ``{path}`` of a local file."""
+    """``POST /styles/learn``: a multipart ``video`` upload, or JSON ``{path}`` of a local file.
+
+    Any failure (a refusal, a file over 2 GB, the page going away mid-upload) removes the
+    part file and the draft made for it, so no hidden draft is left behind."""
     data = _data(ctx)
     if (denied := await _host.require_owner(ctx, request, "style_learn")) is not None:
         return denied
     ctype = str(getattr(request, "content_type", "") or "")
+    made: str | None = None
+    tmp: Path | None = None
+
+    def clean() -> None:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+        if made is not None:
+            try:
+                styles_user.discard_draft(data, made, force=True)
+            except (OSError, ValueError, safe_path.PathRefused):
+                pass
+
     try:
         if ctype.startswith("multipart/"):
             reader = await request.multipart()
@@ -96,7 +116,8 @@ async def drop(request: Any, ctx: Any) -> web.Response:
                 return _refuse("Send the video in a form field named video", 400, "no_video")
             name = styles_user.video_name(str(part.filename or ""))
             draft = await asyncio.to_thread(styles_user.create_draft, data, "", "Learned style")
-            folder = styles_user.refs_dir(data, draft["id"])
+            made = draft["id"]
+            folder = styles_user.refs_dir(data, made)
             folder.mkdir(parents=True, exist_ok=True)
             tmp = folder / f".{uuid.uuid4().hex[:8]}.part"
             size = 0
@@ -104,11 +125,10 @@ async def drop(request: Any, ctx: Any) -> web.Response:
                 while chunk := await part.read_chunk(CHUNK):
                     size += len(chunk)
                     if size > styles_user.MAX_VIDEO:
-                        fh.close()
-                        tmp.unlink(missing_ok=True)
-                        return _refuse("That video is over 2 GB", 413, "too_big")
+                        raise _TooBig
                     fh.write(chunk)
-            await asyncio.to_thread(styles_user.finish_video, data, draft["id"], tmp, name)
+            await asyncio.to_thread(styles_user.finish_video, data, made, tmp, name)
+            tmp = None
         else:
             body = await _body(request)
             raw = str(body.get("path") or body.get("url") or "")
@@ -121,13 +141,47 @@ async def drop(request: Any, ctx: Any) -> web.Response:
                 return _refuse("That video file was not found", 400, "no_video")
             draft = await asyncio.to_thread(styles_user.create_draft, data, str(body.get("from") or ""),
                                             "Learned style")
-            await asyncio.to_thread(styles_user.attach_video, data, draft["id"], src)
-    except (ValueError, safe_path.PathRefused) as exc:
-        return _refuse(str(exc), 400, "bad_video")
-    project = styles_user.draft(data, draft["id"])
+            made = draft["id"]
+            await asyncio.to_thread(styles_user.attach_video, data, made, src)
+    except _TooBig:
+        await asyncio.to_thread(clean)
+        return _refuse("That video is over 2 GB", 413, "too_big")
+    except (ValueError, safe_path.PathRefused, OSError) as exc:
+        await asyncio.to_thread(clean)
+        return _refuse(str(exc) if not isinstance(exc, OSError) else "The video could not be copied", 400,
+                       "bad_video")
+    except BaseException:  # the upload was cut off: nothing half-made stays
+        clean()
+        raise
+    project = styles_user.draft(data, made)
     job = _start(project, "style_analyze")
-    _host.audit("style_learn", "ok", resources=draft["id"])
-    return web.json_response({**_view(data, draft["id"]), "job": job}, status=201)
+    _host.audit("style_learn", "ok", resources=made)
+    return web.json_response({**_view(data, made), "job": job}, status=201)
+
+
+async def list_drafts(request: Any, ctx: Any) -> web.Response:  # noqa: ARG001
+    """``GET /styles/learn/drafts``: unsaved drafts for Home's Style drafts row."""
+    data = _data(ctx)
+    drafts = await asyncio.to_thread(styles_user.list_drafts, data)
+    for d in drafts:
+        d["title"] = _host.scrub(d["title"])
+    return web.json_response({"drafts": drafts})
+
+
+async def discard(request: Any, ctx: Any) -> web.Response:
+    """``DELETE /styles/learn/{draft_id}``: delete an unsaved draft and its copied video."""
+    data = _data(ctx)
+    if (denied := await _host.require_owner(ctx, request, "style_discard")) is not None:
+        return denied
+    draft_id = _draft_id(request)
+    try:
+        await asyncio.to_thread(styles_user.discard_draft, data, draft_id)
+    except (ValueError, safe_path.PathRefused) as exc:
+        return _refuse(str(exc), 404, "no_draft")
+    except RuntimeError as exc:
+        return _refuse(str(exc), 409, "busy")
+    _host.audit("style_discard", "ok", resources=draft_id)
+    return web.json_response({"deleted": draft_id})
 
 
 async def new_style(request: Any, ctx: Any) -> web.Response:
@@ -231,6 +285,8 @@ async def compare(request: Any, ctx: Any) -> web.Response:
         project = styles_user.draft(data, _draft_id(request))
     except (ValueError, safe_path.PathRefused) as exc:
         return _refuse(str(exc), 404, "no_draft")
+    if styles_user.reference_video(data, project.name) is None:
+        return _refuse("This draft has no reference video to compare against.", 400, "no_video")
     return web.json_response({"job": _start(project, "style_compare", {"at": body.get("at")})}, status=202)
 
 
@@ -281,7 +337,9 @@ ROUTES = (
     ("POST", "/styles/learn", drop),
     ("POST", "/styles/learn/new", new_style),
     ("GET", "/styles/learn/fonts", fonts),
+    ("GET", "/styles/learn/drafts", list_drafts),
     ("GET", "/styles/learn/{draft_id}", read_draft),
+    ("DELETE", "/styles/learn/{draft_id}", discard),
     ("GET", "/styles/learn/{draft_id}/analysis", read_analysis),
     ("GET", "/styles/learn/{draft_id}/stills/{name}", still),
     ("PUT", "/styles/learn/{draft_id}/tokens", put_tokens),

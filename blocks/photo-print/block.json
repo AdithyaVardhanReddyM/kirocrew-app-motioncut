@@ -7,7 +7,7 @@
     {
       "id": "image",
       "type": "string",
-      "label": "Photo URL (a photo the user gave)",
+      "label": "Image path in assets/ (from asset_fetch, or a photo the user gave)",
       "default": "",
       "maxLength": 400
     },

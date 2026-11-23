@@ -99,6 +99,53 @@ var FAKE_SETUP_BUSY = {
 	actions: [],
 	message: r.id === "node" ? r.message : ""
 });
+var FAKE_PROJECTS = [
+	{
+		id: "solar",
+		title: "Why solar got cheap",
+		length: 48,
+		ratio: "16:9",
+		style: "Data Story",
+		lastRender: "Rendered 2 h ago · MP4 high",
+		art: "bars"
+	},
+	{
+		id: "q3",
+		title: "Q3 in 60 seconds",
+		length: 60,
+		ratio: "9:16",
+		style: "Data Story",
+		lastRender: "Rendered yesterday · MP4 standard",
+		art: "big"
+	},
+	{
+		id: "sync",
+		title: "How our sync works",
+		length: 92,
+		ratio: "16:9",
+		style: "Product Walkthrough",
+		lastRender: "Not rendered yet",
+		art: "ui"
+	},
+	{
+		id: "week",
+		title: "Your first week",
+		length: 130,
+		ratio: "16:9",
+		style: "Moodboard",
+		lastRender: "Rendered Nov 18 · MP4 standard",
+		art: "board"
+	},
+	{
+		id: "rain",
+		title: "The keyboard mistake",
+		length: 24,
+		ratio: "9:16",
+		style: "Paper Trail",
+		lastRender: "Draft · 3 open notes",
+		art: "paper"
+	}
+];
 // src/model/api.ts
 var API_BASE = "/api/apps/motioncut";
 var sameOrigin = { async raw(path, init) {
@@ -149,6 +196,74 @@ async function call(path, init) {
 		throw new ApiError(messageOf(err), statusOf(err));
 	}
 }
+var missing = (err) => err instanceof ApiError && (err.status === 404 || err.status === 405);
+async function withFallback(path, fake) {
+	if (fakeMode) return {
+		data: fake(),
+		demo: true
+	};
+	try {
+		return {
+			data: await call(path),
+			demo: false
+		};
+	} catch (err) {
+		if (missing(err)) return {
+			data: fake(),
+			demo: true
+		};
+		throw err;
+	}
+}
+var clone = (v) => JSON.parse(JSON.stringify(v));
+var fakeProjects = FAKE_PROJECTS;
+var RATIOS$1 = [
+	"16:9",
+	"9:16",
+	"1:1",
+	"4:5"
+];
+var asRatio = (r) => RATIOS$1.includes(r) ? r : "16:9";
+var styleName = (id) => id.split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+function renderLine(r) {
+	if (!r) return "Not rendered yet";
+	if (typeof r === "string") return r;
+	return ["Rendered", [r.format?.toUpperCase(), r.quality].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+}
+/** The project's own still (written by its first snapshot), else its style's thumbnail. */
+function posterOf(c) {
+	if (c.poster) return `${fileUrl(c.id, c.poster)}?v=${encodeURIComponent(c.updatedAt ?? "")}`;
+	return c.style ? `${API_BASE}/styles/${encodeURIComponent(c.style)}/thumb.png` : void 0;
+}
+function fromCard(c) {
+	return {
+		id: c.id,
+		title: c.title || c.id,
+		length: c.duration ?? 0,
+		ratio: asRatio(c.ratio),
+		style: styleName(c.style ?? ""),
+		lastRender: renderLine(c.lastRender),
+		poster: posterOf(c),
+		linked: !!c.chat?.slotKey,
+		updatedAt: c.updatedAt
+	};
+}
+var projects = {
+	list: async () => {
+		const a = await withFallback("/projects", () => clone(fakeProjects));
+		return a.demo ? a : {
+			demo: false,
+			data: (a.data.projects ?? []).map(fromCard)
+		};
+	},
+	/** Ties a project to a chat (the Video tab's "Show here"); `slotKey` is the chat's session key. */
+	link: (id, slotKey) => send("PUT", `/projects/${encodeURIComponent(id)}/chat`, {
+		slotKey,
+		agent: ""
+	}),
+	/** Moves the project to Motioncut's deleted-projects folder, cleared after `days`. 409 while a job runs. */
+	remove: (id) => send("DELETE", `/projects/${encodeURIComponent(id)}`)
+};
 var fakeRoute = null;
 async function send(method, path, body) {
 	if (fakeMode && fakeRoute) try {
@@ -1542,6 +1657,10 @@ function SamplePlayer({ src, ratio = "16:9" }) {
 }
 // src/panel/VideoTab.tsx
 var POLL_MS = 1500;
+/** With no project yet, look again this often (each look lists every project). */
+var IDLE_POLL_MS = 6e3;
+/** Unlinked projects offered for "Show here", newest first. */
+var OFFER = 4;
 var RATIOS = [
 	"16:9",
 	"9:16",
@@ -1550,6 +1669,8 @@ var RATIOS = [
 ];
 var msg = (e) => e instanceof Error ? e.message : String(e);
 var live = (j) => j.state === "running" || j.state === "queued";
+/** The agent's build work; a note's stills job is not "building". */
+var building = (j) => live(j) && j.kind === "check";
 /** What the tab shows (spec 07): no session → nothing; no project → Start; else the video. */
 function tabState(sessionKey, found) {
 	if (!sessionKey) return "hidden";
@@ -1562,7 +1683,7 @@ var shouldPoll = (active, visible) => active !== false && visible;
 * The chat side-panel Video tab: this chat's project, its preview, build
 * progress, open notes and Render. The editor's routes do the work.
 */
-function VideoTab({ sessionKey, active, onStart }) {
+function VideoTab({ sessionKey, active, onStart, onSend }) {
 	const [found, setFound] = useState();
 	const [jobs, setJobs] = useState([]);
 	const [notes, setNotes] = useState([]);
@@ -1571,11 +1692,20 @@ function VideoTab({ sessionKey, active, onStart }) {
 	const [info, setInfo] = useState({});
 	const [status, setStatus] = useState(null);
 	const lastChanged = useRef(null);
+	const [offers, setOffers] = useState([]);
+	const [linking, setLinking] = useState("");
+	const idleAt = useRef(0);
 	const id = found?.project?.project.id;
 	const find = useCallback(async () => {
 		if (!sessionKey) return;
 		try {
-			setFound(await panel.byChat(sessionKey));
+			const got = await panel.byChat(sessionKey);
+			setFound(got);
+			if (got.project) setStatus((s) => s?.problem ? null : s);
+			else {
+				const list = await projects.list().catch(() => null);
+				if (list && !list.demo) setOffers(list.data.filter((p) => !p.linked).slice(0, OFFER));
+			}
 		} catch (e) {
 			setStatus({
 				text: msg(e),
@@ -1606,9 +1736,11 @@ function VideoTab({ sessionKey, active, onStart }) {
 		if (!sessionKey) return;
 		let alive = true;
 		const t = window.setInterval(async () => {
+			if (!id && Date.now() - idleAt.current < IDLE_POLL_MS) return;
 			if (!shouldPoll(active, document.visibilityState === "visible")) return;
 			try {
 				if (!id) {
+					idleAt.current = Date.now();
 					await find();
 					return;
 				}
@@ -1636,19 +1768,68 @@ function VideoTab({ sessionKey, active, onStart }) {
 	]);
 	const state = tabState(sessionKey, found);
 	if (state === "hidden" || state === "loading") return null;
-	if (state === "none" || !found?.project || !id) return /* @__PURE__ */ jsx(EmptyState, {
-		title: "No video in this chat yet",
-		text: "Ask for a video here, or start one. Its preview and scenes show up in this tab.",
-		action: /* @__PURE__ */ jsx(Button, {
-			kind: "primary",
-			icon: "route",
-			onClick: onStart,
-			children: "Start a video"
-		})
-	});
+	if (state === "none" || !found?.project || !id) {
+		const link = async (p) => {
+			if (!sessionKey) return;
+			setLinking(p.id);
+			try {
+				await projects.link(p.id, sessionKey);
+				await find();
+			} catch (e) {
+				setStatus({
+					text: msg(e),
+					problem: true
+				});
+			} finally {
+				setLinking("");
+			}
+		};
+		return /* @__PURE__ */ jsxs("div", {
+			className: "vtab",
+			children: [
+				status && /* @__PURE__ */ jsx(StatusLine, {
+					text: status.text,
+					problem: status.problem
+				}),
+				/* @__PURE__ */ jsx(EmptyState, {
+					title: "No video in this chat yet",
+					text: "Ask for a video here, or start one. Its preview and scenes show up in this tab.",
+					action: /* @__PURE__ */ jsx(Button, {
+						kind: "primary",
+						icon: "route",
+						onClick: onStart,
+						children: "Start a video"
+					})
+				}),
+				offers.length > 0 && /* @__PURE__ */ jsxs("section", {
+					className: "vtab-offers",
+					"aria-label": "Recent videos",
+					children: [/* @__PURE__ */ jsx("p", {
+						className: "small muted",
+						children: "Made this chat's video already? Show it here."
+					}), /* @__PURE__ */ jsx("ul", { children: offers.map((p) => /* @__PURE__ */ jsxs("li", { children: [/* @__PURE__ */ jsxs("span", {
+						className: "trunc",
+						children: [p.title, /* @__PURE__ */ jsxs("small", {
+							className: "faint mono",
+							children: [
+								" ",
+								clock(p.length),
+								" · ",
+								p.ratio
+							]
+						})]
+					}), /* @__PURE__ */ jsx(Button, {
+						disabled: !!linking,
+						onClick: () => void link(p),
+						children: linking === p.id ? "Showing" : "Show here"
+					})] }, p.id)) })]
+				})
+			]
+		});
+	}
 	const r = found.project;
 	const ratio = RATIOS.includes(r.project.ratio) ? r.project.ratio : "16:9";
-	const building = jobs.find((j) => live(j) && j.kind !== "render");
+	const build = jobs.find(building);
 	const rendering = jobs.find((j) => live(j) && j.kind === "render");
 	const open = notes.filter((n) => n.status === "open");
 	const last = reports[0];
@@ -1675,6 +1856,7 @@ function VideoTab({ sessionKey, active, onStart }) {
 	const send = async () => {
 		try {
 			const a = await editor.sendNotes(id);
+			onSend(a.message);
 			setStatus({
 				text: `${a.notes.length} note${a.notes.length === 1 ? "" : "s"} sent to the agent.`,
 				problem: false
@@ -1708,15 +1890,15 @@ function VideoTab({ sessionKey, active, onStart }) {
 				src: `${fileUrl(id, "index.html")}?v=${version}`,
 				ratio
 			}),
-			(building || rendering) && /* @__PURE__ */ jsxs("div", {
+			(build || rendering) && /* @__PURE__ */ jsxs("div", {
 				className: "vtab-job",
 				role: "status",
 				children: [/* @__PURE__ */ jsx("span", {
 					className: "small",
-					children: (building ?? rendering)?.message || (building ? "Building a scene" : "Rendering")
+					children: (build ?? rendering)?.message || (build ? "Building a scene" : "Rendering")
 				}), /* @__PURE__ */ jsx(Progress, {
-					value: (building ?? rendering)?.progress ?? .05,
-					label: building ? "Build progress" : "Render progress",
+					value: (build ?? rendering)?.progress ?? .05,
+					label: build ? "Build progress" : "Render progress",
 					anim: true
 				})]
 			}),
@@ -1797,6 +1979,10 @@ function MotioncutPanel() {
 				slotKey: key,
 				message: "Make a short explainer video about ",
 				autoSend: false
+			}),
+			onSend: (message) => openChat({
+				slotKey: key,
+				message
 			})
 		})
 	});

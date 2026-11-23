@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import { editor, fileUrl, learn } from '../model/api'
+import { editor, fileUrl, learn, openDraft } from '../model/api'
 import type { DraftView, StyleTokens, TokenPatch } from '../model/types'
 import { useOpenDraftChat } from '../host'
 import { SamplePlayer } from '../editor/SamplePlayer'
@@ -13,6 +13,11 @@ const POLL_MS = 1000
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const running = (j: DraftView['analyzeJob']) => !!j && (j.state === 'running' || j.state === 'queued')
 const styleName = (id = '') => id.split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
+const VIDEO = /\.(mp4|mov|webm|m4v|mkv)$/i
+const MEASURED: Record<string, string> = {
+  'palette.bg': 'background', 'palette.text': 'text', 'palette.accent': 'accent',
+  'motion.shot_len': 'shot length', 'motion.shot_range': 'shot range', 'motion.ease_out': 'ease',
+}
 
 /** Drop a video (or start blank). Calls `onDraft` with the new draft's id. */
 export function LearnDrop({ onBack, onDraft }: { onBack: () => void; onDraft: (id: string) => void }) {
@@ -20,58 +25,79 @@ export function LearnDrop({ onBack, onDraft }: { onBack: () => void; onDraft: (i
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const input = useRef<HTMLInputElement>(null)
+  const upload = useRef<AbortController | null>(null)
+  const alive = useRef(true)
+  useEffect(() => () => { alive.current = false; upload.current?.abort() }, [])
 
-  const upload = async (file: File | undefined) => {
+  const send = async (file: File | undefined) => {
     if (!file) return
-    if (!/^video\//.test(file.type) && !/\.(mp4|mov|webm|m4v|mkv)$/i.test(file.name)) {
+    if (busy || upload.current) {
+      setError('One video at a time. Wait for this one, or cancel it.')
+      return
+    }
+    if (!/^video\//.test(file.type) && !VIDEO.test(file.name)) {
       setError('That is not a video file. Use MP4, MOV or WebM.')
+      return
+    }
+    if (file.size > learn.maxVideo) {
+      setError('That video is over 2 GB. Trim it or export a shorter copy first.')
       return
     }
     setError('')
     setBusy(`Copying ${file.name}`)
+    const ctl = new AbortController()
+    upload.current = ctl
     try {
-      const v = await learn.drop(file)
-      onDraft(v.draft.id)
+      const v = await learn.drop(file, ctl.signal)
+      if (alive.current && !ctl.signal.aborted) onDraft(v.draft.id)
     } catch (e) {
-      setError(msg(e))
+      if (alive.current) setError(ctl.signal.aborted ? 'The upload was cancelled. Nothing was kept.' : msg(e))
     } finally {
-      setBusy('')
+      upload.current = null
+      if (alive.current) setBusy('')
     }
   }
   const blank = async () => {
+    setError('')
     setBusy('Making a blank style')
     try {
-      onDraft((await learn.create()).draft.id)
+      const v = await learn.create()
+      if (alive.current) onDraft(v.draft.id)
     } catch (e) {
-      setError(msg(e))
+      if (alive.current) setError(msg(e))
     } finally {
-      setBusy('')
+      if (alive.current) setBusy('')
     }
   }
   const drop = (e: DragEvent) => {
     e.preventDefault()
     setOver(false)
-    void upload(e.dataTransfer.files[0])
+    void send(e.dataTransfer.files[0])
   }
 
   return (
     <div className="learn-drop">
       <div className="crumb-row">
-        <Button kind="quiet" icon="back" onClick={onBack}>Home</Button>
+        <Button kind="quiet" icon="back" disabled={!!busy} onClick={onBack}>Home</Button>
       </div>
-      <Panel as="section" className={`drop${over ? ' over' : ''}`} aria-label="Drop a video"
-        onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={drop}>
+      <Panel as="section" className={`drop${over ? ' over' : ''}`} aria-label="Drop a video" aria-busy={!!busy}
+        onDragOver={(e) => { e.preventDefault(); if (!busy) setOver(true) }} onDragLeave={() => setOver(false)} onDrop={drop}>
         <Px mode="mark" />
         <h2 className="h1">Learn a style from a video</h2>
-        <p>Drop a video you like. Motioncut measures its colours, type and pace, and builds a style you can tune.</p>
+        <p>Drop a video you like. Motioncut measures its colours and pace, sets them in a draft style, and you tune the rest.</p>
         <div className="row">
           <Button kind="primary" icon="down" disabled={!!busy} onClick={() => input.current?.click()}>Choose a video</Button>
           <Button disabled={!!busy} onClick={() => void blank()}>Start from a blank style</Button>
         </div>
         <p className="faint small">MP4, MOV or WebM, up to 2 GB. The first 2 minutes are measured. The file stays on this Mac.</p>
         <input ref={input} type="file" accept="video/*" className="sr" tabIndex={-1} aria-hidden="true"
-          onChange={(e) => void upload(e.target.files?.[0])} />
-        {busy && <p className="status-line" role="status">{busy}</p>}
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void send(f) }} />
+        {busy && (
+          <div className="row">
+            <p className="status-line" role="status">{busy}</p>
+            {upload.current && <Button kind="quiet" onClick={() => upload.current?.abort()}>Cancel</Button>}
+          </div>
+        )}
         <StatusLine text={error} problem />
       </Panel>
     </div>
@@ -95,10 +121,17 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
   const [pick, setPick] = useState(0)
   const [side, setSide] = useState<'stills' | 'pairs'>('stills')
   const [saving, setSaving] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [name, setName] = useState('')
   const [keep, setKeep] = useState(false)
+  const [starting, setStarting] = useState(false)
   const openChat = useOpenDraftChat(learn.setChat)
   const fail = (e: unknown) => setStatus({ text: msg(e), problem: true })
+
+  // Coming back to Motioncut reopens this draft until Back, Save or Discard.
+  useEffect(() => { openDraft.set(id) }, [id])
+  const leave = () => { openDraft.set(''); onBack() }
 
   const reload = useCallback(async () => {
     try {
@@ -161,7 +194,7 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
     return (
       <div className="ed-missing">
         <StatusLine text={`This style draft could not be opened. ${loadError}`} problem />
-        <Button icon="back" onClick={onBack}>Back to Home</Button>
+        <Button icon="back" onClick={leave}>Back to Home</Button>
       </div>
     )
   }
@@ -171,6 +204,7 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
   const a = view.analysis
   const measuring = running(view.analyzeJob)
   const comparing = running(view.compareJob)
+  const job = measuring ? view.analyzeJob : comparing ? view.compareJob : null
   const stills = view.stills
   const still = stills[Math.min(pick, Math.max(0, stills.length - 1))]
   const pairs = view.compare.filter((n) => n.startsWith('pair-'))
@@ -178,40 +212,76 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
   const family = tokens.type?.display?.family ?? ''
   const measured = swatches(a?.palette)
   const failed = view.analyzeJob?.state === 'failed' ? view.analyzeJob.message || 'Measuring failed.' : ''
+  const cancelled = view.analyzeJob?.state === 'cancelled'
+  const unmeasured = d.hasVideo && !measuring && !a
+  const setCount = d.hasVideo ? tokens.measured?.length ?? 0 : 0
+  const custom = tokens.name && tokens.name !== styleName(d.from) ? tokens.name : ''
+  const title = custom || d.title || 'New style'
+  const linked = !!d.chat?.slotKey
+  const saveBlock = measuring ? 'Wait for measuring to finish, or cancel it.' : comparing ? 'Wait for Compare to finish.' : ''
 
+  const measure = () => {
+    setStarting(true)
+    learn.analyze(id).then(() => reload(), fail).finally(() => setStarting(false))
+  }
+  const cancel = () => {
+    if (job) editor.cancel(id, job.id).then(() => reload(), fail)
+  }
+  const chat = () => {
+    openChat(id, d.chat?.slotKey, d.title || 'Learn a style').then(() => {
+      if (!linked) setStatus({ text: 'A new stylist chat opened with this draft named in it. It is not linked to this page, so this button starts a new chat each time.', problem: false })
+    }, fail)
+  }
+  const openSave = () => {
+    setName(title === 'New style' ? '' : title)
+    setSaveError('')
+    setSaving(true)
+  }
+  const closeSave = () => { if (!sending) setSaving(false) }
   const save = async () => {
+    if (sending) return
+    setSending(true)
+    setSaveError('')
     try {
       const s = await learn.save(id, name.trim(), keep)
+      openDraft.set('')
       setSaving(false)
       onSaved(s.style.name)
     } catch (e) {
-      fail(e)
+      setSaveError(msg(e))
+    } finally {
+      setSending(false)
     }
   }
 
   return (
     <div className="learn">
       <Panel className="ed-top">
-        <Button kind="quiet" icon="back" aria-label="Back to Home" onClick={onBack} />
-        <h2 className="title trunc">{tokens.name && tokens.name !== styleName(d.from) ? tokens.name : d.title || 'New style'}</h2>
-        {d.from && <span className="chip"><i style={{ background: palette.accent }} />From {styleName(d.from)}</span>}
-        <span className="grow" />
-        <Button icon="chat" onClick={() => openChat(id, d.chat?.slotKey, d.title || 'Learn a style').catch(fail)}>Open chat</Button>
-        {d.hasVideo && (
-          <Button disabled={comparing || measuring} onClick={() => learn.compare(id).then(() => reload(), fail)}>
-            {comparing ? 'Comparing' : 'Compare'}
+        <Button kind="quiet" icon="back" aria-label="Back to Home" onClick={leave} />
+        <h2 className="title trunc">{title}</h2>
+        <span className="chip"><i style={{ background: palette.accent }} />
+          {d.hasVideo ? (setCount ? 'Measured from your video' : 'From your video') : `Starts from ${styleName(d.from) || 'a built-in style'}`}
+        </span>
+        <div className="learn-acts">
+          <Button icon="chat" title={linked ? undefined : 'Not linked yet: opens a new chat each time'} onClick={chat}>
+            {linked ? 'Open chat' : 'New chat'}
           </Button>
-        )}
-        <Button kind="primary" disabled={measuring} onClick={() => { setName(tokens.name && tokens.name !== styleName(d.from) ? tokens.name : ''); setSaving(true) }}>
-          Save style
-        </Button>
+          {d.hasVideo && (
+            <Button disabled={comparing || measuring} onClick={() => learn.compare(id).then(() => reload(), fail)}>
+              {comparing ? 'Comparing' : 'Compare'}
+            </Button>
+          )}
+          <Button kind="primary" disabled={!!saveBlock} title={saveBlock || undefined} onClick={openSave}>Save style</Button>
+        </div>
       </Panel>
 
-      {(measuring || comparing) && (
+      {job && (
         <Panel className="learn-job" role="status">
           <div className="row"><b>{measuring ? 'Measuring your video' : 'Taking stills side by side'}</b>
-            <span className="faint small grow trunc">{(measuring ? view.analyzeJob : view.compareJob)?.message}</span></div>
-          <Progress anim value={(measuring ? view.analyzeJob : view.compareJob)?.progress ?? 0.05} label="Progress" />
+            <span className="faint small grow trunc">{job.message}</span>
+            <Button kind="quiet" onClick={cancel}>Cancel</Button>
+          </div>
+          <Progress anim value={job.progress ?? 0.05} label="Progress" />
         </Panel>
       )}
       {status && (
@@ -220,53 +290,80 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
           <Button kind="quiet" icon="x" aria-label="Dismiss" onClick={() => setStatus(null)} />
         </div>
       )}
-      <StatusLine text={failed} problem />
-
-      <Panel as="section" className="ref" aria-label="Your video">
-        <div className="pane-head">
-          <h3 className="label">Your video</h3>
-          {pairs.length > 0 && (
-            <Tabs label="Reference view" value={side} onChange={setSide}
-              options={[{ value: 'stills', label: 'Stills' }, { value: 'pairs', label: 'Side by side' }]} />
-          )}
+      {(failed || cancelled || unmeasured) && !measuring && (
+        <div className="ed-status">
+          <StatusLine text={failed || (cancelled ? 'Measuring was cancelled.' : 'This video has not been measured yet.')} problem={!!failed} />
+          <Button disabled={starting} onClick={measure}>{a ? 'Measure again' : 'Measure'}</Button>
         </div>
-        {side === 'pairs' && pairs.length > 0 ? (
-          <div className="pairs">
-            {pairs.map((p) => <img key={p} src={learn.stillUrl(id, p)} alt={`Draft and original at ${p.replace(/^pair-\d+-at-|\.jpg$/g, '')}`} />)}
-          </div>
-        ) : still ? (
-          <>
-            <div className="ref-frame">
-              <img src={learn.stillUrl(id, still.file)} alt={`Your video at ${clock(still.time)}`} />
-              <span className="tc-tag mono">{clock(still.time)}</span>
-            </div>
-            <div className="thumbs" role="listbox" aria-label="Stills">
-              {stills.map((s, i) => (
-                <button key={s.file} type="button" role="option" aria-selected={s === still} onClick={() => setPick(i)}
-                  aria-label={`Still at ${clock(s.time)}`}>
-                  <img src={learn.stillUrl(id, s.file)} alt="" />
-                </button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="ref-empty">
-            <Px mode="mark" />
-            <p className="small muted">{measuring ? 'Stills show up here once they are taken.' : d.hasVideo ? 'No stills yet.' : 'This style has no video. Tune it by hand or in chat.'}</p>
-          </div>
-        )}
-        {a && (
-          <dl className="facts">
-            <div><dt>Shots</dt><dd>{a.shots ?? 0}</dd></div>
-            <div><dt>Shot length</dt><dd>{a.shotSeconds ? `${a.shotSeconds.median.toFixed(1)} s` : '-'}</dd></div>
-            <div><dt>Cuts a minute</dt><dd>{a.cutsPerMinute ?? '-'}</dd></div>
-            <div><dt>Tempo</dt><dd>{a.bpm ? `${Math.round(a.bpm)} bpm` : '-'}</dd></div>
-            {measured.length > 0 && (
-              <div className="wide"><dt>Measured colours</dt><dd className="chips">{measured.map((h) => <i key={h} title={h} style={{ background: h }} />)}</dd></div>
+      )}
+
+      {d.hasVideo ? (
+        <Panel as="section" className="ref" aria-label="Your video">
+          <div className="pane-head">
+            <h3 className="label">Your video</h3>
+            {pairs.length > 0 && (
+              <Tabs label="Reference view" value={side} onChange={setSide}
+                options={[{ value: 'stills', label: 'Stills' }, { value: 'pairs', label: 'Side by side' }]} />
             )}
+          </div>
+          {side === 'pairs' && pairs.length > 0 ? (
+            <div className="pairs">
+              {pairs.map((p) => <img key={p} src={learn.stillUrl(id, p)} alt={`Draft and original at ${p.replace(/^pair-\d+-at-|\.jpg$/g, '')}`} />)}
+            </div>
+          ) : still ? (
+            <>
+              <div className="ref-frame">
+                <img src={learn.stillUrl(id, still.file)} alt={`Your video at ${clock(still.time)}`} />
+                <span className="tc-tag mono">{clock(still.time)}</span>
+              </div>
+              <div className="thumbs" role="listbox" aria-label="Stills">
+                {stills.map((s, i) => (
+                  <button key={s.file} type="button" role="option" aria-selected={s === still} onClick={() => setPick(i)}
+                    aria-label={`Still at ${clock(s.time)}`}>
+                    <img src={learn.stillUrl(id, s.file)} alt="" />
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="ref-empty">
+              <Px mode="mark" />
+              <p className="small muted">{measuring ? 'Stills show up here once they are taken.' : 'No stills yet.'}</p>
+            </div>
+          )}
+          {a && (
+            <dl className="facts">
+              <div><dt>Shots</dt><dd>{a.shots ?? 0}</dd></div>
+              <div><dt>Shot length</dt><dd>{a.shotSeconds ? `${a.shotSeconds.median.toFixed(1)} s` : '-'}</dd></div>
+              <div><dt>Cuts a minute</dt><dd>{a.cutsPerMinute ?? '-'}</dd></div>
+              <div><dt>Tempo</dt><dd>{a.bpm ? `${Math.round(a.bpm)} bpm` : '-'}</dd></div>
+              {measured.length > 0 && (
+                <div className="wide"><dt>Measured colours</dt><dd className="chips">{measured.map((h) => <i key={h} title={h} style={{ background: h }} />)}</dd></div>
+              )}
+            </dl>
+          )}
+        </Panel>
+      ) : (
+        <Panel as="section" className="ref ref-blank" aria-label="Starting point">
+          <div className="pane-head"><h3 className="label">Starting point</h3></div>
+          <p className="small">
+            A copy of <b>{styleName(d.from) || 'a built-in style'}</b>, with no video behind it. Change its colours, type and
+            motion in the token editor, or describe the look to the stylist in chat.
+          </p>
+          <ul className="pal-list" aria-label="Colours now">
+            {COLOR_ROLES.map((r) => (
+              <li key={r.key}><i style={{ background: palette[r.key] }} /><span>{r.label}</span><span className="mono faint">{palette[r.key]}</span></li>
+            ))}
+          </ul>
+          <dl className="facts">
+            <div><dt>Titles</dt><dd className="trunc">{family || '-'}</dd></div>
+            <div><dt>Body</dt><dd className="trunc">{tokens.type?.body?.family ?? '-'}</dd></div>
+            <div><dt>Shot length</dt><dd>{tokens.motion?.shot_len ?? '-'} s</dd></div>
+            <div><dt>Energy</dt><dd>{Math.round((tokens.motion?.energy ?? 0) * 100)}</dd></div>
           </dl>
-        )}
-      </Panel>
+          <p className="faint micro">To learn from a video instead, go back to Home and pick Learn a style.</p>
+        </Panel>
+      )}
 
       <section className="sample-pane" aria-label="Draft style sample">
         <div className="pane-head"><h3 className="label">Draft style</h3><span className="faint micro">Updates as you tune</span></div>
@@ -298,6 +395,7 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
             <div key={k} className="slide">
               <Slider label={s.label} min={s.min} max={s.max} step={s.step} value={v} onChange={(x) => change(sliderPatch(k, x))} />
               <span className="v mono">{k === 'energy' ? Math.round(v * 100) : v}{s.unit && ` ${s.unit}`}</span>
+              {s.hint && <p className="faint micro slide-note">{s.hint}</p>}
             </div>
           )
         })}
@@ -305,20 +403,29 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
           <Select label="Ease" value={tokens.motion?.ease_out ?? ''} onChange={(e) => change(easePatch(e))}
             options={[...(eases.includes(tokens.motion?.ease_out ?? '') ? [] : [{ value: tokens.motion?.ease_out ?? '', label: tokens.motion?.ease_out || 'Ease' }]), ...eases.map((e) => ({ value: e, label: e }))]} />
         )}
-        {tokens.measured && tokens.measured.length > 0 && (
-          <p className="faint micro">{tokens.measured.length} values were measured from your video. The rest were chosen.</p>
+        {setCount > 0 && (
+          <p className="faint micro">{setCount} values were set from your video ({(tokens.measured ?? []).map((m) => MEASURED[m] ?? m).join(', ')}). The rest are chosen; change any of them.</p>
         )}
       </Panel>
 
-      <Dialog open={saving} title="Save this style" theme={theme} onClose={() => setSaving(false)}
-        footer={<><Button onClick={() => setSaving(false)}>Cancel</Button><Button kind="primary" disabled={name.trim().length < 2} onClick={() => void save()}>Save</Button></>}>
-        <Field label="Name" value={name} maxLength={40} placeholder="My launch style" onChange={(e) => setName(e.target.value)} />
-        {d.hasVideo && (
-          <label className="check">
-            <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-            <span>Keep my video with the style<small className="faint">Off: only 6 small stills are kept. The video is deleted.</small></span>
-          </label>
-        )}
+      <Dialog open={saving} title="Save this style" theme={theme} onClose={closeSave}
+        footer={<>
+          <Button onClick={closeSave} disabled={sending}>Cancel</Button>
+          <Button kind="primary" disabled={sending || name.trim().length < 2 || !!saveBlock} onClick={() => void save()}>{sending ? 'Saving…' : 'Save'}</Button>
+        </>}>
+        <form className="save-form" onSubmit={(e) => { e.preventDefault(); if (name.trim().length >= 2 && !saveBlock) void save() }}>
+          <Field label="Name" value={name} maxLength={40} placeholder="Name it by its look, like Night Ink" disabled={sending}
+            onChange={(e) => { setName(e.target.value); setSaveError('') }} />
+          {d.hasVideo && (
+            <label className="check">
+              <input type="checkbox" checked={keep} disabled={sending} onChange={(e) => setKeep(e.target.checked)} />
+              <span>Keep my video with the style
+                <small className="faint">On: it moves into the saved style's folder on this Mac and is deleted with the style. Off: it is deleted now; 6 small stills stay.</small>
+              </span>
+            </label>
+          )}
+          <StatusLine text={saveError || saveBlock} problem />
+        </form>
       </Dialog>
     </div>
   )

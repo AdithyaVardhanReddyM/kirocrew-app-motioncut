@@ -810,6 +810,23 @@ var voice = {
 	testKey: () => send("POST", "/settings/elevenlabs/test")
 };
 var draftAt = (id) => `/styles/learn/${encodeURIComponent(id)}`;
+/** The browser keeps the draft that was open, so coming back to Motioncut can reopen it. */
+var OPEN_DRAFT = "motioncut.openDraft";
+var openDraft = {
+	get: () => {
+		try {
+			return localStorage.getItem(OPEN_DRAFT) ?? "";
+		} catch {
+			return "";
+		}
+	},
+	set: (id) => {
+		try {
+			if (id) localStorage.setItem(OPEN_DRAFT, id);
+			else localStorage.removeItem(OPEN_DRAFT);
+		} catch {}
+	}
+};
 var learn = {
 	/** Upload the dropped file (multipart field `video`). */
 	drop: async (file, signal) => {
@@ -1796,29 +1813,26 @@ function SkeletonCard() {
 /** Modal dialog. Escape and the backdrop close it; focus moves in and back. */
 function Dialog({ open, title, onClose, children, footer, theme }) {
 	const box = useRef(null);
+	const close = useRef(onClose);
+	close.current = onClose;
 	useEffect(() => {
 		if (!open) return;
 		const before = document.activeElement;
-		box.current?.querySelector("button, input, select, textarea")?.focus();
-		const onKey = (e) => e.key === "Escape" && onClose();
+		(box.current?.querySelector("input, select, textarea") ?? box.current?.querySelector("button"))?.focus();
+		const onKey = (e) => e.key === "Escape" && close.current();
 		addEventListener("keydown", onKey);
 		return () => {
 			removeEventListener("keydown", onKey);
 			before?.focus?.();
 		};
-	}, [open, onClose]);
+	}, [open]);
 	if (!open) return null;
 	return createPortal(/* @__PURE__ */ jsx("div", {
 		className: "mc-layer",
-		onMouseDown: (e) => e.target === e.currentTarget && onClose(),
+		onMouseDown: (e) => e.target === e.currentTarget && close.current(),
 		children: /* @__PURE__ */ jsx("div", {
 			className: "mc",
 			"data-theme": theme,
-			style: {
-				background: "transparent",
-				minHeight: 0,
-				flex: "none"
-			},
 			children: /* @__PURE__ */ jsxs("div", {
 				ref: box,
 				className: "panel dialog",
@@ -4954,15 +4968,19 @@ var COLOR_ROLES = [
 		label: "Highlight"
 	}
 ];
-/** Slider ranges; pace is the usual shot length in seconds. */
+/**
+* Slider ranges. Shot length is guidance: the agents plan new videos' scenes around it,
+* while the sample's scenes keep their own timing, so its hint says so.
+*/
 var SLIDERS = {
 	pace: {
-		label: "Pace (shot length)",
-		min: 1,
+		label: "Shot length for new videos",
+		min: .5,
 		max: 12,
-		step: .5,
+		step: .1,
 		unit: "s",
-		read: (t) => t.motion?.shot_len ?? 4
+		read: (t) => t.motion?.shot_len ?? 4,
+		hint: "Videos made in this style plan their scenes around it. The sample keeps its timing."
 	},
 	energy: {
 		label: "Energy",
@@ -4994,15 +5012,15 @@ function sliderPatch(s, value) {
 	return { shape: { radius: v } };
 }
 var easePatch = (ease) => ({ motion: { ease_out: ease } });
-/** One font for titles and body; the font list is replaced so the file ships with it. */
+/**
+* One font for titles and body. `fonts` is left out: the backend adds the chosen font's
+* file and keeps the typewriter and hand faces (type.mono, type.hand) and theirs.
+*/
 function fontPatch(font) {
-	return {
-		type: {
-			display: { family: font.family },
-			body: { family: font.family }
-		},
-		fonts: [font]
-	};
+	return { type: {
+		display: { family: font.family },
+		body: { family: font.family }
+	} };
 }
 /** Debounced writer: queue patches, flush one merged PUT after `wait` ms of quiet. */
 function patchQueue(write, wait = 200) {
@@ -5036,42 +5054,71 @@ var POLL_MS = 1e3;
 var msg$1 = (e) => e instanceof Error ? e.message : String(e);
 var running = (j) => !!j && (j.state === "running" || j.state === "queued");
 var styleName = (id = "") => id.split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+var VIDEO = /\.(mp4|mov|webm|m4v|mkv)$/i;
+var MEASURED = {
+	"palette.bg": "background",
+	"palette.text": "text",
+	"palette.accent": "accent",
+	"motion.shot_len": "shot length",
+	"motion.shot_range": "shot range",
+	"motion.ease_out": "ease"
+};
 /** Drop a video (or start blank). Calls `onDraft` with the new draft's id. */
 function LearnDrop({ onBack, onDraft }) {
 	const [over, setOver] = useState(false);
 	const [busy, setBusy] = useState("");
 	const [error, setError] = useState("");
 	const input = useRef(null);
-	const upload = async (file) => {
+	const upload = useRef(null);
+	const alive = useRef(true);
+	useEffect(() => () => {
+		alive.current = false;
+		upload.current?.abort();
+	}, []);
+	const send = async (file) => {
 		if (!file) return;
-		if (!/^video\//.test(file.type) && !/\.(mp4|mov|webm|m4v|mkv)$/i.test(file.name)) {
+		if (busy || upload.current) {
+			setError("One video at a time. Wait for this one, or cancel it.");
+			return;
+		}
+		if (!/^video\//.test(file.type) && !VIDEO.test(file.name)) {
 			setError("That is not a video file. Use MP4, MOV or WebM.");
+			return;
+		}
+		if (file.size > learn.maxVideo) {
+			setError("That video is over 2 GB. Trim it or export a shorter copy first.");
 			return;
 		}
 		setError("");
 		setBusy(`Copying ${file.name}`);
+		const ctl = new AbortController();
+		upload.current = ctl;
 		try {
-			onDraft((await learn.drop(file)).draft.id);
+			const v = await learn.drop(file, ctl.signal);
+			if (alive.current && !ctl.signal.aborted) onDraft(v.draft.id);
 		} catch (e) {
-			setError(msg$1(e));
+			if (alive.current) setError(ctl.signal.aborted ? "The upload was cancelled. Nothing was kept." : msg$1(e));
 		} finally {
-			setBusy("");
+			upload.current = null;
+			if (alive.current) setBusy("");
 		}
 	};
 	const blank = async () => {
+		setError("");
 		setBusy("Making a blank style");
 		try {
-			onDraft((await learn.create()).draft.id);
+			const v = await learn.create();
+			if (alive.current) onDraft(v.draft.id);
 		} catch (e) {
-			setError(msg$1(e));
+			if (alive.current) setError(msg$1(e));
 		} finally {
-			setBusy("");
+			if (alive.current) setBusy("");
 		}
 	};
 	const drop = (e) => {
 		e.preventDefault();
 		setOver(false);
-		upload(e.dataTransfer.files[0]);
+		send(e.dataTransfer.files[0]);
 	};
 	return /* @__PURE__ */ jsxs("div", {
 		className: "learn-drop",
@@ -5080,6 +5127,7 @@ function LearnDrop({ onBack, onDraft }) {
 			children: /* @__PURE__ */ jsx(Button, {
 				kind: "quiet",
 				icon: "back",
+				disabled: !!busy,
 				onClick: onBack,
 				children: "Home"
 			})
@@ -5087,9 +5135,10 @@ function LearnDrop({ onBack, onDraft }) {
 			as: "section",
 			className: `drop${over ? " over" : ""}`,
 			"aria-label": "Drop a video",
+			"aria-busy": !!busy,
 			onDragOver: (e) => {
 				e.preventDefault();
-				setOver(true);
+				if (!busy) setOver(true);
 			},
 			onDragLeave: () => setOver(false),
 			onDrop: drop,
@@ -5099,7 +5148,7 @@ function LearnDrop({ onBack, onDraft }) {
 					className: "h1",
 					children: "Learn a style from a video"
 				}),
-				/* @__PURE__ */ jsx("p", { children: "Drop a video you like. Motioncut measures its colours, type and pace, and builds a style you can tune." }),
+				/* @__PURE__ */ jsx("p", { children: "Drop a video you like. Motioncut measures its colours and pace, sets them in a draft style, and you tune the rest." }),
 				/* @__PURE__ */ jsxs("div", {
 					className: "row",
 					children: [/* @__PURE__ */ jsx(Button, {
@@ -5125,12 +5174,23 @@ function LearnDrop({ onBack, onDraft }) {
 					className: "sr",
 					tabIndex: -1,
 					"aria-hidden": "true",
-					onChange: (e) => void upload(e.target.files?.[0])
+					onChange: (e) => {
+						const f = e.target.files?.[0];
+						e.target.value = "";
+						send(f);
+					}
 				}),
-				busy && /* @__PURE__ */ jsx("p", {
-					className: "status-line",
-					role: "status",
-					children: busy
+				busy && /* @__PURE__ */ jsxs("div", {
+					className: "row",
+					children: [/* @__PURE__ */ jsx("p", {
+						className: "status-line",
+						role: "status",
+						children: busy
+					}), upload.current && /* @__PURE__ */ jsx(Button, {
+						kind: "quiet",
+						onClick: () => upload.current?.abort(),
+						children: "Cancel"
+					})]
 				}),
 				/* @__PURE__ */ jsx(StatusLine, {
 					text: error,
@@ -5152,13 +5212,23 @@ function LearnDraft({ id, theme, onBack, onSaved }) {
 	const [pick, setPick] = useState(0);
 	const [side, setSide] = useState("stills");
 	const [saving, setSaving] = useState(false);
+	const [sending, setSending] = useState(false);
+	const [saveError, setSaveError] = useState("");
 	const [name, setName] = useState("");
 	const [keep, setKeep] = useState(false);
+	const [starting, setStarting] = useState(false);
 	const openChat = useOpenDraftChat(learn.setChat);
 	const fail = (e) => setStatus({
 		text: msg$1(e),
 		problem: true
 	});
+	useEffect(() => {
+		openDraft.set(id);
+	}, [id]);
+	const leave = () => {
+		openDraft.set("");
+		onBack();
+	};
 	const reload = useCallback(async () => {
 		try {
 			const v = await learn.read(id);
@@ -5227,7 +5297,7 @@ function LearnDraft({ id, theme, onBack, onSaved }) {
 			problem: true
 		}), /* @__PURE__ */ jsx(Button, {
 			icon: "back",
-			onClick: onBack,
+			onClick: leave,
 			children: "Back to Home"
 		})]
 	});
@@ -5236,6 +5306,7 @@ function LearnDraft({ id, theme, onBack, onSaved }) {
 	const a = view.analysis;
 	const measuring = running(view.analyzeJob);
 	const comparing = running(view.compareJob);
+	const job = measuring ? view.analyzeJob : comparing ? view.compareJob : null;
 	const stills = view.stills;
 	const still = stills[Math.min(pick, Math.max(0, stills.length - 1))];
 	const pairs = view.compare.filter((n) => n.startsWith("pair-"));
@@ -5243,13 +5314,48 @@ function LearnDraft({ id, theme, onBack, onSaved }) {
 	const family = tokens.type?.display?.family ?? "";
 	const measured = swatches(a?.palette);
 	const failed = view.analyzeJob?.state === "failed" ? view.analyzeJob.message || "Measuring failed." : "";
+	const cancelled = view.analyzeJob?.state === "cancelled";
+	const unmeasured = d.hasVideo && !measuring && !a;
+	const setCount = d.hasVideo ? tokens.measured?.length ?? 0 : 0;
+	const title = (tokens.name && tokens.name !== styleName(d.from) ? tokens.name : "") || d.title || "New style";
+	const linked = !!d.chat?.slotKey;
+	const saveBlock = measuring ? "Wait for measuring to finish, or cancel it." : comparing ? "Wait for Compare to finish." : "";
+	const measure = () => {
+		setStarting(true);
+		learn.analyze(id).then(() => reload(), fail).finally(() => setStarting(false));
+	};
+	const cancel = () => {
+		if (job) editor.cancel(id, job.id).then(() => reload(), fail);
+	};
+	const chat = () => {
+		openChat(id, d.chat?.slotKey, d.title || "Learn a style").then(() => {
+			if (!linked) setStatus({
+				text: "A new stylist chat opened with this draft named in it. It is not linked to this page, so this button starts a new chat each time.",
+				problem: false
+			});
+		}, fail);
+	};
+	const openSave = () => {
+		setName(title === "New style" ? "" : title);
+		setSaveError("");
+		setSaving(true);
+	};
+	const closeSave = () => {
+		if (!sending) setSaving(false);
+	};
 	const save = async () => {
+		if (sending) return;
+		setSending(true);
+		setSaveError("");
 		try {
 			const s = await learn.save(id, name.trim(), keep);
+			openDraft.set("");
 			setSaving(false);
 			onSaved(s.style.name);
 		} catch (e) {
-			fail(e);
+			setSaveError(msg$1(e));
+		} finally {
+			setSending(false);
 		}
 	};
 	return /* @__PURE__ */ jsxs("div", {
@@ -5262,54 +5368,61 @@ function LearnDraft({ id, theme, onBack, onSaved }) {
 						kind: "quiet",
 						icon: "back",
 						"aria-label": "Back to Home",
-						onClick: onBack
+						onClick: leave
 					}),
 					/* @__PURE__ */ jsx("h2", {
 						className: "title trunc",
-						children: tokens.name && tokens.name !== styleName(d.from) ? tokens.name : d.title || "New style"
+						children: title
 					}),
-					d.from && /* @__PURE__ */ jsxs("span", {
+					/* @__PURE__ */ jsxs("span", {
 						className: "chip",
+						children: [/* @__PURE__ */ jsx("i", { style: { background: palette.accent } }), d.hasVideo ? setCount ? "Measured from your video" : "From your video" : `Starts from ${styleName(d.from) || "a built-in style"}`]
+					}),
+					/* @__PURE__ */ jsxs("div", {
+						className: "learn-acts",
 						children: [
-							/* @__PURE__ */ jsx("i", { style: { background: palette.accent } }),
-							"From ",
-							styleName(d.from)
+							/* @__PURE__ */ jsx(Button, {
+								icon: "chat",
+								title: linked ? void 0 : "Not linked yet: opens a new chat each time",
+								onClick: chat,
+								children: linked ? "Open chat" : "New chat"
+							}),
+							d.hasVideo && /* @__PURE__ */ jsx(Button, {
+								disabled: comparing || measuring,
+								onClick: () => learn.compare(id).then(() => reload(), fail),
+								children: comparing ? "Comparing" : "Compare"
+							}),
+							/* @__PURE__ */ jsx(Button, {
+								kind: "primary",
+								disabled: !!saveBlock,
+								title: saveBlock || void 0,
+								onClick: openSave,
+								children: "Save style"
+							})
 						]
-					}),
-					/* @__PURE__ */ jsx("span", { className: "grow" }),
-					/* @__PURE__ */ jsx(Button, {
-						icon: "chat",
-						onClick: () => openChat(id, d.chat?.slotKey, d.title || "Learn a style").catch(fail),
-						children: "Open chat"
-					}),
-					d.hasVideo && /* @__PURE__ */ jsx(Button, {
-						disabled: comparing || measuring,
-						onClick: () => learn.compare(id).then(() => reload(), fail),
-						children: comparing ? "Comparing" : "Compare"
-					}),
-					/* @__PURE__ */ jsx(Button, {
-						kind: "primary",
-						disabled: measuring,
-						onClick: () => {
-							setName(tokens.name && tokens.name !== styleName(d.from) ? tokens.name : "");
-							setSaving(true);
-						},
-						children: "Save style"
 					})
 				]
 			}),
-			(measuring || comparing) && /* @__PURE__ */ jsxs(Panel, {
+			job && /* @__PURE__ */ jsxs(Panel, {
 				className: "learn-job",
 				role: "status",
 				children: [/* @__PURE__ */ jsxs("div", {
 					className: "row",
-					children: [/* @__PURE__ */ jsx("b", { children: measuring ? "Measuring your video" : "Taking stills side by side" }), /* @__PURE__ */ jsx("span", {
-						className: "faint small grow trunc",
-						children: (measuring ? view.analyzeJob : view.compareJob)?.message
-					})]
+					children: [
+						/* @__PURE__ */ jsx("b", { children: measuring ? "Measuring your video" : "Taking stills side by side" }),
+						/* @__PURE__ */ jsx("span", {
+							className: "faint small grow trunc",
+							children: job.message
+						}),
+						/* @__PURE__ */ jsx(Button, {
+							kind: "quiet",
+							onClick: cancel,
+							children: "Cancel"
+						})
+					]
 				}), /* @__PURE__ */ jsx(Progress, {
 					anim: true,
-					value: (measuring ? view.analyzeJob : view.compareJob)?.progress ?? .05,
+					value: job.progress ?? .05,
 					label: "Progress"
 				})]
 			}),
@@ -5325,11 +5438,18 @@ function LearnDraft({ id, theme, onBack, onSaved }) {
 					onClick: () => setStatus(null)
 				})]
 			}),
-			/* @__PURE__ */ jsx(StatusLine, {
-				text: failed,
-				problem: true
+			(failed || cancelled || unmeasured) && !measuring && /* @__PURE__ */ jsxs("div", {
+				className: "ed-status",
+				children: [/* @__PURE__ */ jsx(StatusLine, {
+					text: failed || (cancelled ? "Measuring was cancelled." : "This video has not been measured yet."),
+					problem: !!failed
+				}), /* @__PURE__ */ jsx(Button, {
+					disabled: starting,
+					onClick: measure,
+					children: a ? "Measure again" : "Measure"
+				})]
 			}),
-			/* @__PURE__ */ jsxs(Panel, {
+			d.hasVideo ? /* @__PURE__ */ jsxs(Panel, {
 				as: "section",
 				className: "ref",
 				"aria-label": "Your video",
@@ -5386,7 +5506,7 @@ function LearnDraft({ id, theme, onBack, onSaved }) {
 						className: "ref-empty",
 						children: [/* @__PURE__ */ jsx(Px, { mode: "mark" }), /* @__PURE__ */ jsx("p", {
 							className: "small muted",
-							children: measuring ? "Stills show up here once they are taken." : d.hasVideo ? "No stills yet." : "This style has no video. Tune it by hand or in chat."
+							children: measuring ? "Stills show up here once they are taken." : "No stills yet."
 						})]
 					}),
 					a && /* @__PURE__ */ jsxs("dl", {
@@ -5407,6 +5527,58 @@ function LearnDraft({ id, theme, onBack, onSaved }) {
 								})]
 							})
 						]
+					})
+				]
+			}) : /* @__PURE__ */ jsxs(Panel, {
+				as: "section",
+				className: "ref ref-blank",
+				"aria-label": "Starting point",
+				children: [
+					/* @__PURE__ */ jsx("div", {
+						className: "pane-head",
+						children: /* @__PURE__ */ jsx("h3", {
+							className: "label",
+							children: "Starting point"
+						})
+					}),
+					/* @__PURE__ */ jsxs("p", {
+						className: "small",
+						children: [
+							"A copy of ",
+							/* @__PURE__ */ jsx("b", { children: styleName(d.from) || "a built-in style" }),
+							", with no video behind it. Change its colours, type and motion in the token editor, or describe the look to the stylist in chat."
+						]
+					}),
+					/* @__PURE__ */ jsx("ul", {
+						className: "pal-list",
+						"aria-label": "Colours now",
+						children: COLOR_ROLES.map((r) => /* @__PURE__ */ jsxs("li", { children: [
+							/* @__PURE__ */ jsx("i", { style: { background: palette[r.key] } }),
+							/* @__PURE__ */ jsx("span", { children: r.label }),
+							/* @__PURE__ */ jsx("span", {
+								className: "mono faint",
+								children: palette[r.key]
+							})
+						] }, r.key))
+					}),
+					/* @__PURE__ */ jsxs("dl", {
+						className: "facts",
+						children: [
+							/* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("dt", { children: "Titles" }), /* @__PURE__ */ jsx("dd", {
+								className: "trunc",
+								children: family || "-"
+							})] }),
+							/* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("dt", { children: "Body" }), /* @__PURE__ */ jsx("dd", {
+								className: "trunc",
+								children: tokens.type?.body?.family ?? "-"
+							})] }),
+							/* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("dt", { children: "Shot length" }), /* @__PURE__ */ jsxs("dd", { children: [tokens.motion?.shot_len ?? "-", " s"] })] }),
+							/* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("dt", { children: "Energy" }), /* @__PURE__ */ jsx("dd", { children: Math.round((tokens.motion?.energy ?? 0) * 100) })] })
+						]
+					}),
+					/* @__PURE__ */ jsx("p", {
+						className: "faint micro",
+						children: "To learn from a video instead, go back to Home and pick Learn a style."
 					})
 				]
 			}),
@@ -5479,17 +5651,24 @@ function LearnDraft({ id, theme, onBack, onSaved }) {
 						const v = s.read(tokens);
 						return /* @__PURE__ */ jsxs("div", {
 							className: "slide",
-							children: [/* @__PURE__ */ jsx(Slider, {
-								label: s.label,
-								min: s.min,
-								max: s.max,
-								step: s.step,
-								value: v,
-								onChange: (x) => change(sliderPatch(k, x))
-							}), /* @__PURE__ */ jsxs("span", {
-								className: "v mono",
-								children: [k === "energy" ? Math.round(v * 100) : v, s.unit && ` ${s.unit}`]
-							})]
+							children: [
+								/* @__PURE__ */ jsx(Slider, {
+									label: s.label,
+									min: s.min,
+									max: s.max,
+									step: s.step,
+									value: v,
+									onChange: (x) => change(sliderPatch(k, x))
+								}),
+								/* @__PURE__ */ jsxs("span", {
+									className: "v mono",
+									children: [k === "energy" ? Math.round(v * 100) : v, s.unit && ` ${s.unit}`]
+								}),
+								s.hint && /* @__PURE__ */ jsx("p", {
+									className: "faint micro slide-note",
+									children: s.hint
+								})
+							]
 						}, k);
 					}),
 					eases.length > 0 && /* @__PURE__ */ jsx(Select, {
@@ -5504,43 +5683,68 @@ function LearnDraft({ id, theme, onBack, onSaved }) {
 							label: e
 						}))]
 					}),
-					tokens.measured && tokens.measured.length > 0 && /* @__PURE__ */ jsxs("p", {
+					setCount > 0 && /* @__PURE__ */ jsxs("p", {
 						className: "faint micro",
-						children: [tokens.measured.length, " values were measured from your video. The rest were chosen."]
+						children: [
+							setCount,
+							" values were set from your video (",
+							(tokens.measured ?? []).map((m) => MEASURED[m] ?? m).join(", "),
+							"). The rest are chosen; change any of them."
+						]
 					})
 				]
 			}),
-			/* @__PURE__ */ jsxs(Dialog, {
+			/* @__PURE__ */ jsx(Dialog, {
 				open: saving,
 				title: "Save this style",
 				theme,
-				onClose: () => setSaving(false),
+				onClose: closeSave,
 				footer: /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx(Button, {
-					onClick: () => setSaving(false),
+					onClick: closeSave,
+					disabled: sending,
 					children: "Cancel"
 				}), /* @__PURE__ */ jsx(Button, {
 					kind: "primary",
-					disabled: name.trim().length < 2,
+					disabled: sending || name.trim().length < 2 || !!saveBlock,
 					onClick: () => void save(),
-					children: "Save"
+					children: sending ? "Saving…" : "Save"
 				})] }),
-				children: [/* @__PURE__ */ jsx(Field, {
-					label: "Name",
-					value: name,
-					maxLength: 40,
-					placeholder: "My launch style",
-					onChange: (e) => setName(e.target.value)
-				}), d.hasVideo && /* @__PURE__ */ jsxs("label", {
-					className: "check",
-					children: [/* @__PURE__ */ jsx("input", {
-						type: "checkbox",
-						checked: keep,
-						onChange: (e) => setKeep(e.target.checked)
-					}), /* @__PURE__ */ jsxs("span", { children: ["Keep my video with the style", /* @__PURE__ */ jsx("small", {
-						className: "faint",
-						children: "Off: only 6 small stills are kept. The video is deleted."
-					})] })]
-				})]
+				children: /* @__PURE__ */ jsxs("form", {
+					className: "save-form",
+					onSubmit: (e) => {
+						e.preventDefault();
+						if (name.trim().length >= 2 && !saveBlock) save();
+					},
+					children: [
+						/* @__PURE__ */ jsx(Field, {
+							label: "Name",
+							value: name,
+							maxLength: 40,
+							placeholder: "Name it by its look, like Night Ink",
+							disabled: sending,
+							onChange: (e) => {
+								setName(e.target.value);
+								setSaveError("");
+							}
+						}),
+						d.hasVideo && /* @__PURE__ */ jsxs("label", {
+							className: "check",
+							children: [/* @__PURE__ */ jsx("input", {
+								type: "checkbox",
+								checked: keep,
+								disabled: sending,
+								onChange: (e) => setKeep(e.target.checked)
+							}), /* @__PURE__ */ jsxs("span", { children: ["Keep my video with the style", /* @__PURE__ */ jsx("small", {
+								className: "faint",
+								children: "On: it moves into the saved style's folder on this Mac and is deleted with the style. Off: it is deleted now; 6 small stills stay."
+							})] })]
+						}),
+						/* @__PURE__ */ jsx(StatusLine, {
+							text: saveError || saveBlock,
+							problem: true
+						})
+					]
+				})
 			})
 		]
 	});
@@ -5821,14 +6025,50 @@ function Art({ art }) {
 				})
 			]
 		});
-		default: return /* @__PURE__ */ jsx("div", {
-			className: "art",
-			style: { background: "#FBFAF6" }
-		});
+		default: return /* @__PURE__ */ jsx("div", { className: "art art-blank" });
 	}
 }
+/** A saved style's stand-in drawn from its own colours: background, a card with a title and lines, an accent. */
+function PaletteArt({ palette }) {
+	const { bg, surface = bg, text, accent } = palette;
+	return /* @__PURE__ */ jsx("div", {
+		className: "art art-pal",
+		style: { background: bg },
+		children: /* @__PURE__ */ jsxs("div", {
+			className: "card",
+			style: { background: surface },
+			children: [
+				/* @__PURE__ */ jsx("i", { style: {
+					background: text,
+					width: "58%",
+					height: "14%"
+				} }),
+				/* @__PURE__ */ jsx("i", { style: {
+					background: text,
+					width: "76%",
+					opacity: .55
+				} }),
+				/* @__PURE__ */ jsx("i", { style: {
+					background: text,
+					width: "52%",
+					opacity: .55
+				} }),
+				/* @__PURE__ */ jsx("i", {
+					className: "mv",
+					style: {
+						background: accent,
+						width: "26%",
+						height: "12%",
+						marginTop: "auto"
+					}
+				})
+			]
+		})
+	});
+}
 /** A style card's stand-in when the style has no rendered sample yet. */
-function StyleArt({ art }) {
+function StyleArt({ art, palette }) {
+	if (!art && palette?.bg) return /* @__PURE__ */ jsx(PaletteArt, { palette });
 	return /* @__PURE__ */ jsx(Art, { art });
 }
 // src/pages/Setup.tsx
@@ -6087,15 +6327,18 @@ var STARTS = [
 ];
 function Poster({ p }) {
 	const [w, h] = p.ratio.split(":").map(Number);
+	const [failed, setFailed] = useState(false);
 	return /* @__PURE__ */ jsx("div", {
 		className: "ratio-frame",
 		style: {
 			aspectRatio: `${w}/${h}`,
 			fontSize: w >= h ? 11 : 9
 		},
-		children: p.poster ? /* @__PURE__ */ jsx("img", {
+		children: p.poster && !failed ? /* @__PURE__ */ jsx("img", {
 			src: p.poster,
 			alt: "",
+			loading: "lazy",
+			onError: () => setFailed(true),
 			style: {
 				width: "100%",
 				height: "100%",
@@ -6132,41 +6375,106 @@ function SampleLoop({ src, poster }) {
 		onMouseLeave: hover ? (e) => e.currentTarget.pause() : void 0
 	});
 }
-function StyleTile({ s, onDuplicate }) {
+var kindOf = (s) => s.builtIn ? "Built-in" : s.source === "custom" ? "Custom" : "Learned";
+/** The sample loop, else the poster still, else a stand-in (a built-in's art or the style's own colours). */
+function StyleFace({ s }) {
+	const [failed, setFailed] = useState(false);
+	if (s.sample) return /* @__PURE__ */ jsx(SampleLoop, {
+		src: s.sample,
+		poster: s.poster
+	});
+	if (s.poster && !failed) return /* @__PURE__ */ jsx("img", {
+		src: s.poster,
+		alt: "",
+		loading: "lazy",
+		onError: () => setFailed(true)
+	});
+	return /* @__PURE__ */ jsx(StyleArt, {
+		art: s.art,
+		palette: s.palette
+	});
+}
+function StyleTile({ s, busy, onDuplicate, onDelete }) {
+	const items = [{
+		label: "Duplicate and tune",
+		onSelect: () => {
+			if (!busy) onDuplicate();
+		}
+	}];
+	if (!s.builtIn) items.push({
+		label: "Delete",
+		onSelect: onDelete
+	});
 	return /* @__PURE__ */ jsxs("article", {
 		className: "style",
 		tabIndex: 0,
-		"aria-label": `${s.name}, ${s.builtIn ? "built-in" : "learned"} style`,
+		"aria-label": `${s.name}, ${kindOf(s).toLowerCase()} style`,
 		children: [
 			/* @__PURE__ */ jsx("div", {
 				className: "style-menu",
 				children: /* @__PURE__ */ jsx(Menu, {
 					label: `${s.name} actions`,
-					items: [{
-						label: "Duplicate and tune",
-						onSelect: onDuplicate
-					}]
+					items
 				})
 			}),
 			/* @__PURE__ */ jsx("div", {
 				className: "sample",
-				children: s.sample ? /* @__PURE__ */ jsx(SampleLoop, {
-					src: s.sample,
-					poster: s.poster
-				}) : /* @__PURE__ */ jsx(StyleArt, { art: s.art })
+				children: /* @__PURE__ */ jsx(StyleFace, { s })
 			}),
 			/* @__PURE__ */ jsxs("div", {
 				className: "n",
-				children: [s.name, /* @__PURE__ */ jsx("small", { children: s.builtIn ? "Built-in" : "Learned" })]
+				children: [s.name, /* @__PURE__ */ jsx("small", { children: kindOf(s) })]
 			})
 		]
 	});
 }
-function Home({ onOpen, onSettings, onLearn }) {
+/** One unsaved draft: open it again, or discard it. */
+function DraftTile({ d, onOpen, onDiscard }) {
+	return /* @__PURE__ */ jsxs("div", {
+		className: "style draft-tile",
+		children: [/* @__PURE__ */ jsx("div", {
+			className: "style-menu",
+			children: /* @__PURE__ */ jsx(Menu, {
+				label: `${d.title} actions`,
+				items: [{
+					label: "Discard",
+					onSelect: onDiscard
+				}]
+			})
+		}), /* @__PURE__ */ jsxs("button", {
+			type: "button",
+			className: "draft-open",
+			onClick: onOpen,
+			"aria-label": `Resume ${d.title}`,
+			children: [/* @__PURE__ */ jsx("div", {
+				className: "sample",
+				children: d.palette.bg ? /* @__PURE__ */ jsx(PaletteArt, { palette: d.palette }) : /* @__PURE__ */ jsx(Art, {})
+			}), /* @__PURE__ */ jsxs("div", {
+				className: "n",
+				children: [/* @__PURE__ */ jsx("span", {
+					className: "trunc",
+					children: d.title
+				}), /* @__PURE__ */ jsx("small", { children: d.measuring ? "Measuring" : d.hasVideo ? "From a video" : "Unsaved" })]
+			})]
+		})]
+	});
+}
+/** Reopen the draft that was open when Motioncut was left, once per page load. */
+var reopened = false;
+function Home({ onOpen, onSettings, onLearn, theme }) {
 	const [list, setList] = useState(null);
 	const [styleList, setStyleList] = useState([]);
+	const [drafts, setDrafts] = useState([]);
+	const [styleBusy, setStyleBusy] = useState(false);
+	const [styleError, setStyleError] = useState("");
+	const [styleDone, setStyleDone] = useState("");
+	const [doomedStyle, setDoomedStyle] = useState(null);
+	const [doomedDraft, setDoomedDraft] = useState(null);
 	const [demo, setDemo] = useState(false);
 	const [error, setError] = useState("");
+	const [done, setDone] = useState("");
+	const [doomed, setDoomed] = useState(null);
+	const [deleting, setDeleting] = useState(false);
 	const start = useStartChat();
 	useEffect(() => {
 		let alive = true;
@@ -6182,6 +6490,17 @@ function Home({ onOpen, onSettings, onLearn }) {
 			}
 		});
 		styles.list().then((a) => alive && setStyleList(a.data), () => void 0);
+		learn.drafts().then((list) => {
+			if (!alive) return;
+			setDrafts(list);
+			const last = openDraft.get();
+			if (last && !list.some((x) => x.id === last)) openDraft.set("");
+			if (last && !reopened && list.some((x) => x.id === last)) {
+				reopened = true;
+				onLearn(last);
+			}
+			reopened = true;
+		}, () => void 0);
 		return () => {
 			alive = false;
 		};
@@ -6190,9 +6509,74 @@ function Home({ onOpen, onSettings, onLearn }) {
 		if (mode === "style") return onLearn();
 		start(mode, title).catch((e) => setError(e.message));
 	};
+	const closeDelete = () => {
+		if (!deleting) setDoomed(null);
+	};
+	const remove = () => {
+		if (!doomed) return;
+		const p = doomed;
+		setDeleting(true);
+		projects.remove(p.id).then((r) => {
+			setList((l) => l && l.filter((x) => x.id !== p.id));
+			setError("");
+			setDone(`Deleted “${p.title}”. Its folder stays in Motioncut's deleted-projects folder for ${r.days} days.`);
+		}, (e) => {
+			setDone("");
+			setError(e.message);
+		}).finally(() => {
+			setDeleting(false);
+			setDoomed(null);
+		});
+	};
 	/** New style (no base) or Duplicate (a base style): a draft, then its screen. */
 	const draft = (from, title) => {
-		learn.create(from, title).then((v) => onLearn(v.draft.id), (e) => setError(e.message));
+		if (styleBusy) return;
+		setStyleBusy(true);
+		setStyleError("");
+		setStyleDone("");
+		learn.create(from, title).then((v) => onLearn(v.draft.id), (e) => {
+			setStyleError(e.message);
+			setStyleBusy(false);
+		});
+	};
+	const closeStyleDelete = () => {
+		if (!styleBusy) {
+			setDoomedStyle(null);
+			setDoomedDraft(null);
+		}
+	};
+	const removeStyle = () => {
+		const s = doomedStyle;
+		if (!s) return;
+		setStyleBusy(true);
+		learn.deleteStyle(s.id).then(() => {
+			setStyleList((l) => l.filter((x) => x.id !== s.id));
+			setStyleError("");
+			setStyleDone(`Deleted the style “${s.name}”.`);
+		}, (e) => {
+			setStyleDone("");
+			setStyleError(e.message);
+		}).finally(() => {
+			setStyleBusy(false);
+			setDoomedStyle(null);
+		});
+	};
+	const discardDraft = () => {
+		const d = doomedDraft;
+		if (!d) return;
+		setStyleBusy(true);
+		learn.discard(d.id).then(() => {
+			setDrafts((l) => l.filter((x) => x.id !== d.id));
+			if (openDraft.get() === d.id) openDraft.set("");
+			setStyleError("");
+			setStyleDone(`Discarded the draft “${d.title}”.`);
+		}, (e) => {
+			setStyleDone("");
+			setStyleError(e.message);
+		}).finally(() => {
+			setStyleBusy(false);
+			setDoomedDraft(null);
+		});
 	};
 	return /* @__PURE__ */ jsxs(Fragment, { children: [
 		/* @__PURE__ */ jsx(SetupCard, { onSettings }),
@@ -6249,6 +6633,7 @@ function Home({ onOpen, onSettings, onLearn }) {
 			text: error,
 			problem: true
 		}),
+		/* @__PURE__ */ jsx(StatusLine, { text: done }),
 		/* @__PURE__ */ jsxs("div", {
 			className: "sec-head",
 			children: [
@@ -6289,19 +6674,31 @@ function Home({ onOpen, onSettings, onLearn }) {
 			})
 		}) : /* @__PURE__ */ jsx("div", {
 			className: "grid-proj",
-			children: list.map((p) => /* @__PURE__ */ jsx(Card, {
-				onOpen: () => onOpen(p.id),
-				poster: /* @__PURE__ */ jsx(Poster, { p }),
-				title: p.title,
-				meta: /* @__PURE__ */ jsxs(Fragment, { children: [
-					/* @__PURE__ */ jsx("span", {
-						className: "mono",
-						children: clock(p.length)
-					}),
-					/* @__PURE__ */ jsx("span", { children: p.ratio }),
-					/* @__PURE__ */ jsx("span", { children: p.style })
-				] }),
-				foot: p.lastRender
+			children: list.map((p) => /* @__PURE__ */ jsxs("div", {
+				className: "proj-wrap",
+				children: [/* @__PURE__ */ jsx(Card, {
+					onOpen: () => onOpen(p.id),
+					poster: /* @__PURE__ */ jsx(Poster, { p }),
+					title: p.title,
+					meta: /* @__PURE__ */ jsxs(Fragment, { children: [
+						/* @__PURE__ */ jsx("span", {
+							className: "mono",
+							children: clock(p.length)
+						}),
+						/* @__PURE__ */ jsx("span", { children: p.ratio }),
+						/* @__PURE__ */ jsx("span", { children: p.style })
+					] }),
+					foot: p.lastRender
+				}), (!demo || isHarness()) && /* @__PURE__ */ jsx("div", {
+					className: "proj-menu",
+					children: /* @__PURE__ */ jsx(Menu, {
+						label: `${p.title} actions`,
+						items: [{
+							label: "Delete",
+							onSelect: () => setDoomed(p)
+						}]
+					})
+				})]
 			}, p.id))
 		}),
 		/* @__PURE__ */ jsxs("div", {
@@ -6317,22 +6714,113 @@ function Home({ onOpen, onSettings, onLearn }) {
 				}),
 				/* @__PURE__ */ jsx(Button, {
 					icon: "plus",
+					disabled: styleBusy,
 					onClick: () => draft(),
 					children: "New style"
 				})
 			]
 		}),
+		/* @__PURE__ */ jsx(StatusLine, {
+			text: styleError,
+			problem: true
+		}),
+		/* @__PURE__ */ jsx(StatusLine, { text: styleDone }),
+		drafts.length > 0 && /* @__PURE__ */ jsxs("section", {
+			className: "drafts",
+			"aria-labelledby": "mc-drafts-title",
+			children: [/* @__PURE__ */ jsx("h3", {
+				className: "label",
+				id: "mc-drafts-title",
+				children: "Style drafts, not saved yet"
+			}), /* @__PURE__ */ jsx("div", {
+				className: "grid-style",
+				children: drafts.map((d) => /* @__PURE__ */ jsx(DraftTile, {
+					d,
+					onOpen: () => onLearn(d.id),
+					onDiscard: () => setDoomedDraft(d)
+				}, d.id))
+			})]
+		}),
 		/* @__PURE__ */ jsx("div", {
 			className: "grid-style",
 			children: styleList.map((s) => /* @__PURE__ */ jsx(StyleTile, {
 				s,
-				onDuplicate: () => draft(s.id, `${s.name} copy`)
+				busy: styleBusy,
+				onDuplicate: () => draft(s.id, `${s.name} copy`),
+				onDelete: () => setDoomedStyle(s)
 			}, s.id))
+		}),
+		/* @__PURE__ */ jsx(Dialog, {
+			open: doomed !== null,
+			title: `Delete “${doomed?.title ?? ""}”?`,
+			theme,
+			onClose: closeDelete,
+			footer: /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx(Button, {
+				onClick: closeDelete,
+				disabled: deleting,
+				children: "Cancel"
+			}), /* @__PURE__ */ jsx(Button, {
+				kind: "primary",
+				onClick: remove,
+				disabled: deleting,
+				children: deleting ? "Deleting…" : "Delete"
+			})] }),
+			children: /* @__PURE__ */ jsx("p", {
+				className: "muted",
+				children: "It leaves your projects now. Its folder, renders included, is kept for 30 days in Motioncut's deleted-projects folder, then cleared. Its chat stays."
+			})
+		}),
+		/* @__PURE__ */ jsx(Dialog, {
+			open: doomedStyle !== null,
+			title: `Delete the style “${doomedStyle?.name ?? ""}”?`,
+			theme,
+			onClose: closeStyleDelete,
+			footer: /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx(Button, {
+				onClick: closeStyleDelete,
+				disabled: styleBusy,
+				children: "Cancel"
+			}), /* @__PURE__ */ jsx(Button, {
+				kind: "primary",
+				onClick: removeStyle,
+				disabled: styleBusy,
+				children: styleBusy ? "Deleting…" : "Delete"
+			})] }),
+			children: /* @__PURE__ */ jsx("p", {
+				className: "muted",
+				children: "It is deleted from this Mac now, with its stills and any video kept with it. This cannot be undone. Videos already made in it keep their look."
+			})
+		}),
+		/* @__PURE__ */ jsx(Dialog, {
+			open: doomedDraft !== null,
+			title: `Discard “${doomedDraft?.title ?? ""}”?`,
+			theme,
+			onClose: closeStyleDelete,
+			footer: /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx(Button, {
+				onClick: closeStyleDelete,
+				disabled: styleBusy,
+				children: "Keep it"
+			}), /* @__PURE__ */ jsx(Button, {
+				kind: "primary",
+				onClick: discardDraft,
+				disabled: styleBusy,
+				children: styleBusy ? "Discarding…" : "Discard"
+			})] }),
+			children: /* @__PURE__ */ jsx("p", {
+				className: "muted",
+				children: doomedDraft?.hasVideo ? "The draft and the copy of its video are deleted from this Mac now. This cannot be undone. The video file you dropped is not touched." : "The draft is deleted from this Mac now. This cannot be undone."
+			})
 		})
 	] });
 }
 // src/pages/Settings.tsx
 var msg = (e) => e instanceof Error ? e.message : String(e);
+/** Local voice ids are like `af_heart`: accent letter, gender letter, name. */
+function voiceLabel(v) {
+	if (v.name && v.name !== v.id) return v.name;
+	const m = /^([ab])([fm])_([a-z]+)$/i.exec(v.id);
+	if (!m) return v.name || v.id;
+	return `${m[3][0].toUpperCase() + m[3].slice(1)} · ${m[1].toLowerCase() === "a" ? "US" : "UK"} ${m[2].toLowerCase() === "f" ? "female" : "male"}`;
+}
 var NARRATION = [
 	{
 		value: "local",
@@ -6394,7 +6882,11 @@ function Settings({ onBack }) {
 	const [keyBusy, setKeyBusy] = useState(false);
 	const [status, setStatus] = useState(null);
 	const [loadError, setLoadError] = useState("");
+	const [confirmRemove, setConfirmRemove] = useState(false);
 	const timer = useRef(null);
+	/** What the backend last confirmed, and changes not sent yet (merged, so none is dropped). */
+	const saved = useRef(null);
+	const pending = useRef({});
 	const fail = (e) => setStatus({
 		text: msg(e),
 		problem: true
@@ -6403,6 +6895,7 @@ function Settings({ onBack }) {
 		voice.read().then((r) => {
 			setRead(r);
 			setConf(r.settings);
+			saved.current = r.settings;
 		}, (e) => setLoadError(msg(e)));
 	}, []);
 	const provider = conf?.narration === "elevenlabs" ? "elevenlabs" : "local";
@@ -6422,22 +6915,46 @@ function Settings({ onBack }) {
 		hasKey,
 		conf?.narration
 	]);
+	const flush = () => {
+		if (timer.current) clearTimeout(timer.current);
+		timer.current = null;
+		const changes = pending.current;
+		pending.current = {};
+		if (!Object.keys(changes).length) return;
+		voice.save(changes).then((a) => {
+			saved.current = a.settings;
+			setConf({
+				...a.settings,
+				...pending.current
+			});
+			setStatus({
+				text: "Saved.",
+				problem: false
+			});
+		}, (e) => {
+			if (saved.current) setConf({
+				...saved.current,
+				...pending.current
+			});
+			fail(e);
+		});
+	};
 	const save = (changes, wait = 0) => {
 		setConf((c) => c ? {
 			...c,
 			...changes
 		} : c);
+		pending.current = {
+			...pending.current,
+			...changes
+		};
 		if (timer.current) clearTimeout(timer.current);
-		const go = () => voice.save(changes).then((a) => {
-			setConf(a.settings);
-			setStatus({
-				text: "Saved.",
-				problem: false
-			});
-		}, fail);
-		if (wait) timer.current = setTimeout(go, wait);
-		else go();
+		if (wait) timer.current = setTimeout(flush, wait);
+		else flush();
 	};
+	const flushRef = useRef(flush);
+	flushRef.current = flush;
+	useEffect(() => () => flushRef.current(), []);
 	const saveKey = async () => {
 		const k = key.trim();
 		if (!k) return;
@@ -6456,10 +6973,10 @@ function Settings({ onBack }) {
 				text: "Key checked and saved.",
 				problem: false
 			});
+			setKey("");
 		} catch (e) {
 			fail(e);
 		} finally {
-			setKey("");
 			setKeyBusy(false);
 		}
 	};
@@ -6497,17 +7014,18 @@ function Settings({ onBack }) {
 			fail(e);
 		} finally {
 			setKeyBusy(false);
+			setConfirmRemove(false);
 		}
 	};
 	const voiceOptions = useMemo(() => {
 		const cur = provider === "elevenlabs" ? conf?.elevenlabsVoice : conf?.localVoice;
 		const list = voices.map((v) => ({
 			value: v.id,
-			label: v.name || v.id
+			label: voiceLabel(v)
 		}));
 		if (cur && !list.some((o) => o.value === cur)) list.unshift({
 			value: cur,
-			label: cur
+			label: voiceLabel({ id: cur })
 		});
 		if (!cur) list.unshift({
 			value: "",
@@ -6664,7 +7182,7 @@ function Settings({ onBack }) {
 					}),
 					/* @__PURE__ */ jsx(Row, {
 						name: "Your music folder",
-						desc: "Optional. A full path; its tracks join the library.",
+						desc: read.musicFolderMissing && conf.musicFolder ? /* @__PURE__ */ jsxs("span", { children: [/* @__PURE__ */ jsx("b", { children: "This folder is not on this Mac right now." }), " Its tracks are skipped until it is back."] }) : "Optional. A full path; its tracks join the library.",
 						children: /* @__PURE__ */ jsx(MusicFolder, {
 							value: conf.musicFolder,
 							onSave: (v) => save({ musicFolder: v })
@@ -6683,18 +7201,35 @@ function Settings({ onBack }) {
 				}), el.hasKey ? /* @__PURE__ */ jsx(Row, {
 					name: "Key saved",
 					desc: account ? `${account.plan} plan · ${account.charsLeft.toLocaleString()} characters left` : "Stored on this Mac. It is never shown again.",
-					children: /* @__PURE__ */ jsxs("div", {
+					children: /* @__PURE__ */ jsx("div", {
 						className: "row",
-						children: [/* @__PURE__ */ jsx(Button, {
+						children: confirmRemove ? /* @__PURE__ */ jsxs(Fragment, { children: [
+							/* @__PURE__ */ jsx("span", {
+								className: "small muted",
+								children: "Remove the key from this Mac?"
+							}),
+							/* @__PURE__ */ jsx(Button, {
+								kind: "primary",
+								disabled: keyBusy,
+								onClick: () => void removeKey(),
+								children: "Remove"
+							}),
+							/* @__PURE__ */ jsx(Button, {
+								kind: "quiet",
+								disabled: keyBusy,
+								onClick: () => setConfirmRemove(false),
+								children: "Keep"
+							})
+						] }) : /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx(Button, {
 							disabled: keyBusy,
 							onClick: () => void testKey(),
 							children: "Test"
 						}), /* @__PURE__ */ jsx(Button, {
 							kind: "quiet",
 							disabled: keyBusy,
-							onClick: () => void removeKey(),
+							onClick: () => setConfirmRemove(true),
 							children: "Remove"
-						})]
+						})] })
 					})
 				}) : /* @__PURE__ */ jsxs("div", {
 					className: "set-row key-row",
@@ -6818,6 +7353,7 @@ function App() {
 				}),
 				saved && view.name === "home" && /* @__PURE__ */ jsx(StatusLine, { text: `Saved “${saved}”. It is in Styles below.` }),
 				view.name === "home" && /* @__PURE__ */ jsx(Home, {
+					theme: mode,
 					onOpen: (id) => setView({
 						name: "editor",
 						id

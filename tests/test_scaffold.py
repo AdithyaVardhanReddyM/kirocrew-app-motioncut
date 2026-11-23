@@ -43,6 +43,20 @@ def test_no_agent_has_a_general_write_tool(app_root: Path) -> None:
         assert "autoApprove" not in json.dumps(agent), rel
 
 
+def test_tool_server_launch_needs_no_path_lookup(app_root: Path) -> None:
+    """Kiro Crew passes an agent file's server command to kiro-cli as written.
+
+    A bare ``python`` is looked up on PATH (missing on stock macOS) and a relative
+    script resolves against the chat's folder, so the server never starts. Only the
+    host placeholders give absolute paths.
+    """
+    for rel in _manifest(app_root)["agents"]:
+        server = json.loads((app_root / rel).read_text(encoding="utf-8"))["mcpServers"]["motioncut"]
+        assert server["command"] == "{UV_BIN}", rel
+        assert "{APP_ROOT}/mcp/server.py" in server["args"], rel
+        assert server["args"][server["args"].index("--data") + 1] == "{APP_DATA}", rel
+
+
 def test_parents_can_reach_the_composer(app_root: Path) -> None:
     for name in ("director", "quick"):
         agent = json.loads((app_root / f"agents/motioncut-{name}.json").read_text(encoding="utf-8"))

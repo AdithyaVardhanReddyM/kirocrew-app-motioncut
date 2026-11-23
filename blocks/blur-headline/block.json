@@ -2,7 +2,7 @@
   "name": "blur-headline",
   "use": "A two-tone headline that sharpens in from a blur word by word, with optional face chips, floating tags and a badge.",
   "prefix": "mcb-blur-headline",
-  "duration": 2.2,
+  "duration": 2.8,
   "params": [
     {
       "id": "lead",

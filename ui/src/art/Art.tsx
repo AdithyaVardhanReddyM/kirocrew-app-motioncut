@@ -81,11 +81,30 @@ export function Art({ art }: { art?: ArtKey }) {
         </div>
       )
     default:
-      return <div className="art" style={{ background: '#FBFAF6' }} />
+      // No still for this one: a quiet frame in the app's own theme, never a white box.
+      return <div className="art art-blank" />
   }
 }
 
+type Palette = Partial<Record<'bg' | 'surface' | 'text' | 'accent', string>>
+
+/** A saved style's stand-in drawn from its own colours: background, a card with a title and lines, an accent. */
+export function PaletteArt({ palette }: { palette: Palette }) {
+  const { bg, surface = bg, text, accent } = palette
+  return (
+    <div className="art art-pal" style={{ background: bg }}>
+      <div className="card" style={{ background: surface }}>
+        <i style={{ background: text, width: '58%', height: '14%' }} />
+        <i style={{ background: text, width: '76%', opacity: 0.55 }} />
+        <i style={{ background: text, width: '52%', opacity: 0.55 }} />
+        <i className="mv" style={{ background: accent, width: '26%', height: '12%', marginTop: 'auto' }} />
+      </div>
+    </div>
+  )
+}
+
 /** A style card's stand-in when the style has no rendered sample yet. */
-export function StyleArt({ art }: { art?: ArtKey }) {
+export function StyleArt({ art, palette }: { art?: ArtKey; palette?: Palette }) {
+  if (!art && palette?.bg) return <PaletteArt palette={palette} />
   return <Art art={art} />
 }

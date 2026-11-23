@@ -89,18 +89,22 @@ export function Dialog({ open, title, onClose, children, footer, theme }: {
   theme: 'light' | 'dark'
 }) {
   const box = useRef<HTMLDivElement>(null)
+  // Callers pass a new onClose each render; keep the latest in a ref so focus moves only on open.
+  const close = useRef(onClose)
+  close.current = onClose
   useEffect(() => {
     if (!open) return
     const before = document.activeElement as HTMLElement | null
-    box.current?.querySelector<HTMLElement>('button, input, select, textarea')?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const first = box.current?.querySelector<HTMLElement>('input, select, textarea') ?? box.current?.querySelector<HTMLElement>('button')
+    first?.focus()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current()
     addEventListener('keydown', onKey)
     return () => { removeEventListener('keydown', onKey); before?.focus?.() }
-  }, [open, onClose])
+  }, [open])
   if (!open) return null
   return createPortal(
-    <div className="mc-layer" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="mc" data-theme={theme} style={{ background: 'transparent', minHeight: 0, flex: 'none' }}>
+    <div className="mc-layer" onMouseDown={(e) => e.target === e.currentTarget && close.current()}>
+      <div className="mc" data-theme={theme}>
         <div ref={box} className="panel dialog" role="dialog" aria-modal="true" aria-label={title}>
           <h2 className="h2">{title}</h2>
           {children}

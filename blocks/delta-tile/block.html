@@ -7,7 +7,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-delta-tile-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
-      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      font-size: max(28px, calc(var(--mc-size-body) * 1px)); -webkit-font-smoothing: antialiased;
       --ground: var(--mc-bg); --ink: var(--mc-text); --pop: var(--mc-text); --sub: color-mix(in srgb, var(--mc-text) 72%, var(--mc-bg));
       --soft: color-mix(in srgb, var(--mc-text) 16%, transparent); background: var(--ground); color: var(--ink); }
     #mcb-delta-tile-stage[data-field=surface] { --ground: var(--mc-surface); --sub: var(--mc-muted); }
@@ -20,7 +20,7 @@
     .mcb-delta-tile-fig { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
       font-variant-numeric: tabular-nums; line-height: 0.92; white-space: nowrap; }
     .mcb-delta-tile-cond { font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
-    .mcb-delta-tile-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: calc(var(--mc-size-caption) * 0.72px); }
+    .mcb-delta-tile-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: max(28px, calc(var(--mc-size-caption) * 0.72px)); }
     .mcb-delta-tile-src { display: none; }
     .mcb-delta-tile-hide { display: none !important; }
     #mcb-delta-tile-stage[data-field=accent] { background: linear-gradient(135deg, color-mix(in srgb, var(--mc-accent) 78%, black), var(--mc-accent) 55%); }
@@ -40,7 +40,7 @@
   </style>
   <div id="root" data-composition-id="mcb-delta-tile" data-width="1920" data-height="1080"
     data-composition-variables='[{"id": "value", "type": "string", "label": "Number it lands on, with its unit", "default": "71%", "maxLength": 12}, {"id": "from", "type": "string", "label": "Number it counts from (optional)", "default": "40", "maxLength": 12}, {"id": "dir", "type": "string", "label": "Arrow: up, down or none", "default": "up", "maxLength": 4}, {"id": "caption", "type": "string", "label": "Caption", "default": "of customers came back for a second order", "maxLength": 80}, {"id": "field", "type": "string", "label": "Field: bg, surface, accent, highlight or text (dark)", "default": "accent", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera push (0-0.2)", "default": 0.03, "min": 0, "max": 0.2}]'>
-    <div id="mcb-delta-tile-stage" class="clip" data-start="0" data-duration="2.4" data-track-index="0">
+    <div id="mcb-delta-tile-stage" class="clip" data-start="0" data-duration="2.7" data-track-index="0">
       <div id="mcb-delta-tile-wedge"></div>
       <div id="mcb-delta-tile-cam">
         <div id="mcb-delta-tile-big" class="mcb-delta-tile-fig"><svg id="mcb-delta-tile-arrow" viewBox="0 0 12 16"><path d="M6 15V2M1 7l5-5 5 5" /></svg><span id="mcb-delta-tile-num"></span></div>
@@ -70,7 +70,7 @@
       const ST = num("mc-stagger", 0.06);
       const D = (d) => d * k;
       const host = document.querySelector('[data-composition-id="' + P + '"]');
-      const DUR = parseFloat(host.getAttribute("data-duration")) || 2.4;
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 2.7;
       const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
       const tall = H > W;
       stage.dataset.tall = tall ? "yes" : "no";

@@ -2,7 +2,7 @@
   "name": "delta-tile",
   "use": "A change as a full-frame tile: an arrow and a number that counts up in the corner, a gradient wedge sweeping across, a caption below.",
   "prefix": "mcb-delta-tile",
-  "duration": 2.4,
+  "duration": 2.7,
   "params": [
     {
       "id": "value",

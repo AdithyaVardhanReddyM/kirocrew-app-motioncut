@@ -8,7 +8,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-kpi-cards-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
-      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      font-size: max(28px, calc(var(--mc-size-body) * 1px)); -webkit-font-smoothing: antialiased;
       --ground: var(--mc-bg); --ink: var(--mc-text); --pop: var(--mc-text); --sub: color-mix(in srgb, var(--mc-text) 72%, var(--mc-bg));
       --soft: color-mix(in srgb, var(--mc-text) 16%, transparent); background: var(--ground); color: var(--ink); }
     #mcb-kpi-cards-stage[data-field=surface] { --ground: var(--mc-surface); --sub: var(--mc-muted); }
@@ -21,7 +21,7 @@
     .mcb-kpi-cards-fig { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
       font-variant-numeric: tabular-nums; line-height: 0.92; white-space: nowrap; }
     .mcb-kpi-cards-cond { font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
-    .mcb-kpi-cards-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: calc(var(--mc-size-caption) * 0.72px); }
+    .mcb-kpi-cards-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: max(28px, calc(var(--mc-size-caption) * 0.72px)); }
     .mcb-kpi-cards-src { display: none; }
     .mcb-kpi-cards-hide { display: none !important; }
     #mcb-kpi-cards-cam { position: absolute; inset: 0; }
@@ -36,9 +36,9 @@
     .mcb-kpi-cards-card.mcb-kpi-cards-tint { --c-bg: color-mix(in srgb, var(--mc-bg) 45%, var(--mc-surface)); --c-pill: var(--mc-text); --c-pillink: var(--mc-surface);
       --c-track: color-mix(in srgb, var(--mc-text) 14%, transparent); }
     .mcb-kpi-cards-top { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; }
-    .mcb-kpi-cards-lab { display: flex; align-items: center; gap: 0.45em; color: var(--c-sub); font-size: 0.72em; }
+    .mcb-kpi-cards-lab { display: flex; align-items: center; gap: 0.45em; color: var(--c-sub); font-size: max(28px, 0.72em); }
     .mcb-kpi-cards-lab::before { content: ""; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--c-mark); }
-    .mcb-kpi-cards-pill { padding: 0.22em 0.6em; border-radius: 999px; background: var(--c-pill); color: var(--c-pillink); font-weight: 700; font-size: 0.72em; white-space: nowrap; }
+    .mcb-kpi-cards-pill { padding: 0.22em 0.6em; border-radius: 999px; background: var(--c-pill); color: var(--c-pillink); font-weight: 700; font-size: max(28px, 0.72em); white-space: nowrap; }
     .mcb-kpi-cards-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.8em; margin-top: 0.45em; }
     .mcb-kpi-cards-val { font-size: 3em; }
     .mcb-kpi-cards-chart { flex: none; width: 38%; height: 2.6em; overflow: visible; }

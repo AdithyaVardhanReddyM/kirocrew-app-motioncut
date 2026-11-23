@@ -38,14 +38,22 @@ def install(key: str, node: Path) -> str:
     for sub in ("home", "config", "cache"):
         (hf_runner.home_dir() / sub).mkdir(parents=True, exist_ok=True)
     env = hf_runner.build_env(hf_runner.Tools(node=node), tmpdir)
-    code, text = procs.run(
-        key,
-        [str(node), str(npm), "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
-        cwd=dest,
-        env=env,
-        writable=(paths.data(),),
-        timeout=900,
-    )
+    try:
+        code, text = procs.run(
+            key,
+            [str(node), str(npm), "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+            cwd=dest,
+            env=env,
+            writable=(paths.data(),),
+            timeout=900,
+        )
+    except procs.TimedOut as exc:
+        raise hf_runner.Refusal(f"npm ci failed: {exc}. Check the network and try again") from None
+    finally:
+        try:
+            procs.delete(tmpdir)  # npm's scratch files; the cache lives under hf/
+        except OSError:
+            pass
     if code != 0:
         raise hf_runner.Refusal(hf_runner.reason(text, "npm ci"))
     version = installed_version()

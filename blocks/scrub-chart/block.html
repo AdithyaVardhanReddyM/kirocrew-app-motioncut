@@ -8,7 +8,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-scrub-chart-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
-      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      font-size: max(28px, calc(var(--mc-size-body) * 1px)); -webkit-font-smoothing: antialiased;
       --ground: var(--mc-bg); --ink: var(--mc-text); --pop: var(--mc-text); --sub: color-mix(in srgb, var(--mc-text) 72%, var(--mc-bg));
       --soft: color-mix(in srgb, var(--mc-text) 16%, transparent); background: var(--ground); color: var(--ink); }
     #mcb-scrub-chart-stage[data-field=surface] { --ground: var(--mc-surface); --sub: var(--mc-muted); }
@@ -21,7 +21,7 @@
     .mcb-scrub-chart-fig { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
       font-variant-numeric: tabular-nums; line-height: 0.92; white-space: nowrap; }
     .mcb-scrub-chart-cond { font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
-    .mcb-scrub-chart-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: calc(var(--mc-size-caption) * 0.72px); }
+    .mcb-scrub-chart-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: max(28px, calc(var(--mc-size-caption) * 0.72px)); }
     .mcb-scrub-chart-src { display: none; }
     .mcb-scrub-chart-hide { display: none !important; }
     #mcb-scrub-chart-cam { position: absolute; inset: 0; perspective: 2400px; }
@@ -30,6 +30,8 @@
       background: color-mix(in srgb, var(--mc-series-4) 38%, var(--mc-surface)); color: var(--mc-text); box-shadow: var(--mc-shadow);
       font-size: calc(var(--mc-size-body) * 1.1px); --sub: var(--mc-muted); --soft: color-mix(in srgb, var(--mc-text) 22%, transparent); }
     #mcb-scrub-chart-stage[data-frame=card][data-tall=yes] #mcb-scrub-chart-box { width: 80%; }
+    /* 9:16 full frame: the chart sits in the band the phone apps leave clear (288-1248 px down). */
+    #mcb-scrub-chart-stage[data-tall=yes]:not([data-frame=card]) #mcb-scrub-chart-box { top: 13%; bottom: 35.2%; left: 11%; right: 17.8%; }
     #mcb-scrub-chart-head { position: absolute; left: calc(var(--mc-margin) * 0.6px); top: calc(var(--mc-margin) * 0.45px); right: calc(var(--mc-margin) * 0.6px); }
     #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-head { left: 7%; right: 7%; top: 6%; }
     #mcb-scrub-chart-title { font-size: calc(var(--mc-size-title) * 0.75px); font-weight: 600; line-height: 1.15; }
@@ -50,7 +52,7 @@
     .mcb-scrub-chart-b.mcb-scrub-chart-on { fill: var(--ink); }
     #mcb-scrub-chart-stage[data-frame=card] .mcb-scrub-chart-b.mcb-scrub-chart-on { fill: var(--mc-text); }
     #mcb-scrub-chart-axis { position: absolute; left: calc(var(--mc-margin) * 0.3px); right: calc(var(--mc-margin) * 0.3px); bottom: calc(var(--mc-margin) * 0.22px);
-      display: flex; justify-content: space-between; font-size: calc(var(--mc-size-caption) * 0.75px); font-weight: 550; color: var(--ink); opacity: 0.75; }
+      display: flex; justify-content: space-between; font-size: max(28px, calc(var(--mc-size-caption) * 0.75px)); font-weight: 550; color: var(--ink); opacity: 0.75; }
     #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-axis { left: 7%; right: 7%; bottom: 27%; font-size: 0.75em; color: var(--sub); opacity: 1; }
     #mcb-scrub-chart-stats { position: absolute; right: calc(var(--mc-margin) * 0.6px); top: calc(var(--mc-margin) * 0.5px); display: flex; gap: 1.6em; }
     #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-stats { left: 7%; right: 7%; top: auto; bottom: 6%; gap: 2.2em; }
@@ -62,7 +64,7 @@
     #mcb-scrub-chart-dot::before { content: ""; position: absolute; left: -0.35em; top: -0.35em; width: 0.7em; height: 0.7em; border-radius: 50%;
       background: var(--mc-surface); border: 0.18em solid var(--mc-text); box-sizing: border-box; }
     #mcb-scrub-chart-tip { position: absolute; left: 0; bottom: 0.7em; transform: translateX(-50%); padding: 0.25em 0.7em; border-radius: 999px; white-space: nowrap;
-      background: var(--mc-text); color: var(--mc-surface); font-weight: 650; font-size: calc(var(--mc-size-caption) * 0.75px); font-variant-numeric: tabular-nums; }
+      background: var(--mc-text); color: var(--mc-surface); font-weight: 650; font-size: max(28px, calc(var(--mc-size-caption) * 0.75px)); font-variant-numeric: tabular-nums; }
     #mcb-scrub-chart-stage[data-field=text]:not([data-frame=card]) #mcb-scrub-chart-tip { background: var(--mc-surface); color: var(--mc-text); }
     #mcb-scrub-chart-cur { position: absolute; left: 0.35em; top: 0.4em; width: 1.3em; height: 1.3em; overflow: visible; }
     #mcb-scrub-chart-cur path { fill: var(--mc-text); stroke: var(--mc-surface); stroke-width: 1.6; stroke-linejoin: round; }

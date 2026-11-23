@@ -163,3 +163,109 @@ def test_style_gallery_routes(ctx) -> None:
     assert ok.status == 200 and str(ok._path).endswith("sample.mp4")  # noqa: SLF001
     for bad in ("../styles", "nope"):
         assert asyncio.run(style_routes.thumb(FakeRequest({"style_id": bad}), ctx)).status == 404
+
+
+# ── blocks as the agents see them ───────────────────────────────────────────
+
+
+def _scratch_project(tmp_path: Path) -> Path:
+    from backend import projects
+
+    data = projects.create(tmp_path / "projects", "Block test", "16:9", STYLE_IDS[0])
+    return tmp_path / "projects" / data["id"]
+
+
+def test_block_list_tells_what_each_param_means() -> None:
+    from backend import blocks
+
+    listed = {b["name"]: b for b in blocks.list_blocks(ROOT)}
+    assert set(listed) == set(BLOCK_NAMES)
+    title = {p["id"]: p for p in listed["title-card"]["params"]}
+    assert title["headline"]["label"] and title["headline"]["maxLength"] > 0
+    drift = {p["id"]: p for p in listed["callout"]["params"]}["drift"]
+    assert drift["min"] == 0 and drift["max"] == 0.2
+    delta = {p["id"]: p for p in listed["delta-tile"]["params"]}
+    assert delta["dir"]["choices"] == ["up", "down", "none"]
+    assert delta["field"]["choices"] == ["bg", "surface", "accent", "highlight", "text"]
+    image = {p["id"]: p for p in listed["callout"]["params"]}["image"]
+    assert image["asset"] is True and "asset_fetch" in image["label"]
+    assert "choices" not in {p["id"]: p for p in listed["line-chart"]["params"]}["data"]
+
+
+def test_image_params_ask_for_asset_paths_not_web_links() -> None:
+    for name in BLOCK_NAMES:
+        meta = json.loads((BLOCKS / name / "block.json").read_text(encoding="utf-8"))
+        html = (BLOCKS / name / "block.html").read_text(encoding="utf-8")
+        for p in meta["params"]:
+            assert "URL" not in p.get("label", ""), (name, p["id"])
+            if f'data-var-src="{p["id"]}"' in html:
+                assert "assets/" in p["label"], (name, p["id"])
+
+
+def test_logo_blocks_show_a_fetched_logo_and_captions_take_word_timings() -> None:
+    for name in ("logo-outro", "logo-spark"):
+        meta = json.loads((BLOCKS / name / "block.json").read_text(encoding="utf-8"))
+        logo = {p["id"]: p for p in meta["params"]}["logo"]
+        assert logo["default"] == "" and "assets/" in logo["label"]
+        assert 'data-var-src="logo"' in (BLOCKS / name / "block.html").read_text(encoding="utf-8")
+    meta = json.loads((BLOCKS / "caption-track" / "block.json").read_text(encoding="utf-8"))
+    assert "words.json" in {p["id"]: p for p in meta["params"]}["words"]["label"]
+
+
+def test_block_defaults_respect_the_pacing_floor() -> None:
+    for name in BLOCK_NAMES:
+        meta = json.loads((BLOCKS / name / "block.json").read_text(encoding="utf-8"))
+        assert meta["duration"] >= 2.5, name
+        html = (BLOCKS / name / "block.html").read_text(encoding="utf-8")
+        stage = re.search(rf'id="{meta["prefix"]}-stage"[^>]*data-duration="([0-9.]+)"', html)
+        assert stage and float(stage.group(1)) == meta["duration"], name
+
+
+def test_block_add_refuses_web_links_and_long_values(tmp_path: Path) -> None:
+    from backend import blocks
+
+    project = _scratch_project(tmp_path)
+    for bad in ("https://example.com/logo.png", "assets/a.png|//cdn.example.com/b.png", "HTTP://x.org/y.svg"):
+        with pytest.raises(ValueError, match="asset_fetch"):
+            blocks.add(ROOT, project, "callout", "shot", 0, None, {"image": bad})
+    with pytest.raises(ValueError, match="link"):
+        blocks.add(ROOT, project, "logo-outro", "end", 0, None, {"link": "https://example.com"})
+    with pytest.raises(ValueError, match="at most 30"):
+        blocks.add(ROOT, project, "logo-outro", "end", 0, None, {"brand": "x" * 31})
+    assert not (project / "compositions" / "shot.html").exists()
+    out = blocks.add(ROOT, project, "callout", "shot", 0, None,
+                     {"image": "assets/photo.png", "drift": 5, "link": "nope"})
+    assert out["params"] == {"image": "assets/photo.png", "drift": 0.2} and out["ignoredParams"] == ["link"]
+    assert out["notes"] and "drift" in out["notes"][0]
+
+
+def test_block_add_replaces_a_leftover_file_but_not_a_mounted_scene(tmp_path: Path) -> None:
+    from backend import blocks, projects
+
+    project = _scratch_project(tmp_path)
+    index = project / "index.html"
+    leftover = project / "compositions" / "intro.html"
+    leftover.write_text("<template>old</template>", encoding="utf-8")
+    assert "intro" not in [h["id"] for h in projects.hosts(index.read_text(encoding="utf-8"))]
+    out = blocks.add(ROOT, project, "title-card", "intro", 0)
+    assert out["replaced"] and "old" not in leftover.read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="scene_remove"):
+        blocks.add(ROOT, project, "title-card", "intro", 0)
+
+
+def test_lint_refuses_web_links_in_params_and_starters_are_clean() -> None:
+    from backend import lint
+
+    host = ('<div id="root" data-composition-id="main"><div id="a" data-composition-id="a" '
+            "data-variable-values='{0}'></div></div>")
+    for bad in ('{"image": "https://example.com/a.png"}', '{"images": "assets/a.png|//cdn.example.com/b.png"}'):
+        found = lint.lint("index.html", host.format(bad))
+        assert any(f.startswith("error:") and "web link" in f for f in found), bad
+    assert lint.lint("index.html", host.format('{"link": "example.com/page", "image": "assets/a.png"}')) == []
+    for sid in STYLE_IDS:
+        for f in (STYLES / sid / "starter").rglob("*.html"):
+            rel = f.relative_to(STYLES / sid / "starter").as_posix()
+            assert not [x for x in lint.lint(rel, f.read_text(encoding="utf-8")) if "web link" in x], rel
+    for name in BLOCK_NAMES:
+        html = (BLOCKS / name / "block.html").read_text(encoding="utf-8")
+        assert not [x for x in lint.lint(f"compositions/{name}.html", html) if "web link" in x], name

@@ -21,7 +21,7 @@
     {
       "id": "image",
       "type": "string",
-      "label": "Photo URL (optional)",
+      "label": "Image path in assets/ (from asset_fetch), optional",
       "default": "",
       "maxLength": 400
     },

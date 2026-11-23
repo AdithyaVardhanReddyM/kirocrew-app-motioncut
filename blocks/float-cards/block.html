@@ -8,7 +8,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-float-cards-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
-      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      font-size: max(28px, calc(var(--mc-size-body) * 1px)); -webkit-font-smoothing: antialiased;
       --ink: var(--mc-text); --pay: var(--mc-accent); --sub: var(--mc-muted); --base: var(--mc-bg);
       --b1: color-mix(in srgb, var(--mc-accent) 58%, transparent); --b2: color-mix(in srgb, var(--mc-highlight) 90%, transparent);
       --glass: color-mix(in srgb, var(--mc-surface) 80%, transparent); --edge: color-mix(in srgb, var(--mc-surface) 94%, transparent);
@@ -36,8 +36,8 @@
       border: 0.08em solid var(--mc-surface); box-shadow: 0 4px 14px color-mix(in srgb, var(--mc-text) 18%, transparent); }
     .mcb-float-cards-src { display: none; }
     .mcb-float-cards-hide { display: none !important; }
-    #mcb-float-cards-cam { position: absolute; inset: 0; font-size: calc(var(--mc-size-body) * 0.95px); }
-    #mcb-float-cards-stage[data-tall=yes] #mcb-float-cards-cam { font-size: calc(var(--mc-size-body) * 0.9px); }
+    #mcb-float-cards-cam { position: absolute; inset: 0; font-size: max(28px, calc(var(--mc-size-body) * 0.95px)); }
+    #mcb-float-cards-stage[data-tall=yes] #mcb-float-cards-cam { font-size: max(28px, calc(var(--mc-size-body) * 0.9px)); }
     #mcb-float-cards-hero, #mcb-float-cards-chips, #mcb-float-cards-orbit { position: absolute; inset: 0; }
     .mcb-float-cards-c { position: absolute; left: 50%; top: 50%; }
     #mcb-float-cards-phone { width: 7.2em; aspect-ratio: 9 / 19; padding: 0.28em; border-radius: 1.5em; background: color-mix(in srgb, var(--mc-text) 88%, black);
@@ -51,7 +51,7 @@
     #mcb-float-cards-person .mcb-float-cards-tile { width: 62%; height: 62%; border-radius: 50%; }
     #mcb-float-cards-word { padding: 0.5em 0.9em; font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
       font-size: calc(var(--mc-size-title) * 1.1px); white-space: nowrap; color: var(--ink); }
-    #mcb-float-cards-cap { position: absolute; left: 50%; top: 61%; white-space: nowrap; font-weight: 650; font-size: calc(var(--mc-size-title) * 0.62px); letter-spacing: -0.01em; color: var(--ink); }
+    #mcb-float-cards-cap { position: absolute; left: 50%; top: 61%; white-space: nowrap; font-weight: 650; font-size: max(28px, calc(var(--mc-size-title) * 0.62px)); letter-spacing: -0.01em; color: var(--ink); }
     .mcb-float-cards-k { position: absolute; display: flex; align-items: center; gap: 0.5em; white-space: nowrap; color: var(--cardink); }
     .mcb-float-cards-k.mcb-float-cards-glass { background: color-mix(in srgb, var(--mc-surface) 86%, transparent); }
     .mcb-float-cards-chat { padding: 0.6em 1em; border-radius: 1.1em 1.1em 1.1em 0.3em; font-weight: 550; }

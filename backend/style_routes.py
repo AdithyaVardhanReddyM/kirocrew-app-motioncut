@@ -30,11 +30,18 @@ def _bind(ctx: Any) -> None:
 
 
 def summaries() -> list[dict[str, Any]]:
-    """What a style tile needs: id, name, built-in or not, sample and poster URLs, art key."""
+    """What a style tile needs: id, name, source, sample and poster URLs, art key or (saved styles) colours."""
     out = []
     for s in styles.list_styles(paths.APP_ROOT):
         folder = styles.folder(paths.APP_ROOT, s["id"])
-        item: dict[str, Any] = {"id": s["id"], "name": _host.scrub(str(s["name"])), "builtIn": s["source"] == "built-in"}
+        item: dict[str, Any] = {"id": s["id"], "name": _host.scrub(str(s["name"])), "builtIn": s["source"] == "built-in",
+                                "source": s["source"]}
+        if not item["builtIn"]:  # a saved style's tile falls back to its own colours
+            try:
+                pal = styles.tokens(paths.APP_ROOT, s["id"]).get("palette") or {}
+            except ValueError:
+                pal = {}
+            item["palette"] = {k: pal[k] for k in ("bg", "surface", "text", "accent") if isinstance(pal.get(k), str)}
         if (folder / "sample.mp4").is_file():
             item["sample"] = f"{API_BASE}/styles/{s['id']}/sample.mp4"
         if (folder / "thumb.png").is_file():

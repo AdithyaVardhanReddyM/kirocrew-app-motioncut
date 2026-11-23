@@ -5,7 +5,7 @@ ElevenLabs key goes in once and never comes back out: no answer carries it.
 
 | Route | Body / answer |
 | --- | --- |
-| ``GET /settings/voice`` | ``{settings, choices, elevenlabs: {hasKey, canSave, reason}, musicNote}`` |
+| ``GET /settings/voice`` | ``{settings, choices, elevenlabs: {hasKey, canSave, reason}, musicNote, musicFolderMissing}`` |
 | ``PUT /settings/voice`` | any of ``settings`` keys -> ``{settings}`` (owner) |
 | ``GET /settings/voice/voices?provider=local|elevenlabs`` | ``{provider, default, voices: [{id, name, preview}]}`` |
 | ``POST /settings/elevenlabs/key`` | ``{key}`` -> tests it, saves it -> ``{ok, plan, charsLeft}`` (owner) |
@@ -17,6 +17,7 @@ ElevenLabs key goes in once and never comes back out: no answer carries it.
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import Any
 
 from aiohttp import web
@@ -45,9 +46,12 @@ def _key_state(ctx: Any) -> dict[str, Any]:
 
 async def read_settings(request: Any, ctx: Any) -> web.Response:  # noqa: ARG001
     _host.bind(ctx)
+    conf = settings.load()
+    folder = str(conf.get("musicFolder") or "")
     return web.json_response({
-        "settings": settings.load(), "choices": {k: list(v) for k, v in settings.CHOICES.items()},
+        "settings": conf, "choices": {k: list(v) for k, v in settings.CHOICES.items()},
         "elevenlabs": _key_state(ctx), "musicNote": settings.MUSIC_NOTE,
+        "musicFolderMissing": bool(folder) and not await asyncio.to_thread(Path(folder).is_dir),
     })
 
 

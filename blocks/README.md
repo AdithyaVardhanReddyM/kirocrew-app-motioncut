@@ -19,6 +19,9 @@ Each `blocks/<name>/` holds:
 3. Mount it from `index.html` with `data-composition-id`, `id` and the timeline key all
    equal to the scene id, and the params in `data-variable-values`.
 
+At 9:16 the blocks keep their words in the band the phone apps leave clear (288 to 1248 px down,
+about 18% in from each side), and no reading text is set under 28 px.
+
 List params use `|` between items and `:` inside an item (`Search:62|Video:31`). Bar
 race items take several values: `9 am:22,18,15`. Text params bind with `data-var-text`.
 
@@ -39,8 +42,8 @@ race items take several values: `9 am:22,18,15`. Text params bind with `data-var
 | map-pins | Abstract map with places that pin in |
 | quote-card | A short quote with who said it |
 | lower-third | Name and role over footage |
-| caption-track | Captions paced by the style's words per minute |
-| logo-outro | Closing card: mark, name, line, link |
+| caption-track | Captions from narrate's word timings (`words`: `audio/narration/<scene>.words.json`) or paced by the style's words per minute; shows whenever it is added, even if the style has captions off |
+| logo-outro | Closing card: mark, name, line, link; `logo` (an image path in `assets/`, from asset_fetch) replaces the drawn mark |
 | scribble-word | A key word with a hand-drawn circle, underline, arrow or box drawing on, and a hand-written note |
 | callout | An object or a user photo with up to three tags on leader lines that draw out to it |
 | digit-roll | A year or number that builds digit by digit, or paper chips that cover an old number |
@@ -51,7 +54,7 @@ race items take several values: `9 am:22,18,15`. Text params bind with `data-var
 | prompt-bar | A glass search or prompt bar: the question types in, a ghost completion is accepted, the button is clicked and the bar grows into a card of answers |
 | cursor-zoom | An app window or laptop tilts in, the cursor clicks a button, the camera dives in to the click and a toast confirms it |
 | float-cards | A hero object with UI chips floating around it at different depths, or app icons orbiting a person |
-| logo-spark | Logo reveal: a spark sweeps a ring on a night ground, the ring becomes the app icon, a flash to light, the name types in, then tagline, buttons, link |
+| logo-spark | Logo reveal: a spark sweeps a ring on a night ground, the ring becomes the app icon, a flash to light, the name types in, then tagline, buttons, link; `logo` (an image path in `assets/`) replaces the icon's letters |
 | bubble-wipe | Transition: a glass bubble swells into a full accent ground; the line repeats faintly behind and the headline lands |
 | proof-count | Social proof: a count ticking up to the customer number, a rating, a strip of plain wordmarks |
 | slot-stat | Huge condensed numbers that roll in letter by letter in their own slots, with a small label; several stats roll one to the next |
@@ -84,7 +87,7 @@ Numbers in their params keep their format while they count (`$3.63B`, `4,812`, `
 
 The six blocks from `tile-scatter` down take `field` (`bg`, the canvas; `surface`, white; `text`,
 night; or `accent`) and `drift` (0 to 0.2). Pictures come from the user (`images`, `chips`,
-`center`: URLs split by `|`); without them each tile is an abstract art card drawn from the
+`center`: image paths in `assets/` from asset_fetch, split by `|`); without them each tile is an abstract art card drawn from the
 series colours. Words waiting to be spoken show as the ink at part opacity, so they work on any
 ground. `word-build` takes `[]` in its line for a picture chip.
 

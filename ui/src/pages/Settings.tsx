@@ -5,6 +5,15 @@ import { Button, Field, Panel, PasswordField, Segmented, Select, Slider, StatusL
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+/** Local voice ids are like `af_heart`: accent letter, gender letter, name. */
+export function voiceLabel(v: { id: string; name?: string }): string {
+  if (v.name && v.name !== v.id) return v.name
+  const m = /^([ab])([fm])_([a-z]+)$/i.exec(v.id)
+  if (!m) return v.name || v.id
+  const name = m[3][0].toUpperCase() + m[3].slice(1)
+  return `${name} · ${m[1].toLowerCase() === 'a' ? 'US' : 'UK'} ${m[2].toLowerCase() === 'f' ? 'female' : 'male'}`
+}
+
 const NARRATION: { value: Narration; label: string }[] = [
   { value: 'local', label: 'Local' }, { value: 'elevenlabs', label: 'ElevenLabs' }, { value: 'off', label: 'Off' },
 ]
@@ -36,11 +45,15 @@ export function Settings({ onBack }: { onBack: () => void }) {
   const [keyBusy, setKeyBusy] = useState(false)
   const [status, setStatus] = useState<{ text: string; problem: boolean } | null>(null)
   const [loadError, setLoadError] = useState('')
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** What the backend last confirmed, and changes not sent yet (merged, so none is dropped). */
+  const saved = useRef<VoiceSettings | null>(null)
+  const pending = useRef<Partial<VoiceSettings>>({})
   const fail = (e: unknown) => setStatus({ text: msg(e), problem: true })
 
   useEffect(() => {
-    voice.read().then((r) => { setRead(r); setConf(r.settings) }, (e) => setLoadError(msg(e)))
+    voice.read().then((r) => { setRead(r); setConf(r.settings); saved.current = r.settings }, (e) => setLoadError(msg(e)))
   }, [])
 
   const provider = conf?.narration === 'elevenlabs' ? 'elevenlabs' : 'local'
@@ -52,13 +65,36 @@ export function Settings({ onBack }: { onBack: () => void }) {
     return () => { alive = false }
   }, [provider, hasKey, conf?.narration])
 
+  const flush = () => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    const changes = pending.current
+    pending.current = {}
+    if (!Object.keys(changes).length) return
+    voice.save(changes).then(
+      (a) => {
+        saved.current = a.settings
+        setConf({ ...a.settings, ...pending.current })
+        setStatus({ text: 'Saved.', problem: false })
+      },
+      (e) => {
+        // Show what is really stored, keeping any change made since.
+        if (saved.current) setConf({ ...saved.current, ...pending.current })
+        fail(e)
+      },
+    )
+  }
   const save = (changes: Partial<VoiceSettings>, wait = 0) => {
     setConf((c) => (c ? { ...c, ...changes } : c))
+    pending.current = { ...pending.current, ...changes }
     if (timer.current) clearTimeout(timer.current)
-    const go = () => voice.save(changes).then((a) => { setConf(a.settings); setStatus({ text: 'Saved.', problem: false }) }, fail)
-    if (wait) timer.current = setTimeout(go, wait)
-    else void go()
+    if (wait) timer.current = setTimeout(flush, wait)
+    else flush()
   }
+  // Leaving the page sends a slider change still waiting out its pause.
+  const flushRef = useRef(flush)
+  flushRef.current = flush
+  useEffect(() => () => flushRef.current(), [])
 
   const saveKey = async () => {
     const k = key.trim()
@@ -69,10 +105,10 @@ export function Settings({ onBack }: { onBack: () => void }) {
       setAccount(a)
       setRead((r) => (r ? { ...r, elevenlabs: { ...r.elevenlabs, hasKey: true } } : r))
       setStatus({ text: 'Key checked and saved.', problem: false })
-    } catch (e) {
-      fail(e)
-    } finally {
       setKey('')
+    } catch (e) {
+      fail(e) // keep what was pasted, so a typo can be fixed
+    } finally {
       setKeyBusy(false)
     }
   }
@@ -87,13 +123,13 @@ export function Settings({ onBack }: { onBack: () => void }) {
       setAccount(null)
       setRead((r) => (r ? { ...r, elevenlabs: { ...r.elevenlabs, hasKey: false } } : r))
       setStatus({ text: 'Key removed.', problem: false })
-    } catch (e) { fail(e) } finally { setKeyBusy(false) }
+    } catch (e) { fail(e) } finally { setKeyBusy(false); setConfirmRemove(false) }
   }
 
   const voiceOptions = useMemo(() => {
     const cur = provider === 'elevenlabs' ? conf?.elevenlabsVoice : conf?.localVoice
-    const list = voices.map((v) => ({ value: v.id, label: v.name || v.id }))
-    if (cur && !list.some((o) => o.value === cur)) list.unshift({ value: cur, label: cur })
+    const list = voices.map((v) => ({ value: v.id, label: voiceLabel(v) }))
+    if (cur && !list.some((o) => o.value === cur)) list.unshift({ value: cur, label: voiceLabel({ id: cur }) })
     if (!cur) list.unshift({ value: '', label: 'Pick a voice' })
     return list
   }, [voices, provider, conf?.elevenlabsVoice, conf?.localVoice])
@@ -158,7 +194,9 @@ export function Settings({ onBack }: { onBack: () => void }) {
         <Row name="Sound effects from">
           <Segmented label="Sound effects" value={conf.sfx} options={SOURCES} onChange={(v) => save({ sfx: v })} />
         </Row>
-        <Row name="Your music folder" desc="Optional. A full path; its tracks join the library.">
+        <Row name="Your music folder" desc={read.musicFolderMissing && conf.musicFolder
+          ? <span><b>This folder is not on this Mac right now.</b> Its tracks are skipped until it is back.</span>
+          : 'Optional. A full path; its tracks join the library.'}>
           <MusicFolder value={conf.musicFolder} onSave={(v) => save({ musicFolder: v })} />
         </Row>
       </Panel>
@@ -168,8 +206,18 @@ export function Settings({ onBack }: { onBack: () => void }) {
         {el.hasKey ? (
           <Row name="Key saved" desc={account ? `${account.plan} plan · ${account.charsLeft.toLocaleString()} characters left` : 'Stored on this Mac. It is never shown again.'}>
             <div className="row">
-              <Button disabled={keyBusy} onClick={() => void testKey()}>Test</Button>
-              <Button kind="quiet" disabled={keyBusy} onClick={() => void removeKey()}>Remove</Button>
+              {confirmRemove ? (
+                <>
+                  <span className="small muted">Remove the key from this Mac?</span>
+                  <Button kind="primary" disabled={keyBusy} onClick={() => void removeKey()}>Remove</Button>
+                  <Button kind="quiet" disabled={keyBusy} onClick={() => setConfirmRemove(false)}>Keep</Button>
+                </>
+              ) : (
+                <>
+                  <Button disabled={keyBusy} onClick={() => void testKey()}>Test</Button>
+                  <Button kind="quiet" disabled={keyBusy} onClick={() => setConfirmRemove(true)}>Remove</Button>
+                </>
+              )}
             </div>
           </Row>
         ) : (

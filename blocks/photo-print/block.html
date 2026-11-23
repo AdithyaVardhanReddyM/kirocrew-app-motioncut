@@ -8,7 +8,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-photo-print-stage { position: absolute; inset: 0; overflow: hidden; color: var(--mc-text);
-      font-family: var(--mc-font-body); font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+      font-family: var(--mc-font-body); font-weight: var(--mc-weight-body); font-size: max(28px, calc(var(--mc-size-body) * 1px)); }
     #mcb-photo-print-stage[data-field=bg] { background: var(--mc-bg); }
     #mcb-photo-print-stage[data-field=surface] { background: var(--mc-surface); }
     #mcb-photo-print-stage[data-field=accent] { background: var(--mc-accent); color: var(--mc-on-accent); }
@@ -47,7 +47,7 @@
     .mcb-photo-print-hide, .mcb-photo-print-src { display: none; }
   </style>
   <div id="root" data-composition-id="mcb-photo-print" data-width="1920" data-height="1080"
-    data-composition-variables='[{"id": "image", "type": "string", "label": "Photo URL (a photo the user gave)", "default": "", "maxLength": 400}, {"id": "shape", "type": "string", "label": "Print: torn, circle or frame", "default": "torn", "maxLength": 6}, {"id": "name", "type": "string", "label": "Name typed beside it", "default": "The inventor", "maxLength": 40}, {"id": "tag", "type": "string", "label": "Tag under the name (optional)", "default": "1868", "maxLength": 30}, {"id": "field", "type": "string", "label": "Paper: bg, surface, accent, highlight, text or series-2", "default": "bg", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.07, "min": 0, "max": 0.2}]'>
+    data-composition-variables='[{"id": "image", "type": "string", "label": "Image path in assets/ (from asset_fetch, or a photo the user gave)", "default": "", "maxLength": 400}, {"id": "shape", "type": "string", "label": "Print: torn, circle or frame", "default": "torn", "maxLength": 6}, {"id": "name", "type": "string", "label": "Name typed beside it", "default": "The inventor", "maxLength": 40}, {"id": "tag", "type": "string", "label": "Tag under the name (optional)", "default": "1868", "maxLength": 30}, {"id": "field", "type": "string", "label": "Paper: bg, surface, accent, highlight, text or series-2", "default": "bg", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.07, "min": 0, "max": 0.2}]'>
     <div id="mcb-photo-print-stage" class="clip" data-start="0" data-duration="3.2" data-track-index="0">
       <div id="mcb-photo-print-cam">
         <div id="mcb-photo-print-words">

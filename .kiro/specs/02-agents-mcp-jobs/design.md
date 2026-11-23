@@ -25,7 +25,7 @@ Source: `docs/PLAN.md` ("Agents", "Agent tools", "Projects on disk", "Jobs"), 20
 
 From the installed Kiro Crew source and an end-to-end run on this Mac (2026-11-23):
 
-- A bare `python` launcher with a relative `mcp/server.py` is rewritten to the app's absolute script and started isolated (`-I`), so the server puts the app root on `sys.path` itself (`kiro_crew/apps/bridges_mcp.py` `_resolve_app_launcher_arg`).
+- An agent file's `mcpServers` entry reaches kiro-cli as written. The bare `python` and relative-script rewrite (`kiro_crew/apps/bridges_mcp.py` `resolve_stdio_command`) applies only to **manifest-level** `mcpServers`, so `python mcp/server.py` failed to start (no `python` on stock macOS, and the script resolved against the chat's folder). The agents launch `{UV_BIN} run --no-project --quiet --python >=3.11 {APP_ROOT}/mcp/server.py --data {APP_DATA}`, the same bundled `uv` PPTX Maker uses. The server still puts the app root on `sys.path` itself, so it runs from any folder.
 - `{APP_ROOT}` and `{APP_DATA}` render in agent files (`apps/agent_template_values.py`); the server gets its data folder as `--data {APP_DATA}`.
 - The tool server is standard library only (newline-delimited JSON-RPC), so there is **no root `requirements.txt`** and no pip install into the gateway.
 - `styles/plain/` is dropped: spec 05 part A's presets (`styles/<id>/starter/`) are the starters; `project_create` defaults to `plain` if one ever exists, else the first style.

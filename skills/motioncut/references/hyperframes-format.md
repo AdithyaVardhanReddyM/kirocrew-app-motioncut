@@ -67,3 +67,42 @@ Checked against HyperFrames 0.9.81.
   CSS animations or `Math.random()`; the renderer seeks frames, it does not play them.
 - Have the title or key image on screen at frame 0 of the video (check flags an empty
   first frame).
+
+## Tracks and audio clips
+
+| Track (`data-track-index`) | What plays there |
+| --- | --- |
+| 1 | the scenes, one after another, never overlapping |
+| 2 | overlays over a scene (`caption-track`) |
+| 8 | narration, `vo-<scene>` |
+| 9 | music, `music-…` |
+| 10 | sound effects, `sfx-…` |
+
+The sound tools return each clip as a ready tag. Put it inside `<div id="root">`, after the
+last scene host:
+
+```html
+<audio id="vo-intro" class="clip" src="audio/narration/intro.wav"
+       data-start="0" data-duration="5.84" data-track-index="8" data-volume="1"></audio>
+```
+
+- `data-start` is seconds on the video's clock. A narration clip starts with its scene.
+- `data-duration` is the sound's own length; do not stretch it past the file.
+- `data-volume` is 0 to 1. Music under narration stays at 0.12.
+- Ids are unique: two clips never share one (`sfx-whoosh-3fa2c1`).
+
+## Changing a scene's timing
+
+A scene's time lives in several places; change them together, then `check`:
+
+1. its host in `index.html`: `data-start` and `data-duration`;
+2. its scene file `compositions/<scene>.html`: the stage clip's `data-duration`
+   (`id="<scene>-stage"`). A block's timeline reads its length from the host; in a scene
+   you wrote by hand, also change the `tl.set({}, {}, n)` that pads the timeline;
+3. every later scene host's `data-start`, shifted by the same amount;
+4. the clips that belong to the moved scenes: `vo-<scene>`, `cap-<scene>`, sound effects
+   in it, by the same shift;
+5. the root `data-duration` and `const DUR = n;` in `index.html`: the last scene's end;
+   a music clip's `data-duration` too.
+
+A scene never gets shorter than its narration's `duration` plus the style's `mc-hold`.

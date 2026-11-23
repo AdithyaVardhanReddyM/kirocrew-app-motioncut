@@ -5,7 +5,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-bar-chart-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
-      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+      font-weight: var(--mc-weight-body); font-size: max(28px, calc(var(--mc-size-body) * 1px)); }
     .mcb-bar-chart-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
       text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
     .mcb-bar-chart-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
@@ -24,6 +24,8 @@
       transform-origin: left center; }
     .mcb-bar-chart-val { position: absolute; top: 50%; margin-top: -0.6em; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums;
       padding-left: 0.4em; white-space: nowrap; }
+    /* 9:16: keep words inside the band the phone apps leave clear (288-1248 px down). */
+    @media (max-aspect-ratio: 3/4) { .mcb-bar-chart-frame { top: 15.6%; bottom: 35.2%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); } }
   </style>
   <div id="root" data-composition-id="mcb-bar-chart" data-width="1920" data-height="1080"
     data-composition-variables='[{"id": "title", "type": "string", "label": "Title", "default": "Where new users come from", "maxLength": 50}, {"id": "data", "type": "string", "label": "Bars (Label:value or Label:v1,v2,v3 with |)", "default": "Search:62|Friends:48|Video:31|Email:18", "maxLength": 400}, {"id": "unit", "type": "string", "label": "Unit", "default": "%", "maxLength": 6}, {"id": "race", "type": "boolean", "label": "Race", "default": false}, {"id": "periods", "type": "string", "label": "Race periods (|)", "default": "", "maxLength": 200}]'>

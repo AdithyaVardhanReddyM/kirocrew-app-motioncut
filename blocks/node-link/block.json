@@ -14,7 +14,7 @@
     {
       "id": "images",
       "type": "string",
-      "label": "Node picture URLs, split by | (empty: initials)",
+      "label": "Node image paths in assets/ (from asset_fetch), split by | (empty: initials)",
       "default": "",
       "maxLength": 2000
     },

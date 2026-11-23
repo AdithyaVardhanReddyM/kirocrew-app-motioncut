@@ -5,7 +5,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-title-card-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
-      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+      font-weight: var(--mc-weight-body); font-size: max(28px, calc(var(--mc-size-body) * 1px)); }
     .mcb-title-card-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
       text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
     .mcb-title-card-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
@@ -18,15 +18,17 @@
       bottom: calc(var(--mc-margin) * 1.3px); max-width: calc(var(--mc-text-max) * 1%); }
     #mcb-title-card-kicker { display: inline-block; background: var(--mc-highlight); color: var(--mc-on-highlight);
       padding: 0.28em 0.7em; border-radius: calc(var(--mc-radius) * 0.6px); font-weight: 700;
-      font-size: calc(var(--mc-size-caption) * 0.8px); letter-spacing: 0.08em; text-transform: uppercase; }
+      font-size: max(28px, calc(var(--mc-size-caption) * 0.8px)); letter-spacing: 0.08em; text-transform: uppercase; }
     #mcb-title-card-headline { font-size: calc(var(--mc-size-display) * 1px); margin: 0.32em 0 0.28em; }
     #mcb-title-card-rule { width: 24%; height: calc(var(--mc-size-body) * 0.3px); background: var(--mc-accent);
       border-radius: 999px; transform-origin: left center; }
     #mcb-title-card-sub { margin-top: 0.7em; color: var(--mc-muted); max-width: 32em; line-height: 1.35; }
+    /* 9:16: keep words inside the band the phone apps leave clear (288-1248 px down). */
+    @media (max-aspect-ratio: 3/4) { .mcb-title-card-frame { top: 15.6%; bottom: 35.2%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); } #mcb-title-card-body { bottom: 36%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); max-width: none; } }
   </style>
   <div id="root" data-composition-id="mcb-title-card" data-width="1920" data-height="1080"
     data-composition-variables='[{"id": "kicker", "type": "string", "label": "Kicker", "default": "New series", "maxLength": 32}, {"id": "headline", "type": "string", "label": "Headline", "default": "Make the hard part simple", "maxLength": 60}, {"id": "subline", "type": "string", "label": "Line under", "default": "A short line that sets up the whole video", "maxLength": 90}]'>
-    <div id="mcb-title-card-stage" class="clip" data-start="0" data-duration="4" data-track-index="0">
+    <div id="mcb-title-card-stage" class="clip" data-start="0" data-duration="4.5" data-track-index="0">
       <div id="mcb-title-card-body">
         <span id="mcb-title-card-kicker" data-var-text="kicker">New series</span>
         <h1 id="mcb-title-card-headline" class="mcb-title-card-display" data-var-text="headline">Make the hard part simple</h1>
@@ -72,7 +74,7 @@
         return tl.fromTo(t, { opacity: 1, x: 0, y: 0 }, { ...to, duration: 0.3, ease: EI }, end - 0.34);
       };
       const tl = gsap.timeline({ paused: true });
-      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 4;
+      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 4.5;
 
       enter(tl, "#mcb-title-card-kicker", 0.1, 0.5);
       enter(tl, "#mcb-title-card-headline", 0.22, 0.7);

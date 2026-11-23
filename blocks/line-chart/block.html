@@ -5,7 +5,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-line-chart-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
-      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+      font-weight: var(--mc-weight-body); font-size: max(28px, calc(var(--mc-size-body) * 1px)); }
     .mcb-line-chart-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
       text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
     .mcb-line-chart-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
@@ -17,17 +17,20 @@
     #mcb-line-chart-title { font-size: calc(var(--mc-size-title) * 1px); }
     #mcb-line-chart-plot { position: relative; flex: 1; margin: calc(var(--mc-margin) * 0.35px) 0 0.2em; }
     #mcb-line-chart-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-    #mcb-line-chart-xl { display: flex; justify-content: space-between; color: var(--mc-muted); font-size: calc(var(--mc-size-caption) * 0.75px); }
+    #mcb-line-chart-xl { display: flex; justify-content: space-between; color: var(--mc-text); font-size: max(28px, calc(var(--mc-size-caption) * 0.75px)); }
     #mcb-line-chart-tip { position: absolute; padding: 0.25em 0.6em; background: var(--mc-text); color: var(--mc-bg); font-weight: 700;
       border-radius: calc(min(var(--mc-radius), 14) * 1px); white-space: nowrap; font-variant-numeric: tabular-nums; }
-    #mcb-line-chart-note { position: absolute; color: var(--mc-muted); font-size: calc(var(--mc-size-caption) * 0.75px); white-space: nowrap; }
+    #mcb-line-chart-note { position: relative; margin-top: 0.3em; color: var(--mc-text); font-size: max(28px, calc(var(--mc-size-caption) * 0.75px)); white-space: nowrap; }
+    /* 9:16: keep words inside the band the phone apps leave clear (288-1248 px down). */
+    @media (max-aspect-ratio: 3/4) { .mcb-line-chart-frame { top: 15.6%; bottom: 35.2%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); } }
   </style>
   <div id="root" data-composition-id="mcb-line-chart" data-width="1920" data-height="1080"
     data-composition-variables='[{"id": "title", "type": "string", "label": "Title", "default": "Weekly active users", "maxLength": 50}, {"id": "data", "type": "string", "label": "Points (Label:value with |)", "default": "Jan:12|Feb:15|Mar:14|Apr:21|May:26|Jun:34|Jul:41", "maxLength": 400}, {"id": "unit", "type": "string", "label": "Unit", "default": "k", "maxLength": 6}, {"id": "note", "type": "string", "label": "Note", "default": "Thousands, rolling 7 days", "maxLength": 60}]'>
     <div id="mcb-line-chart-stage" class="clip" data-start="0" data-duration="5" data-track-index="0">
       <div class="mcb-line-chart-frame">
         <div id="mcb-line-chart-title" class="mcb-line-chart-display" data-var-text="title">Weekly active users</div>
-        <div id="mcb-line-chart-plot"><svg id="mcb-line-chart-svg" preserveAspectRatio="none"></svg><div id="mcb-line-chart-tip"></div><div id="mcb-line-chart-note" data-var-text="note">Thousands, rolling 7 days</div></div>
+        <div id="mcb-line-chart-note" data-var-text="note">Thousands, rolling 7 days</div>
+        <div id="mcb-line-chart-plot"><svg id="mcb-line-chart-svg" preserveAspectRatio="none"></svg><div id="mcb-line-chart-tip"></div></div>
         <div id="mcb-line-chart-xl"></div>
       </div>
     </div>
@@ -88,10 +91,9 @@
       const li = pts.length - 1;
       const tip = $("#mcb-line-chart-tip");
       tip.textContent = vals[li].toLocaleString("en-US") + unit;
-      tip.style.left = "calc(" + (X(li) / W) * 100 + "% - 0.6em)";
-      tip.style.top = "calc(" + (Y(vals[li]) / H) * 100 + "% - 2.4em)";
-      const note = $("#mcb-line-chart-note");
-      note.style.left = "0"; note.style.top = "-1.6em";
+      // The value tag sits above the last point with its right edge on it, inside the plot.
+      tip.style.right = (100 - (X(li) / W) * 100) + "%";
+      tip.style.top = "max(0px, calc(" + (Y(vals[li]) / H) * 100 + "% - 2.4em))";
       enter(tl, "#mcb-line-chart-title", 0.05, 0.5);
       enter(tl, "#mcb-line-chart-xl span", 0.2, 0.4, "fade");
 

@@ -5,7 +5,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-icon-grid-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
-      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+      font-weight: var(--mc-weight-body); font-size: max(28px, calc(var(--mc-size-body) * 1px)); }
     .mcb-icon-grid-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
       text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
     .mcb-icon-grid-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
@@ -22,6 +22,8 @@
       background: var(--mc-highlight); display: flex; align-items: center; justify-content: center; }
     .mcb-icon-grid-ic svg { width: 62%; height: 62%; fill: none; stroke: var(--mc-on-highlight); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .mcb-icon-grid-tx { font-weight: 600; line-height: 1.2; }
+    /* 9:16: keep words inside the band the phone apps leave clear (288-1248 px down). */
+    @media (max-aspect-ratio: 3/4) { .mcb-icon-grid-frame { top: 15.6%; bottom: 35.2%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); } }
   </style>
   <div id="root" data-composition-id="mcb-icon-grid" data-width="1920" data-height="1080"
     data-composition-variables='[{"id": "title", "type": "string", "label": "Title", "default": "What you get", "maxLength": 50}, {"id": "items", "type": "string", "label": "Items (icon:Text with |)", "default": "bolt:Ready in minutes|shield:Private by default|chart:Clear numbers|globe:Works anywhere|chat:Notes in plain words|check:Checked before it ships", "maxLength": 500}]'>

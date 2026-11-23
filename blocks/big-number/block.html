@@ -5,7 +5,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-big-number-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
-      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+      font-weight: var(--mc-weight-body); font-size: max(28px, calc(var(--mc-size-body) * 1px)); }
     .mcb-big-number-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
       text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
     .mcb-big-number-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
@@ -16,12 +16,14 @@
 
     #mcb-big-number-body { position: absolute; inset: calc(var(--mc-margin) * 1px); display: flex; flex-direction: column;
       justify-content: center; align-items: center; text-align: center; }
-    #mcb-big-number-fig { font-size: calc(var(--mc-size-figure) * 1.25px); color: var(--mc-accent); white-space: nowrap; line-height: 0.95; }
+    #mcb-big-number-fig { font-size: calc(var(--mc-size-figure) * 1.25px); color: color-mix(in srgb, var(--mc-accent) 55%, var(--mc-text)); white-space: nowrap; line-height: 0.95; }
     #mcb-big-number-label { font-size: calc(var(--mc-size-title) * 1px); max-width: 16em; margin-top: 0.4em; line-height: 1.15; }
     #mcb-big-number-mark { position: absolute; left: -0.15em; right: -0.15em; bottom: 0.05em; height: 0.42em; background: var(--mc-highlight);
       opacity: 0.7; z-index: -1; transform-origin: left center; border-radius: 0.1em; }
     #mcb-big-number-lw { position: relative; display: inline; z-index: 0; }
-    #mcb-big-number-note { margin-top: 1.2em; font-size: calc(var(--mc-size-caption) * 0.75px); }
+    #mcb-big-number-note { margin-top: 1.2em; font-size: max(28px, calc(var(--mc-size-caption) * 0.75px)); }
+    /* 9:16: keep words inside the band the phone apps leave clear (288-1248 px down). */
+    @media (max-aspect-ratio: 3/4) { .mcb-big-number-frame { top: 15.6%; bottom: 35.2%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); } #mcb-big-number-body { top: 15.6%; bottom: 35.2%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); } }
   </style>
   <div id="root" data-composition-id="mcb-big-number" data-width="1920" data-height="1080"
     data-composition-variables='[{"id": "figure", "type": "string", "label": "Figure", "default": "1 in 3", "maxLength": 10}, {"id": "label", "type": "string", "label": "Label", "default": "people skip breakfast on workdays", "maxLength": 60}, {"id": "note", "type": "string", "label": "Source", "default": "Source: example survey, 2026", "maxLength": 60}]'>

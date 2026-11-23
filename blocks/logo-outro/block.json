@@ -12,6 +12,13 @@
       "maxLength": 30
     },
     {
+      "id": "logo",
+      "type": "string",
+      "label": "Logo image path in assets/ (from asset_fetch); empty: the drawn mark",
+      "default": "",
+      "maxLength": 400
+    },
+    {
       "id": "tagline",
       "type": "string",
       "label": "Line",

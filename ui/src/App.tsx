@@ -50,7 +50,7 @@ export default function App() {
         </header>
         {saved && view.name === 'home' && <StatusLine text={`Saved “${saved}”. It is in Styles below.`} />}
         {view.name === 'home' && (
-          <Home onOpen={(id) => setView({ name: 'editor', id })} onSettings={() => setView({ name: 'settings' })}
+          <Home theme={mode} onOpen={(id) => setView({ name: 'editor', id })} onSettings={() => setView({ name: 'settings' })}
             onLearn={(draft) => { setSaved(''); setView({ name: 'learn', draft }) }} />
         )}
         {view.name === 'editor' && <Editor id={view.id} onBack={home} />}

@@ -7,7 +7,8 @@ Request-file job kinds, run by ``backend/runner.py`` in a style draft project:
   scratch project holding the audio as an ``<audio>`` clip, FFmpeg ``ebur128``, and
   local ``transcribe --engine whisper`` for words per minute. One source failing is
   recorded under ``errors`` and the rest still run. Writes
-  ``<data>/references/<draft>/analysis.json``, stills and ``contact.png``.
+  ``<data>/references/<draft>/analysis.json``, stills and ``contact.png``, then sets the
+  measured colours, pace and ease in the draft's tokens (``styles_user.apply_measured``).
 * ``style_compare``: ``snapshot --against`` the reference: the sample's stills next to
   the original's frames at the same times.
 """
@@ -21,7 +22,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from . import hf_runner, job_files, palette, procs, project_jobs, styles_user
+from . import hf_runner, job_files, palette, procs, project_jobs, projects, styles_user
 from .runner import FileKinds, Job
 
 ENGINE = "hyperframes 0.9.81"
@@ -261,14 +262,40 @@ def style_analyze(job: Job) -> dict[str, Any]:
         a["speech"] = c.soft("transcribe", speech) or {}
         procs.delete(beats / "assets" / "music.wav")  # audio is never kept
 
-    a["errors"] = c.errors
     a["derived"] = derive(a)
+    job.progress(0.95, "Setting the draft's colours and pace")
+    applied = c.soft("tokens", lambda: styles_user.apply_measured(c.data, job.project.name, a["derived"])) or []
+    a["errors"] = c.errors
+    a["applied"] = applied
     a["measuredAt"] = job_files.now()
     job_files.write_json(c.refs / "analysis.json", a)
     ok = len(a["stills"])
-    return {"stills": ok, "errors": len(c.errors), "derived": a["derived"],
-            "message": f"Measured: {a['derived']['shots']} shot(s), {ok} still(s)"
+    return {"stills": ok, "errors": len(c.errors), "derived": a["derived"], "applied": applied,
+            "message": f"Measured: {a['derived']['shots']} shot(s), {ok} still(s), {len(applied)} value(s) set"
                        + (f", {len(c.errors)} part(s) failed" if c.errors else "")}
+
+
+NO_VIDEO = "This draft has no reference video to compare against."
+COMPARE_STILLS = 4
+
+
+def compare_times(project: Path, reference: float = 0.0, n: int = COMPARE_STILLS) -> list[float]:
+    """Default Compare moments: the draft sample is the whole starter (about 20 s of scenes),
+    so take one moment well into each of its first scenes, spread over the sample, and keep
+    them inside the reference video (when its length is known)."""
+    try:
+        scenes = projects.hosts((project / "index.html").read_text(encoding="utf-8"))
+    except OSError:
+        scenes = []
+    times = [s["start"] + min(s["duration"] * 0.6, 2.5) for s in scenes if s["duration"] > 0]
+    if len(times) > n:
+        step = len(times) / n
+        times = [times[int(i * step)] for i in range(n)]
+    times = times or [1.0, 2.5, 4.0, 5.5]
+    if reference > 0:
+        inside = [t for t in times if t < reference - 0.1]
+        times = inside or [round(reference * (i + 1) / (n + 1), 2) for i in range(n)]
+    return [round(t, 2) for t in times]
 
 
 def style_compare(job: Job) -> dict[str, Any]:
@@ -276,8 +303,11 @@ def style_compare(job: Job) -> dict[str, Any]:
     data = job.project.parent.parent
     video = styles_user.reference_video(data, job.project.name)
     if video is None:
-        raise ValueError("The original video was deleted; there is nothing to compare against")
-    times = project_jobs._times(job.args.get("at")) or [1.0, 2.5, 4.0, 5.5]
+        raise ValueError(NO_VIDEO)
+    analysis = job_files.read_json(styles_user.refs_dir(data, job.project.name) / "analysis.json")
+    probe = analysis.get("probe") if isinstance(analysis, dict) else None
+    times = project_jobs._times(job.args.get("at")) or compare_times(
+        job.project, float((probe or {}).get("duration") or 0))
     out = job.project / "snapshots" / "compare"
     if out.exists():
         procs.delete(out)

@@ -8,7 +8,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-logo-spark-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
-      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      font-size: max(28px, calc(var(--mc-size-body) * 1px)); -webkit-font-smoothing: antialiased;
       --ink: var(--mc-text); --pay: var(--mc-accent); --sub: var(--mc-muted); --base: var(--mc-bg);
       --b1: color-mix(in srgb, var(--mc-accent) 58%, transparent); --b2: color-mix(in srgb, var(--mc-highlight) 90%, transparent);
       --glass: color-mix(in srgb, var(--mc-surface) 80%, transparent); --edge: color-mix(in srgb, var(--mc-surface) 94%, transparent);
@@ -48,19 +48,26 @@
       font-size: calc(var(--mc-size-display) * 0.9px); line-height: 1; color: var(--ink); }
     #mcb-logo-spark-stage[data-tall=yes] #mcb-logo-spark-lock { font-size: calc(var(--mc-size-display) * 0.7px); }
     #mcb-logo-spark-icon { width: 1.25em; height: 1.25em; font-size: 1em; }
+    /* A logo image (the logo param) takes the icon's place: no tile behind it, the letters step aside. */
+    #mcb-logo-spark-logo { width: 100%; height: 100%; object-fit: contain; display: block; }
+    #mcb-logo-spark-logo:not([src]), #mcb-logo-spark-logo[src=""] { display: none; }
+    #mcb-logo-spark-logo[src]:not([src=""]) ~ #mcb-logo-spark-mark { display: none; }
+    #mcb-logo-spark-icon:has(> #mcb-logo-spark-logo[src]:not([src=""])) { background: none; box-shadow: none; border-radius: 0; }
     #mcb-logo-spark-mark { color: var(--mc-on-accent); font-size: 0.62em; letter-spacing: -0.04em; }
     #mcb-logo-spark-name { display: flex; align-items: center; }
     #mcb-logo-spark-caret { display: inline-block; width: 0.06em; height: 0.9em; margin-left: 0.04em; background: var(--mc-accent); }
     #mcb-logo-spark-more { position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; align-items: center; gap: 0.7em; margin-top: calc(var(--mc-size-display) * 0.72px);
       font-size: calc(var(--mc-size-title) * 0.72px); white-space: nowrap; }
     #mcb-logo-spark-tagline { font-weight: 550; color: var(--sub); }
-    #mcb-logo-spark-tagline em { font-style: normal; color: var(--pay); }
-    #mcb-logo-spark-btns { display: flex; gap: 0.5em; font-size: 0.72em; }
+    #mcb-logo-spark-tagline em { font-style: normal; color: color-mix(in srgb, var(--pay) 55%, var(--ink)); }
+    #mcb-logo-spark-btns { display: flex; gap: 0.5em; font-size: max(28px, 0.72em); }
     .mcb-logo-spark-btn { padding: 0.55em 1.2em; border-radius: 999px; font-weight: 650; }
     .mcb-logo-spark-btn.mcb-logo-spark-primary { background: var(--mc-accent); color: var(--mc-on-accent); box-shadow: 0 0.6em 1.4em color-mix(in srgb, var(--mc-accent) 35%, transparent); }
     .mcb-logo-spark-btn.mcb-logo-spark-glass { color: var(--ink); }
-    #mcb-logo-spark-link { font-size: 0.66em; color: var(--sub); }
+    #mcb-logo-spark-link { font-size: max(28px, 0.66em); color: var(--sub); }
     #mcb-logo-spark-fx { position: absolute; left: 50%; top: 50%; width: 0; height: 0; font-size: calc(var(--mc-size-display) * 0.9px); }
+    #mcb-logo-spark-stage[data-tall=yes] #mcb-logo-spark-lock, #mcb-logo-spark-stage[data-tall=yes] #mcb-logo-spark-more,
+    #mcb-logo-spark-stage[data-tall=yes] #mcb-logo-spark-fx { top: 38%; }
     #mcb-logo-spark-stage[data-tall=yes] #mcb-logo-spark-fx { font-size: calc(var(--mc-size-display) * 0.7px); }
     #mcb-logo-spark-ringsvg { position: absolute; left: -0.95em; top: -0.95em; width: 1.9em; height: 1.9em; overflow: visible;
       filter: drop-shadow(0 0 0.12em var(--mc-accent)) drop-shadow(0 0 0.35em var(--mc-accent)); }
@@ -72,8 +79,8 @@
     #mcb-logo-spark-flash { position: absolute; inset: 0; background: var(--mc-surface); opacity: 0; pointer-events: none; }
   </style>
   <div id="root" data-composition-id="mcb-logo-spark" data-width="1920" data-height="1080"
-    data-composition-variables='[{"id": "brand", "type": "string", "label": "Product name", "default": "Your product", "maxLength": 24}, {"id": "mark", "type": "string", "label": "One or two letters for the app icon", "default": "Y", "maxLength": 2}, {"id": "tagline", "type": "string", "label": "Tagline (optional)", "default": "Bring your team together", "maxLength": 60}, {"id": "buttons", "type": "string", "label": "Buttons, | between (up to 2, optional)", "default": "Start free|Book a demo", "maxLength": 50}, {"id": "link", "type": "string", "label": "Link (optional)", "default": "example.com", "maxLength": 40}, {"id": "end", "type": "string", "label": "End on light (flash) or night", "default": "light", "maxLength": 5}]'>
-    <div id="mcb-logo-spark-stage" class="clip" data-start="0" data-duration="4.2" data-track-index="0">
+    data-composition-variables='[{"id": "brand", "type": "string", "label": "Product name", "default": "Your product", "maxLength": 24}, {"id": "mark", "type": "string", "label": "One or two letters for the app icon", "default": "Y", "maxLength": 2}, {"id": "logo", "type": "string", "label": "Logo image path in assets/ (from asset_fetch); empty: the drawn mark", "default": "", "maxLength": 400}, {"id": "tagline", "type": "string", "label": "Tagline (optional)", "default": "Bring your team together", "maxLength": 60}, {"id": "buttons", "type": "string", "label": "Buttons, | between (up to 2, optional)", "default": "Start free|Book a demo", "maxLength": 50}, {"id": "link", "type": "string", "label": "Link (optional)", "default": "example.com", "maxLength": 40}, {"id": "end", "type": "string", "label": "End on light (flash) or night", "default": "light", "maxLength": 5}]'>
+    <div id="mcb-logo-spark-stage" class="clip" data-start="0" data-duration="4.8" data-track-index="0">
       <div id="mcb-logo-spark-glow" class="mcb-logo-spark-glow"><div class="mcb-logo-spark-rays"></div></div>
       <div id="mcb-logo-spark-night"><div id="mcb-logo-spark-dust"></div></div>
       <div id="mcb-logo-spark-cam">
@@ -81,7 +88,7 @@
           <svg id="mcb-logo-spark-ringsvg" viewBox="0 0 100 100"><circle id="mcb-logo-spark-ring" cx="50" cy="50" r="46" pathLength="1" transform="rotate(-90 50 50)" /></svg>
           <div id="mcb-logo-spark-orbit"><svg id="mcb-logo-spark-spark" viewBox="0 0 24 24"><path d="M12 0c1 7 5 11 12 12c-7 1-11 5-12 12c-1-7-5-11-12-12c7-1 11-5 12-12z" /></svg></div>
         </div>
-        <div id="mcb-logo-spark-lock"><span id="mcb-logo-spark-icon" class="mcb-logo-spark-tile"><span id="mcb-logo-spark-mark"></span></span><span id="mcb-logo-spark-name"></span></div>
+        <div id="mcb-logo-spark-lock"><span id="mcb-logo-spark-icon" class="mcb-logo-spark-tile"><img id="mcb-logo-spark-logo" data-var-src="logo" alt="" /><span id="mcb-logo-spark-mark"></span></span><span id="mcb-logo-spark-name"></span></div>
         <div id="mcb-logo-spark-more"><div id="mcb-logo-spark-tagline"></div><div id="mcb-logo-spark-btns"></div><div id="mcb-logo-spark-link"></div></div>
       </div>
       <div id="mcb-logo-spark-flash"></div>
@@ -109,7 +116,7 @@
       const ST = num("mc-stagger", 0.07);
       const D = (d) => d * k;
       const host = document.querySelector('[data-composition-id="' + P + '"]');
-      const DUR = parseFloat(host.getAttribute("data-duration")) || 4.2;
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 4.8;
       const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
       stage.dataset.tall = H > W ? "yes" : "no";
       const pick = (v, ok, d) => (ok.includes(v) ? v : d);

@@ -21,7 +21,7 @@
     {
       "id": "images",
       "type": "string",
-      "label": "Picture URLs the user gave, split by | (empty: abstract art tiles)",
+      "label": "Image paths in assets/ (from asset_fetch), split by | (empty: abstract art tiles)",
       "default": "",
       "maxLength": 4000
     },

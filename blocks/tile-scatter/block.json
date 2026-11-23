@@ -21,7 +21,7 @@
     {
       "id": "images",
       "type": "string",
-      "label": "Picture URLs the user gave, split by | (empty: abstract art tiles)",
+      "label": "Image paths in assets/ (from asset_fetch), split by | (empty: abstract art tiles)",
       "default": "",
       "maxLength": 4000
     },
@@ -43,7 +43,7 @@
     {
       "id": "center",
       "type": "string",
-      "label": "Ring only: picture URLs for the centre circle, split by | (they swap)",
+      "label": "Ring only: image paths in assets/ (from asset_fetch) for the centre circle, split by | (they swap)",
       "default": "",
       "maxLength": 2000
     },

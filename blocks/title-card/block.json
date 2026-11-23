@@ -2,7 +2,7 @@
   "name": "title-card",
   "use": "Opening title: kicker, headline and one line under it.",
   "prefix": "mcb-title-card",
-  "duration": 4,
+  "duration": 4.5,
   "params": [
     {
       "id": "kicker",

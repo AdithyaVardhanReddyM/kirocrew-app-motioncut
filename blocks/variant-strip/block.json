@@ -21,7 +21,7 @@
     {
       "id": "images",
       "type": "string",
-      "label": "Picture URLs, one per look, split by | (empty: abstract art)",
+      "label": "Image paths in assets/ (from asset_fetch), one per look, split by | (empty: abstract art)",
       "default": "",
       "maxLength": 4000
     },

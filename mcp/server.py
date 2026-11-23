@@ -11,7 +11,8 @@ request file that the app backend's runner picks up, and wait for it
 (spec 02 design.md, "Where each tool runs"). This process never reads ``secrets/``: voice, music and sound tools hand the
 work to the backend, which alone reads the ElevenLabs key (spec 04).
 
-Usage: ``python mcp/server.py --data <app data dir>``.
+Usage: ``python mcp/server.py --data <app data dir>``. The agent files start it
+through Kiro Crew's bundled ``uv`` with an absolute path (``{UV_BIN}``, ``{APP_ROOT}``).
 """
 
 from __future__ import annotations
@@ -21,11 +22,14 @@ import json
 import os
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
 APP_ROOT = Path(__file__).resolve().parent.parent
-if str(APP_ROOT) not in sys.path:  # Kiro Crew starts us isolated (-I): no script dir on sys.path
+if str(APP_ROOT) not in sys.path:  # started from the chat's folder, maybe isolated (-I)
     sys.path.insert(0, str(APP_ROOT))
 
 from backend import blocks, job_files, lint, projects, safe_path, styles, styles_user  # noqa: E402
@@ -39,6 +43,14 @@ WAIT = 100.0
 PICKUP = 20.0
 MAX_WRITE = 2_000_000
 MAX_READ = 200_000
+#: asset_fetch: biggest download, seconds to wait, and the file types a video can use.
+MAX_ASSET = 15_000_000
+FETCH_TIMEOUT = 30.0
+ASSET_TYPES = {
+    "image/svg+xml": ".svg", "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp",
+    "image/gif": ".gif", "image/avif": ".avif", "font/woff2": ".woff2", "font/woff": ".woff",
+    "font/ttf": ".ttf", "font/otf": ".otf",
+}
 
 
 class ToolError(Exception):
@@ -74,9 +86,16 @@ def text(value: Any) -> Content:
     return [{"type": "text", "text": body}]
 
 
-def _wait(project: Path, kind: str, args: dict[str, Any], timeout: float) -> dict[str, Any]:
-    """Submit a runner job and wait for it; a still-running job comes back as is."""
-    job_id = job_files.submit(project, kind, args)
+def _wait(project: Path, kind: str, args: dict[str, Any], timeout: float, reuse: bool = False) -> dict[str, Any]:
+    """Submit a runner job and wait for it; a still-running job comes back as is.
+
+    *reuse*: join a queued or running job of the same kind and args instead of
+    submitting another. A request no runner picks up within :data:`PICKUP` seconds
+    is withdrawn (so it never runs later) before the refusal.
+    """
+    job_id = job_files.active(project, kind, args) if reuse else None
+    if job_id is None:
+        job_id = job_files.submit(project, kind, args)
     deadline = time.monotonic() + timeout
     picked = time.monotonic() + PICKUP
     while True:
@@ -84,13 +103,23 @@ def _wait(project: Path, kind: str, args: dict[str, Any], timeout: float) -> dic
         if state.get("state") in job_files.TERMINAL:
             return state
         if not job_files.state_path(project, job_id).exists() and time.monotonic() > picked:
-            raise ToolError(
-                f"Job {job_id} was not picked up. The Motioncut app may be off: open its page "
-                "in Kiro Crew, finish the setup card, then try again."
-            )
+            job_files.withdraw(project, job_id)
+            if not job_files.state_path(project, job_id).exists():
+                raise ToolError(
+                    f"Job {job_id} was not picked up, so it was withdrawn and will not run. The Motioncut "
+                    "app may be off: open its page in Kiro Crew, finish the setup card, then try again."
+                )
+            picked = deadline  # the runner took it just now: it will see the cancel
         if time.monotonic() >= deadline:
             return state
         time.sleep(0.25)
+
+
+def _running(state: dict[str, Any], kind: str) -> Content:
+    """The answer for a job that is still queued or running."""
+    return text({"job": state.get("id"), "kind": kind, "state": state.get("state"),
+                 "progress": state.get("progress"), "message": state.get("message"),
+                 "next": "call job_wait with this job id (do not start it again)"})
 
 
 def _failed(state: dict[str, Any]) -> None:
@@ -102,23 +131,32 @@ def _failed(state: dict[str, Any]) -> None:
 
 
 def t_project_create(ctx: Context, a: dict[str, Any]) -> Content:
+    examples = a.get("examples", True)
+    if not isinstance(examples, bool):
+        raise ToolError("examples must be true or false")
     try:
         data = projects.create(ctx.projects, str(a.get("title", "")), str(a.get("ratio") or "16:9"),
-                               str(a.get("style") or ""))
+                               str(a.get("style") or ""), examples=examples)
     except (ValueError, safe_path.PathRefused) as exc:
         raise ToolError(str(exc)) from None
     project = ctx.project(data["id"])
+    scenes = projects.hosts((project / "index.html").read_text(encoding="utf-8"))
+    start = ("The starter's example scenes are mounted. Write brief.md and storyboard.md, then replace "
+             "them: scene_remove the ones you do not keep, then block_add or file_write." if scenes else
+             "No scenes yet (examples: false). Write brief.md and storyboard.md, then add scenes with "
+             "block_add or file_write.")
     return text({
-        "project": data["id"], "ratio": data["ratio"], "style": data["style"],
-        "scenes": projects.hosts((project / "index.html").read_text(encoding="utf-8")),
-        "next": "The starter's example scenes are mounted. Write brief.md and storyboard.md, then "
-                "replace the example scenes with block_add or file_write.",
+        "project": data["id"], "folder": str(project), "ratio": data["ratio"], "style": data["style"],
+        "scenes": scenes,
+        "next": f"{start} Tool paths are relative to folder; give the user folder joined with the file name.",
     })
 
 
 def t_project_read(ctx: Context, a: dict[str, Any]) -> Content:
-    data = projects.read(ctx.projects, ctx.project(a.get("project")).name)
+    project = ctx.project(a.get("project"))
+    data = projects.read(ctx.projects, project.name)
     data.pop("path", None)
+    data["folder"] = str(project)
     return text(data)
 
 
@@ -149,6 +187,24 @@ def t_block_add(ctx: Context, a: dict[str, Any]) -> Content:
         raise ToolError(str(exc)) from None
     projects.touch_changed(project)
     return text(result)
+
+
+def t_scene_remove(ctx: Context, a: dict[str, Any]) -> Content:
+    project = ctx.project(a.get("project"))
+    scenes = a.get("scenes")
+    if isinstance(scenes, str):
+        scenes = [scenes]
+    if not isinstance(scenes, list) or not scenes or not all(isinstance(x, str) and x for x in scenes):
+        raise ToolError("scenes must be a list of scene ids from project_read")
+    try:
+        result = projects.unmount(project, scenes)
+    except (OSError, ValueError) as exc:
+        raise ToolError(str(exc)) from None
+    if not result["removed"]:
+        raise ToolError(f"None of {scenes} is mounted; project_read lists the scene ids")
+    projects.touch_changed(project)
+    return text({**result, "next": "Later scenes keep their start times; close any gap with file_edit on "
+                                   "index.html or re-add a scene at that start."})
 
 
 def _write(project: Path, rel: str, body: str) -> Content:
@@ -187,11 +243,15 @@ def t_file_edit(ctx: Context, a: dict[str, Any]) -> Content:
         raise ToolError(str(exc)) from None
     if not target.is_file():
         raise ToolError(f"{a.get('path')} does not exist; use file_write")
-    body = target.read_text(encoding="utf-8")
-    count = body.count(old)
-    if count != 1:
-        raise ToolError(f"old appears {count} times; give a passage that appears exactly once")
-    return _write(project, str(a.get("path", "")), body.replace(old, new, 1))
+    try:
+        with projects.lock(project):  # the editor may rewrite the same file meanwhile
+            body = target.read_text(encoding="utf-8")
+            count = body.count(old)
+            if count != 1:
+                raise ToolError(f"old appears {count} times; give a passage that appears exactly once")
+            return _write(project, str(a.get("path", "")), body.replace(old, new, 1))
+    except projects.Busy as exc:
+        raise ToolError(str(exc)) from None
 
 
 def t_file_read(ctx: Context, a: dict[str, Any]) -> Content:
@@ -203,20 +263,118 @@ def t_file_read(ctx: Context, a: dict[str, Any]) -> Content:
     if not target.is_file():
         raise ToolError(f"{a.get('path')} does not exist")
     raw = target.read_bytes()
-    try:
-        body = raw[:MAX_READ].decode("utf-8")
-    except UnicodeDecodeError:
-        raise ToolError(f"{a.get('path')} is not a text file") from None
-    more = f"\n[... {len(raw) - MAX_READ} more bytes]" if len(raw) > MAX_READ else ""
+    body = _utf8_head(raw, MAX_READ)
+    if body is None:
+        raise ToolError(f"{a.get('path')} is not a text file")
+    shown = len(body.encode("utf-8"))
+    more = f"\n[... {len(raw) - shown} more bytes]" if len(raw) > shown else ""
     return text(body + more)
+
+
+def _utf8_head(raw: bytes, limit: int) -> str | None:
+    """The first *limit* bytes as text, cut back to a whole character; ``None`` if not UTF-8."""
+    if len(raw) <= limit:
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
+    for back in range(4):  # a UTF-8 character is at most 4 bytes
+        try:
+            return raw[: limit - back].decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+    return None
+
+
+def _asset_type(header: str, url_path: str, head: bytes) -> str | None:
+    """The file extension for a download, from its type header or, failing that, its bytes."""
+    kind = header.split(";")[0].strip().lower()
+    if kind in ASSET_TYPES:
+        return ASSET_TYPES[kind]
+    page = kind in ("text/html", "application/xhtml+xml")  # a web page that may hold an <svg>
+    sniff = head.lstrip()[:256].lower()
+    if head.startswith(b"\x89PNG"):
+        return ".png"
+    if head.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return ".webp"
+    if head.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif"
+    if head.startswith(b"wOF2"):
+        return ".woff2"
+    if not page and (b"<svg" in sniff or (sniff.startswith(b"<?xml") and url_path.lower().endswith(".svg"))):
+        return ".svg"
+    return None
+
+
+def t_asset_fetch(ctx: Context, a: dict[str, Any]) -> Content:
+    project = ctx.project(a.get("project"))
+    url = str(a.get("url", "")).strip()
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ToolError("url must be a full http(s) link to the file itself")
+    request = urllib.request.Request(url, headers={"User-Agent": "Motioncut/0.0.1", "Accept": "image/*,font/*,*/*;q=0.5"})
+    try:
+        with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT) as response:
+            body = response.read(MAX_ASSET + 1)
+            header = response.headers.get("Content-Type") or ""
+    except urllib.error.HTTPError as exc:
+        raise ToolError(f"The site answered {exc.code}; find another link to the file") from None
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise ToolError(f"Could not download it: {getattr(exc, 'reason', exc)}") from None
+    if len(body) > MAX_ASSET:
+        raise ToolError("That file is over 15 MB; find a smaller version")
+    ext = _asset_type(header, parsed.path, body[:512])
+    if ext is None:
+        raise ToolError(f"That link is not an image or font ({header or 'unknown type'}); "
+                        "link the file itself, not the page it is on")
+    stem = Path(str(a.get("name") or "")).stem or Path(urllib.parse.unquote(parsed.path)).stem or "asset"
+    stem = "".join(c if c.isalnum() or c in "-_" else "-" for c in stem.lower()).strip("-")[:60] or "asset"
+    wanted = f"assets/{stem}{ext}"
+    try:
+        with projects.lock(project):
+            target, same = _free_asset(project, stem, ext, body)
+            if not same:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                tmp = target.with_name(f".{target.name}.tmp")
+                tmp.write_bytes(body)
+                os.replace(tmp, target)
+    except safe_path.PathRefused as exc:
+        raise ToolError(str(exc)) from None
+    rel = target.relative_to(project.resolve()).as_posix()
+    answer: dict[str, Any] = {"saved": rel, "bytes": len(body), "from": url,
+                              "use": f'"{rel}" as a block image param, or src="{rel}" in any scene '
+                                     "(paths resolve from the project root)"}
+    if same:
+        answer["note"] = f"{rel} already held this exact file, so nothing was written."
+    else:
+        projects.touch_changed(project)
+        if rel != wanted:
+            answer["note"] = f"{wanted} already exists (a different file), so this one is saved as {rel}."
+    return text(answer)
+
+
+def _free_asset(project: Path, stem: str, ext: str, body: bytes) -> tuple[Path, bool]:
+    """``(path, same)``: the first of ``assets/<stem><ext>``, ``<stem>-2<ext>``, ... that is free
+    or already holds exactly *body* (then ``same`` is true). Never overwrites another file."""
+    for n in range(1, 1000):
+        name = f"assets/{stem}{ext}" if n == 1 else f"assets/{stem}-{n}{ext}"
+        target = safe_path.writable(project, name)
+        if not target.exists():
+            return target, False
+        if target.is_file() and target.stat().st_size == len(body) and target.read_bytes() == body:
+            return target, True
+    raise ToolError(f"assets/ has too many files named {stem}; give a name")
 
 
 def t_check(ctx: Context, a: dict[str, Any]) -> Content:
     project = ctx.project(a.get("project"))
-    state = _wait(project, "check", {}, WAIT)
-    _failed(state)
-    if state.get("state") != "done":
-        return text(f"check is still running as job {state['id']}; call check again in a minute.")
+    state = _wait(project, "check", {}, WAIT, reuse=True)
+    return _answer(project, "check", state)
+
+
+def _check_answer(project: Path, state: dict[str, Any]) -> Content:  # noqa: ARG001
     r = state.get("result") or {}
     head = (f"check: clean ({r.get('warnings', 0)} warning(s))" if r.get("ok")
             else f"check: {r.get('errors', 0)} error(s), {r.get('warnings', 0)} warning(s)")
@@ -228,20 +386,38 @@ def t_check(ctx: Context, a: dict[str, Any]) -> Content:
 
 def t_snapshot(ctx: Context, a: dict[str, Any]) -> Content:
     project = ctx.project(a.get("project"))
-    state = _wait(project, "snapshot", {"at": a.get("at")}, WAIT)
-    _failed(state)
-    if state.get("state") != "done":
-        return text(f"snapshot is still running as job {state['id']}; try again in a minute.")
+    state = _wait(project, "snapshot", {"at": a.get("at")}, WAIT, reuse=True)
+    return _answer(project, "snapshot", state)
+
+
+def _picture(path: Path) -> dict[str, Any]:
+    mime = "image/jpeg" if path.suffix.lower() in (".jpg", ".jpeg") else "image/png"
+    return {"type": "image", "mimeType": mime, "data": base64.b64encode(path.read_bytes()).decode("ascii")}
+
+
+def _snapshot_answer(project: Path, state: dict[str, Any]) -> Content:
+    """Small JPEG previews (or the contact sheet) to look at; the full-size PNGs stay on disk."""
+    r = state.get("result") or {}
+    frames = [f for f in r.get("frames") or [] if isinstance(f, dict)]
+    previews = all(f.get("preview") for f in frames)
+    sheets = [str(x) for x in r.get("sheets") or []][:2]
     out: Content = []
-    for frame in (state.get("result") or {}).get("frames", []):
-        path = safe_path.inside(project, str(frame.get("file", "")))
-        out.append({"type": "text", "text": f"Still at {frame.get('time')} s ({frame.get('file')})"})
-        out.append({"type": "image", "mimeType": "image/png",
-                    "data": base64.b64encode(path.read_bytes()).decode("ascii")})
+    for frame in frames:
+        line = f"Still at {frame.get('time')} s: full size {frame.get('file')}"
+        out.append({"type": "text", "text": line + (f", preview {frame['preview']}" if previews else "")})
+        if previews:
+            out.append(_picture(safe_path.inside(project, str(frame["preview"]))))
+    if not previews and sheets:
+        for sheet in sheets:
+            out.append({"type": "text", "text": f"Contact sheet {sheet} (every still above, labelled by time)"})
+            out.append(_picture(safe_path.inside(project, sheet)))
+    elif not previews:
+        for frame in frames:
+            out.append(_picture(safe_path.inside(project, str(frame.get("file", "")))))
     return out
 
 
-def _render_answer(state: dict[str, Any]) -> Content:
+def _render_answer(state: dict[str, Any], project: Path | None = None) -> Content:  # noqa: ARG001
     if state.get("state") == "done":
         r = state.get("result") or {}
         return text({"job": state.get("id"), "state": "done", "file": r.get("file"), "path": r.get("path"),
@@ -280,14 +456,19 @@ def t_notes_open(ctx: Context, a: dict[str, Any]) -> Content:
 def t_note_done(ctx: Context, a: dict[str, Any]) -> Content:
     project = ctx.project(a.get("project"))
     note_id, reply = str(a.get("id", "")), str(a.get("reply", ""))[:2000]
-    items = projects.notes(project)
-    for note in items:
-        if str(note.get("id")) == note_id:
-            note.update(status="done", reply=reply, doneAt=job_files.now())
-            job_files.write_json(project / "notes.json", {"notes": items})
-            projects.touch_changed(project)
-            return text({"note": note_id, "status": "done"})
-    raise ToolError(f"No note {note_id!r}; call notes_open")
+    try:
+        with projects.lock(project):
+            items = projects.notes(project)
+            note = next((n for n in items if str(n.get("id")) == note_id), None)
+            if note is not None:
+                note.update(status="done", reply=reply, doneAt=job_files.now())
+                job_files.write_json(project / "notes.json", {"notes": items})
+    except projects.Busy as exc:
+        raise ToolError(str(exc)) from None
+    if note is None:
+        raise ToolError(f"No note {note_id!r}; call notes_open")
+    projects.touch_changed(project)
+    return text({"note": note_id, "status": "done"})
 
 
 def _voice(kind: str, keys: tuple[str, ...]) -> Callable[[Context, dict[str, Any]], Content]:
@@ -296,14 +477,53 @@ def _voice(kind: str, keys: tuple[str, ...]) -> Callable[[Context, dict[str, Any
     def tool(ctx: Context, a: dict[str, Any]) -> Content:
         project = ctx.project(a.get("project"))
         state = _wait(project, kind, {k: a[k] for k in keys if k in a}, WAIT)
-        _failed(state)
-        if state.get("state") != "done":
-            return text(f"{kind} is still running as job {state['id']}; call project_read in a minute.")
-        result = dict(state.get("result") or {})
-        result.pop("seconds", None)
-        return text(result)
+        return _answer(project, kind, state)
 
     return tool
+
+
+def _voice_answer(project: Path, state: dict[str, Any]) -> Content:  # noqa: ARG001
+    result = dict(state.get("result") or {})
+    result.pop("seconds", None)
+    return text(result)
+
+
+def _generic_answer(project: Path, state: dict[str, Any]) -> Content:  # noqa: ARG001
+    return text({"job": state.get("id"), "kind": state.get("kind"), "state": state.get("state"),
+                 "message": state.get("message"), "result": state.get("result")})
+
+
+#: kind -> the finished answer its own tool gives; job_wait answers the same way.
+ANSWERS: dict[str, Callable[[Path, dict[str, Any]], Content]] = {
+    "check": _check_answer,
+    "snapshot": _snapshot_answer,
+    "render": lambda project, state: _render_answer(state, project),
+    **{kind: _voice_answer for kind in ("voices", "narrate", "music_pick", "music_make", "sfx_make")},
+}
+
+
+def _answer(project: Path, kind: str, state: dict[str, Any]) -> Content:
+    """A job's answer: refused if it failed, "still running" if not done, else its tool's own shape."""
+    _failed(state)
+    if state.get("state") != "done":
+        return _running(state, kind)
+    return ANSWERS.get(kind, _generic_answer)(project, state)
+
+
+def t_job_wait(ctx: Context, a: dict[str, Any]) -> Content:
+    project = ctx.project(a.get("project"))
+    try:
+        wait = max(0.0, min(WAIT, float(a.get("wait", 60))))
+        state = job_files.wait(project, str(a.get("job", "")), wait)
+    except (TypeError, ValueError) as exc:
+        raise ToolError(str(exc)) from None
+    if state.get("state") == "unknown":
+        raise ToolError("No such job in this project (finished jobs are kept for a while; start it again)")
+    kind = str(state.get("kind") or "")
+    if not kind:
+        req = job_files.read_json(job_files.request_path(project, str(state.get("id"))))
+        kind = str(req.get("kind") or "") if isinstance(req, dict) else ""
+    return _answer(project, kind or "job", state)
 
 
 # ── 06-learn-style ──────────────────────────────────────────────────────────
@@ -341,7 +561,24 @@ def t_style_draft(ctx: Context, a: dict[str, Any]) -> Content:
     project = ctx.project(info["id"])
     return text({"draft": info["id"], "from": info["styleDraft"]["from"],
                  "video": bool(a.get("video")), "tokens": styles_user.draft_tokens(project),
-                 "next": "style_analyze if there is a video; else ask about the look and call style_tokens."})
+                 "bundledFonts": _style_fonts(),
+                 "sample": "The draft project already holds the style's whole starter (every scene mounted); "
+                           "it is the sample. Tune it with style_tokens; do not add scenes over it.",
+                 "next": "style_analyze if there is a video (it also sets the measured colours, pace and "
+                         "ease in the tokens); else ask about the look and call style_tokens."})
+
+
+def _style_fonts() -> list[dict[str, str]]:
+    """The only fonts a style may use: family and file for ``type.*.family`` and ``fonts``."""
+    return [{"family": f["family"], "file": f["file"]} for f in styles_user.bundled_fonts()]
+
+
+def _style_job(project: Path, kind: str, args: dict[str, Any]) -> dict[str, Any]:
+    """Wait on the queued or running job of *kind* if there is one; else submit one and wait."""
+    running = styles_user.active_job(project, kind)
+    if running:
+        return job_files.wait(project, running, WAIT)
+    return _wait(project, kind, args, WAIT)
 
 
 def t_style_analyze(ctx: Context, a: dict[str, Any]) -> Content:
@@ -352,14 +589,17 @@ def t_style_analyze(ctx: Context, a: dict[str, Any]) -> Content:
     if not isinstance(done, dict) or a.get("again"):
         if styles_user.reference_video(data, project.name) is None:
             raise ToolError("This draft has no video. Ask the user to drop one on the Learn a style page.")
-        state = _wait(project, "style_analyze", {}, WAIT)
+        state = _style_job(project, "style_analyze", {})
         _failed(state)
         if state.get("state") != "done":
             return text(f"style_analyze is still running as job {state['id']}; call style_analyze again "
-                        "in a minute (without again).")
+                        "in a minute. It waits on the same job; it does not start another.")
         done = job_files.read_json(refs / "analysis.json") or {}
     out = text({"draft": project.name, "measured": done.get("derived"), "errors": done.get("errors"),
-                "stills": done.get("stills"), "next": "Read the stills, then write style.md and style_tokens."})
+                "stills": done.get("stills"), "setInTokens": done.get("applied"),
+                "tokens": styles_user.draft_tokens(project),
+                "next": "The measured colours, pace and ease are already in the tokens (setInTokens). Read the "
+                        "stills, then write style.md and adjust with style_tokens."})
     for path in [refs / "contact.png", *sorted((refs / "frames").glob("ref-*.png"))[:4]]:
         if path.is_file():
             out.append(_image(path))
@@ -372,16 +612,21 @@ def t_style_tokens(ctx: Context, a: dict[str, Any]) -> Content:
         tokens = styles_user.write_tokens(_data(ctx), project.name, a.get("tokens") or {})
     except ValueError as exc:
         raise ToolError(str(exc)) from None
-    return text({"draft": project.name, "tokens": tokens, "next": "The sample in the draft project now "
-                 "uses these tokens. snapshot or style_compare to look."})
+    return text({"draft": project.name, "tokens": tokens, "bundledFonts": _style_fonts(),
+                 "next": "The sample in the draft project now uses these tokens. snapshot or style_compare "
+                         "to look."})
 
 
 def t_style_compare(ctx: Context, a: dict[str, Any]) -> Content:
     project = _draft(ctx, a)
-    state = _wait(project, "style_compare", {"at": a.get("at")}, WAIT)
+    if styles_user.reference_video(_data(ctx), project.name) is None:
+        raise ToolError("This draft has no reference video to compare against. Use snapshot on the "
+                        "draft to look at the sample.")
+    state = _style_job(project, "style_compare", {"at": a.get("at")})
     _failed(state)
     if state.get("state") != "done":
-        return text(f"style_compare is still running as job {state['id']}; try again in a minute.")
+        return text(f"style_compare is still running as job {state['id']}; call style_compare again in a "
+                    "minute. It waits on the same job; it does not start another.")
     r = state.get("result") or {}
     out = text({"times": r.get("times"), "files": r.get("files")})
     for rel in (r.get("sheets") or r.get("files") or [])[:3]:
@@ -412,7 +657,10 @@ TOOLS: dict[str, tuple[str, dict[str, Any], Callable[[Context, dict[str, Any]], 
     "project_create": (
         "Make a new video project from a style's starter. Returns the project id.",
         _schema({"title": {"type": "string"}, "ratio": {"type": "string", "enum": list(projects.RATIOS)},
-                 "style": {"type": "string", "description": "Style id from style_list"}}, ["title"]),
+                 "style": {"type": "string", "description": "Style id from style_list"},
+                 "examples": {"type": "boolean",
+                              "description": "Keep the starter's example scenes (default true); false starts "
+                                             "with none mounted and their files removed"}}, ["title"]),
         t_project_create),
     "project_read": (
         "One project: project.json, brief, storyboard, mounted scenes, open notes, last check.",
@@ -429,6 +677,12 @@ TOOLS: dict[str, tuple[str, dict[str, Any], Callable[[Context, dict[str, Any]], 
                  "params": {"type": "object", "description": "Block params by id"}},
                 ["project", "block", "scene", "start"]),
         t_block_add),
+    "scene_remove": (
+        "Take scenes out of the video: unmounts them from index.html, deletes their compositions/ files and "
+        "shortens the video to the last scene left. Use it to clear the starter's example scenes.",
+        _schema({**_P, "scenes": {"type": "array", "items": {"type": "string"},
+                                  "description": "Scene ids from project_read"}}, ["project", "scenes"]),
+        t_scene_remove),
     "file_write": (
         "Write a whole project file (scene HTML, index.html, brief.md, storyboard.md). Runs a quick lint.",
         _schema({**_P, "path": {"type": "string"}, "text": {"type": "string"}}, ["project", "path", "text"]),
@@ -440,10 +694,20 @@ TOOLS: dict[str, tuple[str, dict[str, Any], Callable[[Context, dict[str, Any]], 
         t_file_edit),
     "file_read": ("Read a project text file.", _schema({**_P, "path": {"type": "string"}}, ["project", "path"]),
                   t_file_read),
-    "check": ("Run hyperframes check (lint, runtime, layout, contrast, craft). Returns findings as lines.",
+    "asset_fetch": (
+        "Download an image (svg, png, jpg, webp, gif, avif) or font from a web link into the project's "
+        "assets/ folder, so scenes can use it. The link must point at the file itself; find it with "
+        "web_search or web_fetch first.",
+        _schema({**_P, "url": {"type": "string"},
+                 "name": {"type": "string", "description": "File name to save as, like kiro-crew-logo"}},
+                ["project", "url"]),
+        t_asset_fetch),
+    "check": ("Run hyperframes check (lint, runtime, layout, contrast, craft). Returns findings as lines. "
+              "If it is still running it returns a job id: call job_wait, not check again.",
               _schema(_P, ["project"]), t_check),
     "snapshot": (
-        "PNG stills of the video at the given seconds (up to 8), returned as images to look at.",
+        "Stills of the video at the given seconds (up to 8), returned as small images to look at; the "
+        "full-size PNGs are saved under snapshots/. If still running it returns a job id: call job_wait.",
         _schema({**_P, "at": {"type": "array", "items": {"type": "number"}}}, ["project"]), t_snapshot),
     "render_start": (
         "Render the video to MP4 in the background. Waits up to `wait` seconds (max 100), then returns the job.",
@@ -454,6 +718,12 @@ TOOLS: dict[str, tuple[str, dict[str, Any], Callable[[Context, dict[str, Any]], 
         "A render job's state; waits up to `wait` seconds (default 60) for it to finish.",
         _schema({**_P, "job": {"type": "string"}, "wait": {"type": "number"}}, ["project", "job"]),
         t_render_status),
+    "job_wait": (
+        "Wait up to `wait` seconds (default 60, max 100) for a job another tool started (check, snapshot, "
+        "render, narrate, music, sfx) and return its answer, in the same shape that tool gives.",
+        _schema({**_P, "job": {"type": "string", "description": "Job id the tool returned"},
+                 "wait": {"type": "number"}}, ["project", "job"]),
+        t_job_wait),
     "notes_open": ("The user's open notes on the video.", _schema(_P, ["project"]), t_notes_open),
     "note_done": ("Mark a note done with a one-line reply.",
                   _schema({**_P, "id": {"type": "string"}, "reply": {"type": "string"}}, ["project", "id", "reply"]),

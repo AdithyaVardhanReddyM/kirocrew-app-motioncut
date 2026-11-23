@@ -5,7 +5,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-logo-outro-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
-      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+      font-weight: var(--mc-weight-body); font-size: max(28px, calc(var(--mc-size-body) * 1px)); }
     .mcb-logo-outro-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
       text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
     .mcb-logo-outro-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
@@ -20,14 +20,22 @@
     #mcb-logo-outro-a { left: 0; top: 0; background: var(--mc-accent); }
     #mcb-logo-outro-b { right: 0; bottom: 0; background: var(--mc-highlight); }
     #mcb-logo-outro-c { left: 21%; top: 21%; background: var(--mc-series-2); opacity: 0.9; }
+    /* The logo shows once HyperFrames sets its src; then the drawn mark steps aside. */
+    #mcb-logo-outro-logo { display: block; height: calc(var(--mc-size-display) * 1.3px); width: min(70%, calc(var(--mc-size-display) * 4.2px));
+      object-fit: contain; margin-bottom: 0.7em; }
+    #mcb-logo-outro-logo:not([src]), #mcb-logo-outro-logo[src=""] { display: none; }
+    #mcb-logo-outro-logo[src]:not([src=""]) ~ #mcb-logo-outro-mark { display: none; }
     #mcb-logo-outro-brand { font-size: calc(var(--mc-size-display) * 0.95px); }
     #mcb-logo-outro-tag { margin-top: 0.5em; color: var(--mc-muted); }
     #mcb-logo-outro-link { margin-top: 1.2em; padding: 0.35em 1em; border-radius: 999px; border: 3px solid var(--mc-text); font-weight: 700; }
+    /* 9:16: keep words inside the band the phone apps leave clear (288-1248 px down). */
+    @media (max-aspect-ratio: 3/4) { .mcb-logo-outro-frame { top: 15.6%; bottom: 35.2%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); } #mcb-logo-outro-body { top: 15.6%; bottom: 35.2%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); } }
   </style>
   <div id="root" data-composition-id="mcb-logo-outro" data-width="1920" data-height="1080"
-    data-composition-variables='[{"id": "brand", "type": "string", "label": "Name", "default": "Your channel", "maxLength": 30}, {"id": "tagline", "type": "string", "label": "Line", "default": "New videos every Tuesday", "maxLength": 60}, {"id": "link", "type": "string", "label": "Link", "default": "example.com/subscribe", "maxLength": 50}]'>
+    data-composition-variables='[{"id": "brand", "type": "string", "label": "Name", "default": "Your channel", "maxLength": 30}, {"id": "logo", "type": "string", "label": "Logo image path in assets/ (from asset_fetch); empty: the drawn mark", "default": "", "maxLength": 400}, {"id": "tagline", "type": "string", "label": "Line", "default": "New videos every Tuesday", "maxLength": 60}, {"id": "link", "type": "string", "label": "Link", "default": "example.com/subscribe", "maxLength": 50}]'>
     <div id="mcb-logo-outro-stage" class="clip" data-start="0" data-duration="3.5" data-track-index="0">
       <div id="mcb-logo-outro-body">
+        <img id="mcb-logo-outro-logo" data-var-src="logo" alt="" />
         <div id="mcb-logo-outro-mark"><div id="mcb-logo-outro-a" class="mcb-logo-outro-sq"></div><div id="mcb-logo-outro-b" class="mcb-logo-outro-sq"></div><div id="mcb-logo-outro-c" class="mcb-logo-outro-sq"></div></div>
         <div id="mcb-logo-outro-brand" class="mcb-logo-outro-display" data-var-text="brand">Your channel</div>
         <div id="mcb-logo-outro-tag" data-var-text="tagline">New videos every Tuesday</div>
@@ -75,6 +83,7 @@
       const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 3.5;
 
       tl.fromTo($$(".mcb-logo-outro-sq"), { scale: 0, rotation: -40 }, { scale: 1, rotation: 0, duration: D(0.6), ease: "back.out(1.8)", stagger: 0.1 }, 0.05);
+      tl.fromTo("#mcb-logo-outro-logo", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: D(0.6), ease: "back.out(1.6)" }, 0.05);
       enter(tl, "#mcb-logo-outro-brand", 0.4, 0.6);
       enter(tl, "#mcb-logo-outro-tag", 0.6, 0.5, "fade");
       enter(tl, "#mcb-logo-outro-link", 0.8, 0.5, "pop");

@@ -18,9 +18,9 @@ describe('token editor state', () => {
     expect(() => colorPatch('accent', 'red')).toThrow()
   })
 
-  it('ships the font file with a font change', () => {
+  it('changes only titles and body, so the typewriter and hand fonts stay listed', () => {
     const f = { family: 'Sora', file: 'Sora/Sora.woff2', weights: '100 800' }
-    expect(fontPatch(f)).toEqual({ type: { display: { family: 'Sora' }, body: { family: 'Sora' } }, fonts: [f] })
+    expect(fontPatch(f)).toEqual({ type: { display: { family: 'Sora' }, body: { family: 'Sora' } } })
   })
 
   it('sends one merged write per pause', () => {

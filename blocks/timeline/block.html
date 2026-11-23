@@ -5,7 +5,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-timeline-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
-      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+      font-weight: var(--mc-weight-body); font-size: max(28px, calc(var(--mc-size-body) * 1px)); }
     .mcb-timeline-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
       text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
     .mcb-timeline-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
@@ -25,6 +25,8 @@
       background: var(--mc-surface); border: 5px solid var(--mc-accent); box-sizing: border-box; }
     .mcb-timeline-date { position: absolute; bottom: 58%; left: -4em; width: 8em; text-align: center; font-size: calc(var(--mc-size-title) * 0.9px); }
     .mcb-timeline-note { position: absolute; top: 58%; left: -4.5em; width: 9em; text-align: center; color: var(--mc-muted); line-height: 1.25; }
+    /* 9:16: keep words inside the band the phone apps leave clear (288-1248 px down). */
+    @media (max-aspect-ratio: 3/4) { .mcb-timeline-frame { top: 15.6%; bottom: 35.2%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); } }
   </style>
   <div id="root" data-composition-id="mcb-timeline" data-width="1920" data-height="1080"
     data-composition-variables='[{"id": "title", "type": "string", "label": "Title", "default": "How we got here", "maxLength": 50}, {"id": "items", "type": "string", "label": "Items (Date:Note with |)", "default": "2019:First sketch|2021:First thousand users|2023:Team of forty|2026:Used in 30 countries", "maxLength": 400}]'>
@@ -88,7 +90,7 @@
       });
       enter(tl, "#mcb-timeline-title", 0.05, 0.5);
       tl.fromTo("#mcb-timeline-line", { scaleX: 0 }, { scaleX: 1, duration: D(0.6), ease: EO }, 0.2);
-      const step = (DUR - 1.8) / n;
+      const step = (DUR - 2.4) / n;  // the last note holds 2 s before the exit
       tl.fromTo("#mcb-timeline-fill", { scaleX: 0 }, { scaleX: 1, duration: step * n, ease: "none" }, 0.6);
       els.forEach((e, i) => {
         const t0 = 0.6 + step * (i + 0.15);

@@ -5,7 +5,7 @@
   <style>
     #root { position: absolute; inset: 0; }
     #mcb-process-steps-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
-      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+      font-weight: var(--mc-weight-body); font-size: max(28px, calc(var(--mc-size-body) * 1px)); }
     .mcb-process-steps-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
       text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
     .mcb-process-steps-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
@@ -25,6 +25,8 @@
       transform-origin: left center; border-radius: 999px; margin: 0 0.35em; }
     .mcb-process-steps-arrow::after { content: ""; position: absolute; right: -4px; top: -9px; border-left: 16px solid var(--mc-text);
       border-top: 12px solid transparent; border-bottom: 12px solid transparent; }
+    /* 9:16: keep words inside the band the phone apps leave clear (288-1248 px down). */
+    @media (max-aspect-ratio: 3/4) { .mcb-process-steps-frame { top: 15.6%; bottom: 35.2%; left: max(calc(var(--mc-margin) * 1px), 17.8%); right: max(calc(var(--mc-margin) * 1px), 17.8%); } }
   </style>
   <div id="root" data-composition-id="mcb-process-steps" data-width="1920" data-height="1080"
     data-composition-variables='[{"id": "title", "type": "string", "label": "Title", "default": "Three steps to start", "maxLength": 50}, {"id": "steps", "type": "string", "label": "Steps (Name:Detail with |)", "default": "Write:Say what the video is about|Pick:Choose a style and a length|Share:Render and send it", "maxLength": 400}]'>
