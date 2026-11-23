@@ -564,7 +564,8 @@ function colors(el) {
 		bg: g("--px-bg"),
 		a: g("--hero-a"),
 		b: g("--hero-b"),
-		accent: g("--accent")
+		accent: g("--accent"),
+		onAccent: g("--accent-ink")
 	};
 }
 var MODES = {
@@ -633,14 +634,14 @@ var MODES = {
 		const { pitch: P, square: S } = PIXELS.mark;
 		const cols = Math.floor(w / P), rows = Math.floor(h / P);
 		const ox = Math.floor((w - (cols * P - (P - S))) / 2), oy = Math.floor((h - (rows * P - (P - S))) / 2);
-		const th = Math.max(3, rows - 4 | 1), tw = (th + 1) / 2;
-		const ty = Math.floor((rows - th) / 2), tx = Math.floor((cols - tw) / 2) + (tw > 2 ? 1 : 0);
+		const th = Math.max(3, rows - 4 | 1), tw = Math.round(th * .85), half = (th + 1) / 2;
+		const rowW = (k) => Math.round((Math.min(k, th - 1 - k) + 1) * tw / half);
+		const ty = Math.floor((rows - th) / 2), tx = Math.floor((cols - tw) / 2) + Math.round(tw / 6);
 		ctx.clearRect(0, 0, w, h);
 		for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-			const edgeI = i === 0 || i === cols - 1, edgeJ = j === 0 || j === rows - 1;
-			if (edgeI && edgeJ) continue;
+			if ((i === 0 || i === cols - 1) && (j === 0 || j === rows - 1)) continue;
 			const k = j - ty;
-			ctx.fillStyle = k >= 0 && k < th && i >= tx && i < tx + Math.min(k, th - 1 - k) + 1 ? C.accent : edgeI || edgeJ ? C.pale : C.faint;
+			ctx.fillStyle = k >= 0 && k < th && i >= tx && i < tx + rowW(k) ? C.onAccent : C.accent;
 			ctx.fillRect(ox + i * P, oy + j * P, S, S);
 		}
 	},

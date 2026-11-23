@@ -21,7 +21,7 @@ const smooth = (a: number, b: number, v: number) => {
   return x * x * (3 - 2 * x)
 }
 
-type Colors = Record<'deep' | 'mid' | 'pale' | 'faint' | 'bg' | 'a' | 'b' | 'accent', string>
+type Colors = Record<'deep' | 'mid' | 'pale' | 'faint' | 'bg' | 'a' | 'b' | 'accent' | 'onAccent', string>
 
 interface Entry {
   cv: HTMLCanvasElement
@@ -37,7 +37,7 @@ function colors(el: Element): Colors {
   const g = (n: string) => cs.getPropertyValue(n).trim()
   return {
     deep: g('--px-deep'), mid: g('--px-mid'), pale: g('--px-pale'), faint: g('--px-faint'),
-    bg: g('--px-bg'), a: g('--hero-a'), b: g('--hero-b'), accent: g('--accent'),
+    bg: g('--px-bg'), a: g('--hero-a'), b: g('--hero-b'), accent: g('--accent'), onAccent: g('--accent-ink'),
   }
 }
 
@@ -101,22 +101,23 @@ const MODES: Record<PxMode, (ctx: Ctx, w: number, h: number, t: number, e: Entry
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++)
       if (smooth(0.15, 1, i / cols) * 0.55 * (0.7 + 0.3 * Math.sin(j * 0.9 + i * 0.13)) > bay(i, j)) ctx.fillRect(i * P, j * P, S, S)
   },
-  /* Empty-state mark: a pixel screen (pale frame with cut corners, faint inside) with a play
-     triangle built cell by cell, so it stays crisp at any size. Still. */
+  /* Empty-state mark: a filled accent pixel screen with cut corners and a play triangle in the
+     accent ink, built cell by cell so it stays crisp at any size. Still. */
   mark(ctx, w, h, _t, _e, C) {
     const { pitch: P, square: S } = PIXELS.mark
     const cols = Math.floor(w / P), rows = Math.floor(h / P)
     const ox = Math.floor((w - (cols * P - (P - S))) / 2), oy = Math.floor((h - (rows * P - (P - S))) / 2)
-    // Odd triangle height, rows - 4 at most; each row k is min(k, th - 1 - k) + 1 cells wide.
-    const th = Math.max(3, (rows - 4) | 1), tw = (th + 1) / 2
-    const ty = Math.floor((rows - th) / 2), tx = Math.floor((cols - tw) / 2) + (tw > 2 ? 1 : 0)
+    // Odd triangle height, rows - 4 at most, about 0.85 of it wide (a play button's proportions).
+    const th = Math.max(3, (rows - 4) | 1), tw = Math.round(th * 0.85), half = (th + 1) / 2
+    const rowW = (k: number) => Math.round(((Math.min(k, th - 1 - k) + 1) * tw) / half)
+    // Nudged right by a sixth of its width: a triangle's mass sits left of its box.
+    const ty = Math.floor((rows - th) / 2), tx = Math.floor((cols - tw) / 2) + Math.round(tw / 6)
     ctx.clearRect(0, 0, w, h)
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-      const edgeI = i === 0 || i === cols - 1, edgeJ = j === 0 || j === rows - 1
-      if (edgeI && edgeJ) continue
+      if ((i === 0 || i === cols - 1) && (j === 0 || j === rows - 1)) continue
       const k = j - ty
-      const inTri = k >= 0 && k < th && i >= tx && i < tx + Math.min(k, th - 1 - k) + 1
-      ctx.fillStyle = inTri ? C.accent : edgeI || edgeJ ? C.pale : C.faint
+      const inTri = k >= 0 && k < th && i >= tx && i < tx + rowW(k)
+      ctx.fillStyle = inTri ? C.onAccent : C.accent
       ctx.fillRect(ox + i * P, oy + j * P, S, S)
     }
   },
