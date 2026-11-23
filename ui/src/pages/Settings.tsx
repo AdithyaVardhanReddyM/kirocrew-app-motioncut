@@ -153,7 +153,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
       </div>
       <div className="set-head">
         <h2 className="h1">Voice and music</h2>
-        <p className="muted small">Local voices and the music library work offline. ElevenLabs uses your own key and plan.</p>
+        <p className="muted small">ElevenLabs uses your own key and plan. Local voices are coming soon. The library has a few sound effects and plays music from your own folder.</p>
       </div>
       {status && (
         <div className="ed-status">
@@ -164,7 +164,9 @@ export function Settings({ onBack }: { onBack: () => void }) {
 
       <Panel as="section" className="set-card" aria-labelledby="set-narr">
         <h3 id="set-narr" className="h2 set-title">Narration</h3>
-        <Row name="Voice from" desc="Captions follow the spoken words, whichever you pick.">
+        <Row name="Voice from" desc={conf.narration === 'local'
+          ? 'Local voices are coming soon: Motioncut cannot install them yet. Pick ElevenLabs, or Off for no narration.'
+          : conf.narration === 'elevenlabs' ? 'Narration uses your ElevenLabs key and plan.' : 'Videos have no narration.'}>
           <Segmented label="Narration" value={conf.narration} options={NARRATION} onChange={(v) => save({ narration: v })} />
         </Row>
         {conf.narration !== 'off' && (
@@ -188,10 +190,11 @@ export function Settings({ onBack }: { onBack: () => void }) {
 
       <Panel as="section" className="set-card" aria-labelledby="set-music">
         <h3 id="set-music" className="h2 set-title">Music and sound</h3>
-        <Row name="Music from" desc={conf.music === 'elevenlabs' ? read.musicNote : 'The library is free music that ships with Motioncut.'}>
+        <Row name="Music from" desc={conf.music === 'elevenlabs' ? read.musicNote
+          : conf.music === 'library' ? 'No music comes with Motioncut yet. The library plays tracks from your music folder below.' : 'Videos have no music.'}>
           <Segmented label="Music" value={conf.music} options={SOURCES} onChange={(v) => save({ music: v })} />
         </Row>
-        <Row name="Sound effects from">
+        <Row name="Sound effects from" desc={conf.sfx === 'library' ? 'Eight short sounds come with Motioncut and work offline.' : undefined}>
           <Segmented label="Sound effects" value={conf.sfx} options={SOURCES} onChange={(v) => save({ sfx: v })} />
         </Row>
         <Row name="Your music folder" desc={read.musicFolderMissing && conf.musicFolder

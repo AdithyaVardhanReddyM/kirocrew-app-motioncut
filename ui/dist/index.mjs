@@ -8024,7 +8024,7 @@ function Settings({ onBack }) {
 					children: "Voice and music"
 				}), /* @__PURE__ */ jsx("p", {
 					className: "muted small",
-					children: "Local voices and the music library work offline. ElevenLabs uses your own key and plan."
+					children: "ElevenLabs uses your own key and plan. Local voices are coming soon. The library has a few sound effects and plays music from your own folder."
 				})]
 			}),
 			status && /* @__PURE__ */ jsxs("div", {
@@ -8051,7 +8051,7 @@ function Settings({ onBack }) {
 					}),
 					/* @__PURE__ */ jsx(Row, {
 						name: "Voice from",
-						desc: "Captions follow the spoken words, whichever you pick.",
+						desc: conf.narration === "local" ? "Local voices are coming soon: Motioncut cannot install them yet. Pick ElevenLabs, or Off for no narration." : conf.narration === "elevenlabs" ? "Narration uses your ElevenLabs key and plan." : "Videos have no narration.",
 						children: /* @__PURE__ */ jsx(Segmented, {
 							label: "Narration",
 							value: conf.narration,
@@ -8116,7 +8116,7 @@ function Settings({ onBack }) {
 					}),
 					/* @__PURE__ */ jsx(Row, {
 						name: "Music from",
-						desc: conf.music === "elevenlabs" ? read.musicNote : "The library is free music that ships with Motioncut.",
+						desc: conf.music === "elevenlabs" ? read.musicNote : conf.music === "library" ? "No music comes with Motioncut yet. The library plays tracks from your music folder below." : "Videos have no music.",
 						children: /* @__PURE__ */ jsx(Segmented, {
 							label: "Music",
 							value: conf.music,
@@ -8126,6 +8126,7 @@ function Settings({ onBack }) {
 					}),
 					/* @__PURE__ */ jsx(Row, {
 						name: "Sound effects from",
+						desc: conf.sfx === "library" ? "Eight short sounds come with Motioncut and work offline." : void 0,
 						children: /* @__PURE__ */ jsx(Segmented, {
 							label: "Sound effects",
 							value: conf.sfx,
