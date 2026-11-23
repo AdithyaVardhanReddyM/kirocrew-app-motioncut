@@ -94,9 +94,12 @@ def test_brand_check_still_refuses_names(bad: str) -> None:
 
 
 def test_every_shipped_font_can_be_used() -> None:
-    families = {f["family"] for f in styles_user.bundled_fonts()}
-    shipped = {p.parent.name for p in (projects.app_root() / "fonts").glob("*/*.woff2")}
-    assert len(families) == len(shipped) and {"Sora", "Urbanist", "Courier Prime", "Caveat Brush"} <= families
+    fonts = styles_user.bundled_fonts()
+    families = {f["family"] for f in fonts}
+    # One folder can hold several families (Playfair Display: upright and italic files).
+    shipped = {f"{p.parent.name}/{p.name}" for p in (projects.app_root() / "fonts").glob("*/*") if p.suffix in (".woff2", ".ttf")}
+    assert {f["file"] for f in fonts} == shipped
+    assert {"Sora", "Urbanist", "Courier Prime", "Caveat Brush", "Playfair Display Italic"} <= families
 
 
 def test_font_swap_keeps_the_other_roles_fonts(tmp_path: Path) -> None:
@@ -107,14 +110,14 @@ def test_font_swap_keeps_the_other_roles_fonts(tmp_path: Path) -> None:
         "type": {"display": {"family": "Sora"}, "body": {"family": "Sora"}},
         "palette": {"accent": "#225588"}, "motion": {"energy": 0.4}})
     fams = [f["family"] for f in tokens["fonts"]]
-    assert set(fams) == {"Sora", "Courier Prime", "Caveat Brush"}  # Bricolage and Inter unused now
+    assert set(fams) == {"Sora", "Courier Prime", "Playfair Display Italic"}  # Playfair Display and Inter unused now
     assert tokens["palette"]["accent"] == "#225588" and tokens["motion"]["energy"] == 0.4
     assert (data / "projects" / did / "assets" / "fonts" / "Sora.woff2").is_file()
     # The old patch shape (fonts replaced by one entry) is mended rather than refused.
     tokens = styles_user.write_tokens(data, did, {
         "type": {"display": {"family": "Inter"}, "body": {"family": "Inter"}},
         "fonts": [{"family": "Inter", "file": "Inter/Inter.woff2", "weights": "100 900"}]})
-    assert {f["family"] for f in tokens["fonts"]} == {"Inter", "Courier Prime", "Caveat Brush"}
+    assert {f["family"] for f in tokens["fonts"]} == {"Inter", "Courier Prime", "Playfair Display Italic"}
     with pytest.raises(ValueError, match="use one of .*Urbanist"):
         styles_user.write_tokens(data, did, {"type": {"display": {"family": "Comic Sans"}}})
 

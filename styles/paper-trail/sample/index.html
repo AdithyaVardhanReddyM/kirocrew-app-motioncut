@@ -2,54 +2,54 @@
 <!-- Motioncut gallery sample for the "Paper Trail" style.
      The --mc-* variables below are this project's copy of styles/paper-trail/tokens.json (16:9).
      Switching style rewrites only this list. assets/ (fonts, gsap.min.js) is added by project_create.
-     5 s loop for the style gallery, saying what Motioncut does: the hook, then the panel-wipe turn. -->
+     5 s loop for the style gallery: two cutout posters. -->
 <html lang="en" data-composition-variables='[
-  {"id": "mc-bg", "type": "color", "label": "Colour: bg", "default": "#d3ca8a"},
-  {"id": "mc-surface", "type": "color", "label": "Colour: surface", "default": "#efe7cf"},
-  {"id": "mc-text", "type": "color", "label": "Colour: text", "default": "#1b1c18"},
-  {"id": "mc-muted", "type": "color", "label": "Colour: muted", "default": "#5d5639"},
-  {"id": "mc-line", "type": "color", "label": "Colour: line", "default": "#1b1c18"},
-  {"id": "mc-accent", "type": "color", "label": "Colour: accent", "default": "#a41c00"},
-  {"id": "mc-on-accent", "type": "color", "label": "Colour: on accent", "default": "#f4ecd8"},
-  {"id": "mc-highlight", "type": "color", "label": "Colour: highlight", "default": "#e8d345"},
-  {"id": "mc-on-highlight", "type": "color", "label": "Colour: on highlight", "default": "#7a1400"},
-  {"id": "mc-series-1", "type": "color", "label": "Chart series 1", "default": "#a41c00"},
-  {"id": "mc-series-2", "type": "color", "label": "Chart series 2", "default": "#73a47f"},
-  {"id": "mc-series-3", "type": "color", "label": "Chart series 3", "default": "#e8d345"},
-  {"id": "mc-series-4", "type": "color", "label": "Chart series 4", "default": "#1b1c18"},
-  {"id": "mc-series-5", "type": "color", "label": "Chart series 5", "default": "#c9783a"},
-  {"id": "mc-series-6", "type": "color", "label": "Chart series 6", "default": "#8a8063"},
-  {"id": "mc-font-display", "type": "string", "label": "Display font", "default": "\"Bricolage Grotesque\", sans-serif"},
+  {"id": "mc-bg", "type": "color", "label": "Colour: bg", "default": "#e5e1db"},
+  {"id": "mc-surface", "type": "color", "label": "Colour: surface", "default": "#f3f0ea"},
+  {"id": "mc-text", "type": "color", "label": "Colour: text", "default": "#141212"},
+  {"id": "mc-muted", "type": "color", "label": "Colour: muted", "default": "#6b6560"},
+  {"id": "mc-line", "type": "color", "label": "Colour: line", "default": "#141212"},
+  {"id": "mc-accent", "type": "color", "label": "Colour: accent", "default": "#c22b26"},
+  {"id": "mc-on-accent", "type": "color", "label": "Colour: on accent", "default": "#f6f2ec"},
+  {"id": "mc-highlight", "type": "color", "label": "Colour: highlight", "default": "#f0ca1a"},
+  {"id": "mc-on-highlight", "type": "color", "label": "Colour: on highlight", "default": "#141212"},
+  {"id": "mc-series-1", "type": "color", "label": "Chart series 1", "default": "#e79d8c"},
+  {"id": "mc-series-2", "type": "color", "label": "Chart series 2", "default": "#a7d289"},
+  {"id": "mc-series-3", "type": "color", "label": "Chart series 3", "default": "#c22b26"},
+  {"id": "mc-series-4", "type": "color", "label": "Chart series 4", "default": "#f0ca1a"},
+  {"id": "mc-series-5", "type": "color", "label": "Chart series 5", "default": "#141212"},
+  {"id": "mc-series-6", "type": "color", "label": "Chart series 6", "default": "#9c958d"},
+  {"id": "mc-font-display", "type": "string", "label": "Display font", "default": "\"Playfair Display\", serif"},
   {"id": "mc-font-body", "type": "string", "label": "Body font", "default": "\"Inter\", sans-serif"},
   {"id": "mc-weight-display", "type": "number", "label": "Display weight", "default": 800},
   {"id": "mc-weight-body", "type": "number", "label": "Body weight", "default": 600},
   {"id": "mc-font-mono", "type": "string", "label": "Typewriter font", "default": "\"Courier Prime\", monospace"},
   {"id": "mc-weight-mono", "type": "number", "label": "Typewriter weight", "default": 700},
-  {"id": "mc-font-hand", "type": "string", "label": "Hand font", "default": "\"Caveat Brush\", cursive"},
-  {"id": "mc-weight-hand", "type": "number", "label": "Hand weight", "default": 400},
+  {"id": "mc-font-hand", "type": "string", "label": "Hand font", "default": "\"Playfair Display Italic\", serif"},
+  {"id": "mc-weight-hand", "type": "number", "label": "Hand weight", "default": 700},
   {"id": "mc-case", "type": "string", "label": "Display case", "default": "none"},
-  {"id": "mc-tracking", "type": "number", "label": "Display tracking (em)", "default": -0.03},
-  {"id": "mc-size-display", "type": "number", "label": "Size: display (px)", "default": 120},
+  {"id": "mc-tracking", "type": "number", "label": "Display tracking (em)", "default": -0.015},
+  {"id": "mc-size-display", "type": "number", "label": "Size: display (px)", "default": 128},
   {"id": "mc-size-title", "type": "number", "label": "Size: title (px)", "default": 64},
   {"id": "mc-size-body", "type": "number", "label": "Size: body (px)", "default": 34},
   {"id": "mc-size-caption", "type": "number", "label": "Size: caption (px)", "default": 40},
   {"id": "mc-size-figure", "type": "number", "label": "Size: figure (px)", "default": 260},
   {"id": "mc-margin", "type": "number", "label": "Margin (px)", "default": 96},
-  {"id": "mc-text-max", "type": "number", "label": "Text width (% of frame)", "default": 62},
+  {"id": "mc-text-max", "type": "number", "label": "Text width (% of frame)", "default": 64},
   {"id": "mc-radius", "type": "number", "label": "Corner radius (px)", "default": 2},
   {"id": "mc-stroke", "type": "number", "label": "Card border (px)", "default": 0},
-  {"id": "mc-shadow", "type": "string", "label": "Card shadow (CSS)", "default": "4px 6px 0 rgba(27, 28, 24, 0.22)"},
+  {"id": "mc-shadow", "type": "string", "label": "Card shadow (CSS)", "default": "0 8px 18px rgba(20, 18, 18, 0.18)"},
   {"id": "mc-enter", "type": "string", "label": "Enter", "default": "pop"},
   {"id": "mc-exit", "type": "string", "label": "Exit", "default": "none"},
   {"id": "mc-ease-in", "type": "string", "label": "Ease in (GSAP)", "default": "power2.in"},
-  {"id": "mc-ease-out", "type": "string", "label": "Ease out (GSAP)", "default": "back.out(1.6)"},
-  {"id": "mc-energy", "type": "number", "label": "Motion energy (0-1)", "default": 0.7},
-  {"id": "mc-stagger", "type": "number", "label": "Stagger (s)", "default": 0.12},
-  {"id": "mc-shot-len", "type": "number", "label": "Typical shot (s)", "default": 3},
-  {"id": "mc-hold", "type": "number", "label": "Hold before a cut (s)", "default": 0.6},
+  {"id": "mc-ease-out", "type": "string", "label": "Ease out (GSAP)", "default": "power3.out"},
+  {"id": "mc-energy", "type": "number", "label": "Motion energy (0-1)", "default": 0.6},
+  {"id": "mc-stagger", "type": "number", "label": "Stagger (s)", "default": 0.1},
+  {"id": "mc-shot-len", "type": "number", "label": "Typical shot (s)", "default": 3.5},
+  {"id": "mc-hold", "type": "number", "label": "Hold before a cut (s)", "default": 0.8},
   {"id": "mc-captions", "type": "boolean", "label": "Captions on", "default": true},
   {"id": "mc-caption-position", "type": "string", "label": "Caption position", "default": "bottom"},
-  {"id": "mc-caption-style", "type": "string", "label": "Caption look", "default": "box"},
+  {"id": "mc-caption-style", "type": "string", "label": "Caption look", "default": "pop"},
   {"id": "mc-wpm", "type": "number", "label": "Narration pace (wpm)", "default": 165}
 ]'>
   <head>
@@ -57,29 +57,32 @@
     <meta name="viewport" content="width=1920, height=1080" />
     <script src="assets/gsap.min.js"></script>
     <style>
-      @font-face { font-family: "Bricolage Grotesque"; src: url("assets/fonts/BricolageGrotesque.woff2") format("woff2"); font-weight: 200 800; font-display: block; }
+      @font-face { font-family: "Playfair Display"; src: url("assets/fonts/PlayfairDisplay.ttf") format("truetype"); font-weight: 400 900; font-display: block; }
+      @font-face { font-family: "Playfair Display Italic"; src: url("assets/fonts/PlayfairDisplay-Italic.ttf") format("truetype"); font-weight: 400 900; font-display: block; }
       @font-face { font-family: "Inter"; src: url("assets/fonts/Inter.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
       @font-face { font-family: "Courier Prime"; src: url("assets/fonts/CourierPrime.woff2") format("woff2"); font-weight: 700; font-display: block; }
-      @font-face { font-family: "Caveat Brush"; src: url("assets/fonts/CaveatBrush.woff2") format("woff2"); font-weight: 400; font-display: block; }
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { width: 1920px; height: 1080px; overflow: hidden; }
       #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--mc-bg);
         font-family: var(--mc-font-body); color: var(--mc-text); -webkit-font-smoothing: antialiased; }
-      /* Paper on every frame: grain, then a soft vignette. Above the scenes, never animated. */
-      #pt-grain { position: absolute; inset: 0; z-index: 5; pointer-events: none; mix-blend-mode: multiply; opacity: 0.8;
-        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.16  0 0 0 0 0.13  0 0 0 0 0.08  0 0 0 0.32 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+      /* Paper on every frame: soft crumple creases, fine grain, a light vignette. Above the scenes, never animated. */
+      #pt-crumple { position: absolute; inset: 0; z-index: 4; pointer-events: none; mix-blend-mode: multiply; opacity: 0.32;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='900'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='0.008' numOctaves='5' seed='7'/><feDiffuseLighting lighting-color='white' surfaceScale='5'><feDistantLight azimuth='225' elevation='38'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>"); background-size: cover; }
+      #pt-grain { position: absolute; inset: 0; z-index: 5; pointer-events: none; mix-blend-mode: multiply; opacity: 0.5;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.1  0 0 0 0 0.09  0 0 0 0 0.08  0 0 0 0.3 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
       #pt-vignette { position: absolute; inset: 0; z-index: 6; pointer-events: none;
-        background: radial-gradient(ellipse 75% 70% at 50% 48%, transparent 55%, rgba(30, 24, 10, 0.32) 100%); }
+        background: radial-gradient(ellipse 80% 75% at 50% 46%, transparent 60%, rgba(40, 30, 20, 0.16) 100%); }
     </style>
   </head>
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="5" data-width="1920" data-height="1080">
-      <div id="hook" data-composition-id="hook" data-composition-src="compositions/hook.html"
-        data-variable-values='{"kicker": "Every video starts", "headline": "with a chat", "year": "2026", "place": "your Kiro Crew"}'
-        data-start="0" data-duration="2.9" data-track-index="1" data-width="1920" data-height="1080"></div>
-      <div id="turn" data-composition-id="turn" data-composition-src="compositions/turn.html"
-        data-variable-values='{"lead": "Then it", "word1": "builds", "word2": "the video", "panel": "accent", "from": "bg"}'
-        data-start="2.9" data-duration="2.1" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="open" data-composition-id="open" data-composition-src="compositions/open.html"
+        data-variable-values='{"kicker": "Motioncut · Paper Trail", "say": "Describe it in *chat.*", "note": "", "hero": "keys", "disc": "coral", "props": "watch|sparkle"}'
+        data-start="0" data-duration="2.6" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="jam" data-composition-id="jam" data-composition-src="compositions/jam.html"
+        data-variable-values='{"kicker": "", "title": "Watch it", "title2": "build itself", "say": "", "note": "", "hero": "tangle", "disc": "lime", "props": "arrows|grid"}'
+        data-start="2.6" data-duration="2.4" data-track-index="1" data-width="1920" data-height="1080"></div>
+      <div id="pt-crumple" data-layout-ignore></div>
       <div id="pt-grain" data-layout-ignore></div>
       <div id="pt-vignette" data-layout-ignore></div>
     </div>

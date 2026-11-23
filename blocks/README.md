@@ -44,6 +44,7 @@ race items take several values: `9 am:22,18,15`. Text params bind with `data-var
 | lower-third | Name and role over footage |
 | caption-track | Captions from narrate's word timings (`words`: `audio/narration/<scene>.words.json`) or paced by the style's words per minute; shows whenever it is added, even if the style has captions off |
 | logo-outro | Closing card: mark, name, line, link; `logo` (an image path in `assets/`, from asset_fetch) replaces the drawn mark |
+| cutout-poster | An editorial poster: mono kicker, serif title with an italic line, a black-and-white cut-out (an assets/ image, or drawn keycaps or a tangle) on a disc, props, a statement that builds word by word (`*stars*` mark accent words), a mono caption |
 | scribble-word | A key word with a hand-drawn circle, underline, arrow or box drawing on, and a hand-written note |
 | callout | An object or a user photo with up to three tags on leader lines that draw out to it |
 | digit-roll | A year or number that builds digit by digit, or paper chips that cover an old number |

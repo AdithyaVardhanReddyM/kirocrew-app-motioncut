@@ -19,14 +19,19 @@
     #mcb-scribble-word-kicker { font-size: calc(var(--mc-size-title) * 0.85px); font-weight: 800; margin-bottom: 0.95em; }
     #mcb-scribble-word-word { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); text-transform: var(--mc-case);
       letter-spacing: calc(var(--mc-tracking) * 1em); font-size: calc(var(--mc-size-display) * 1.9px); line-height: 1; white-space: nowrap; }
-    #mcb-scribble-word-note { position: absolute; right: -0.2em; bottom: -1.05em; font-family: var(--mc-font-hand); font-weight: var(--mc-weight-hand);
+    #mcb-scribble-word-note { position: absolute; right: -0.2em; bottom: -1.4em; font-family: var(--mc-font-hand); font-weight: var(--mc-weight-hand);
       font-size: calc(var(--mc-size-title) * 1.35px); color: var(--mc-accent); transform: rotate(-6deg); white-space: nowrap; }
     #mcb-scribble-word-stage[data-field=accent] #mcb-scribble-word-note,
     #mcb-scribble-word-stage[data-field=text] #mcb-scribble-word-note { color: var(--mc-highlight); }
     #mcb-scribble-word-ink { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-    #mcb-scribble-word-ink path { fill: none; stroke: var(--mc-highlight); stroke-linecap: round; stroke-linejoin: round; }
-    #mcb-scribble-word-stage[data-field=highlight] #mcb-scribble-word-ink path,
-    #mcb-scribble-word-stage[data-field=surface] #mcb-scribble-word-ink path { stroke: var(--mc-accent); }
+    /* Scribbles draw in the accent; on accent or dark paper they switch to the highlight. */
+    #mcb-scribble-word-ink path { fill: none; stroke: var(--mc-accent); stroke-linecap: round; stroke-linejoin: round; }
+    #mcb-scribble-word-stage[data-field=accent] #mcb-scribble-word-ink path,
+    #mcb-scribble-word-stage[data-field=text] #mcb-scribble-word-ink path { stroke: var(--mc-highlight); }
+    /* 9:16: the word sits below the middle, where the phone apps' buttons take the right side: keep to 12-71% of the width. */
+    #mcb-scribble-word-stage[data-tall=yes] #mcb-scribble-word-cam { justify-content: flex-start; padding-left: 13%; }
+    #mcb-scribble-word-stage[data-tall=yes] #mcb-scribble-word-box { align-items: flex-start; text-align: left; max-width: 57%; }
+    #mcb-scribble-word-stage[data-tall=yes] #mcb-scribble-word-word { font-size: calc(var(--mc-size-display) * 1.05px); }
     .mcb-scribble-word-hide { display: none; }
   </style>
   <div id="root" data-composition-id="mcb-scribble-word" data-width="1920" data-height="1080"
@@ -58,6 +63,8 @@
       const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 2.6;
       const FIELDS = ["bg", "surface", "accent", "highlight", "text", "series-2"];
       stage.dataset.field = FIELDS.includes(tok("field", "")) ? tok("field", "") : "none";
+      const HOST = document.querySelector('[data-composition-id="' + P + '"]');
+      stage.dataset.tall = (parseFloat(HOST.getAttribute("data-height")) || 1080) > (parseFloat(HOST.getAttribute("data-width")) || 1920) ? "yes" : "no";
       const drift = Math.max(0, Math.min(0.2, num("drift", 0.06)));
       const box = (el) => { let x = 0, y = 0, e = el; while (e && e !== cam) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
       // Deterministic wobble: hand-drawn, never random.

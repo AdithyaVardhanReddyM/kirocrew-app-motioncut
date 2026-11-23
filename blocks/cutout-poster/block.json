@@ -1,0 +1,93 @@
+{
+  "name": "cutout-poster",
+  "use": "An editorial collage poster: kicker, serif title with an italic line, a black-and-white cut-out on a disc, props, and a statement that builds word by word.",
+  "prefix": "mcb-cutout-poster",
+  "duration": 3.6,
+  "params": [
+    {
+      "id": "kicker",
+      "type": "string",
+      "label": "Kicker, small caps between rules (optional)",
+      "default": "1873 · The first typewriter",
+      "maxLength": 40
+    },
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Serif title (optional)",
+      "default": "",
+      "maxLength": 28
+    },
+    {
+      "id": "title2",
+      "type": "string",
+      "label": "Italic second title line (optional)",
+      "default": "",
+      "maxLength": 28
+    },
+    {
+      "id": "say",
+      "type": "string",
+      "label": "Statement; *stars* mark accent words",
+      "default": "Built for *1874.*",
+      "maxLength": 60
+    },
+    {
+      "id": "note",
+      "type": "string",
+      "label": "Mono caption at the bottom (optional)",
+      "default": "Your keyboard was designed for a machine from 1874.",
+      "maxLength": 110
+    },
+    {
+      "id": "image",
+      "type": "string",
+      "label": "Cut-out image in assets/ (optional; a transparent PNG works best)",
+      "default": "",
+      "maxLength": 400
+    },
+    {
+      "id": "cut",
+      "type": "string",
+      "label": "Image as: cutout, circle or print",
+      "default": "cutout",
+      "maxLength": 7
+    },
+    {
+      "id": "hero",
+      "type": "string",
+      "label": "Drawn hero without an image: keys, tangle or none",
+      "default": "keys",
+      "maxLength": 7
+    },
+    {
+      "id": "disc",
+      "type": "string",
+      "label": "Behind it: coral, lime, red, yellow or none",
+      "default": "coral",
+      "maxLength": 7
+    },
+    {
+      "id": "props",
+      "type": "string",
+      "label": "Props, | between, up to 4: watch, bell, papers, roll, warning, arrows, grid, sparkle",
+      "default": "watch|roll",
+      "maxLength": 60
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Paper: bg, surface or text",
+      "default": "bg",
+      "maxLength": 8
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.05,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

@@ -27,6 +27,12 @@ Fonts
   its OFL.txt. Files are subset to Latin and converted to WOFF2 from the
   upstream variable TTFs in github.com/google/fonts (ofl/).
 
+  Playfair Display (fonts/PlayfairDisplay/)
+    Copyright 2017 The Playfair Display Project Authors
+    (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name
+    "Playfair Display". SIL Open Font License 1.1. The upstream variable TTFs
+    (upright and italic) are bundled unmodified, not subset or converted;
+    the italic file is registered as the family "Playfair Display Italic".
   Caveat Brush (fonts/CaveatBrush/)
     Copyright 2015 Google Inc. (Pablo Impallari). SIL Open Font License 1.1.
     Subset to Latin from CaveatBrush-Regular.ttf.

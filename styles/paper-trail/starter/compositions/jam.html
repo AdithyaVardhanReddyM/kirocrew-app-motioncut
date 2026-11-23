@@ -1,0 +1,246 @@
+<template>
+  <!-- Motioncut block: cutout-poster. An editorial collage poster: a mono kicker between rules,
+       a serif title with an italic second line, a black-and-white cut-out (a fetched photo, or
+       drawn keycaps or a typebar tangle) on a disc that grows from a dot, props that pop in, a
+       statement whose words fade from pale to ink (words in *stars* in the accent), and a mono
+       caption. Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "jam"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #jam-stage { position: absolute; inset: 0; overflow: hidden; color: var(--mc-text);
+      font-family: var(--mc-font-body); font-weight: var(--mc-weight-body); font-size: max(28px, calc(var(--mc-size-body) * 1px)); }
+    #jam-stage[data-field=bg] { background: var(--mc-bg); }
+    #jam-stage[data-field=surface] { background: var(--mc-surface); }
+    #jam-stage[data-field=text] { background: var(--mc-text); color: var(--mc-bg); }
+    #jam-cam { position: absolute; inset: 0; transform-origin: 50% 45%; }
+    /* Wide: words left, collage right. Tall: a poster, top to bottom, words inside 288-1248 px. */
+    #jam-words { position: absolute; left: calc(var(--mc-margin) * 1px); top: 0; bottom: 0; width: 44%;
+      display: flex; flex-direction: column; justify-content: center; }
+    #jam-art { position: absolute; right: calc(var(--mc-margin) * 0.5px); top: 5%; bottom: 5%; width: 52%; container-type: size; }
+    #jam-stage[data-tall=yes] #jam-words { left: 12%; right: 18%;
+      width: auto; top: 16.6%; bottom: 35.4%; justify-content: flex-start; }
+    /* The collage gets the band between the title and the statement; the disc fits its shorter side. */
+    #jam-stage[data-tall=yes] #jam-art { left: 6%; right: 6%; width: auto; top: 31%; bottom: 44.8%; }
+    #jam-stage[data-tall=yes][data-title=no] #jam-art { top: 19%; }
+    #jam-stage[data-tall=yes] #jam-head { text-align: center; }
+    /* Below the middle, the phone apps' buttons take the right side: the statement and caption keep to 12-72% of the width. */
+    #jam-stage[data-tall=yes] #jam-say { position: absolute; left: 0; right: 14.5%; bottom: 9.5%; font-size: calc(var(--mc-size-display) * 0.6px); }
+    #jam-stage[data-tall=yes] #jam-note { position: absolute; left: 0; right: 14.5%; bottom: 0; }
+
+    #jam-kicker { display: flex; align-items: center; gap: 0.7em; color: var(--mc-accent); font-family: var(--mc-font-mono);
+      font-weight: var(--mc-weight-mono); font-size: max(28px, calc(var(--mc-size-caption) * 0.62px)); letter-spacing: 0.14em; text-transform: uppercase;
+      white-space: nowrap; margin-bottom: 0.9em; }
+    #jam-stage[data-tall=yes] #jam-kicker { justify-content: center; }
+    #jam-kicker::before, #jam-kicker::after { content: ""; width: 2.2em; height: 2px; background: currentColor; opacity: 0.7; }
+    #jam-stage[data-tall=no] #jam-kicker::before { display: none; }
+    #jam-head { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
+      text-transform: var(--mc-case); font-size: calc(var(--mc-size-display) * 0.92px); line-height: 0.98; margin-bottom: 0.35em; }
+    #jam-t2 { display: block; font-family: var(--mc-font-hand); font-weight: var(--mc-weight-hand); color: var(--mc-accent); }
+    #jam-say { font-weight: 800; font-size: calc(var(--mc-size-display) * 0.7px); line-height: 1.04; letter-spacing: -0.025em; }
+    #jam-stage[data-tall=no] #jam-say { margin-top: 0.3em; }
+    #jam-stage[data-tall=no][data-title=no] #jam-say { font-size: calc(var(--mc-size-display) * 0.9px); }
+    .jam-w { display: inline-block; white-space: pre; }
+    .jam-hot { color: var(--mc-accent); }
+    #jam-stage[data-field=text] .jam-hot, #jam-stage[data-field=text] #jam-t2,
+    #jam-stage[data-field=text] #jam-kicker { color: var(--mc-highlight); }
+    #jam-note { font-family: var(--mc-font-mono); font-weight: var(--mc-weight-mono); font-size: max(28px, calc(var(--mc-size-body) * 0.82px));
+      line-height: 1.3; margin-top: 1.6em; max-width: 34em; opacity: 0.9; }
+    .jam-hide { display: none !important; }
+
+    /* The collage: a big disc, a small one (or a yellow splash with rays), the cut-out, props. */
+    .jam-abs { position: absolute; }
+    #jam-disc { left: 50%; top: 50%; width: min(74cqw, 98cqh); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; background: var(--mc-series-1); }
+    #jam-art[data-disc=lime] #jam-disc { background: var(--mc-series-2); }
+    #jam-art[data-disc=red] #jam-disc { background: var(--mc-accent); }
+    #jam-dot { right: calc(50% - min(37cqw, 49cqh) - 2%); top: 6%; width: min(21cqw, 27cqh); aspect-ratio: 1; border-radius: 50%; background: var(--mc-series-2); }
+    #jam-art[data-disc=lime] #jam-dot { background: var(--mc-series-1); }
+    #jam-splash { left: 50%; top: 50%; width: min(92cqw, 118cqh); translate: -50% -50%; overflow: visible; display: none; }
+    #jam-splash path { fill: var(--mc-highlight); }
+    #jam-splash line { stroke: var(--mc-highlight); stroke-width: 7; stroke-linecap: round; }
+    #jam-art[data-disc=yellow] #jam-splash { display: block; }
+    #jam-art[data-disc=yellow] #jam-disc, #jam-art[data-disc=yellow] #jam-dot,
+    #jam-art[data-disc=none] #jam-disc, #jam-art[data-disc=none] #jam-dot { display: none; }
+
+    /* The cut-out: black and white, a cut edge in the paper colour, a soft shadow. */
+    #jam-hero { left: 50%; top: 52%; width: min(78cqw, 120cqh); height: 80%; translate: -50% -50%; display: flex; align-items: center; justify-content: center;
+      filter: drop-shadow(4px 0 0 var(--mc-surface)) drop-shadow(-4px 0 0 var(--mc-surface)) drop-shadow(0 4px 0 var(--mc-surface)) drop-shadow(0 -4px 0 var(--mc-surface)) drop-shadow(var(--mc-shadow)); }
+    #jam-photo { max-width: 100%; max-height: 100%; object-fit: contain; filter: grayscale(1) contrast(1.28) brightness(1.04); }
+    #jam-photo:not([src]), #jam-photo[src=""] { display: none; }
+    #jam-photo[src]:not([src=""]) ~ svg { display: none; }
+    #jam-art[data-cut=circle] #jam-photo { width: 92%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+    #jam-art[data-cut=print] #jam-photo { max-width: 88%; max-height: 86%; border: calc(var(--mc-margin) * 0.1px) solid var(--mc-surface); rotate: -3deg; }
+    #jam-hero svg { width: 100%; height: 100%; overflow: visible; }
+    .jam-keycap { fill: color-mix(in srgb, var(--mc-text) 18%, var(--mc-surface)); stroke: var(--mc-text); stroke-width: 3; }
+    .jam-keytop { fill: color-mix(in srgb, var(--mc-text) 6%, var(--mc-surface)); }
+    .jam-keyshade { fill: color-mix(in srgb, var(--mc-text) 62%, var(--mc-surface)); }
+    .jam-dots { fill: var(--mc-text); opacity: 0.22; }
+    .jam-keych { fill: var(--mc-text); font-family: var(--mc-font-body); font-weight: 800; font-size: 42px; text-anchor: middle; }
+    .jam-bar { stroke: color-mix(in srgb, var(--mc-text) 75%, var(--mc-surface)); stroke-width: 7; stroke-linecap: round; }
+    .jam-loop { fill: none; stroke: color-mix(in srgb, var(--mc-text) 70%, var(--mc-surface)); stroke-width: 9; stroke-linecap: round; }
+    .jam-loop2 { fill: none; stroke: color-mix(in srgb, var(--mc-text) 35%, var(--mc-surface)); stroke-width: 5; }
+    .jam-pad { fill: color-mix(in srgb, var(--mc-text) 82%, var(--mc-surface)); }
+
+    /* Props: small, around the disc. */
+    .jam-prop { position: absolute; width: min(19cqw, 26cqh); aspect-ratio: 1; overflow: visible; display: none; }
+    .jam-prop.jam-on { display: block; }
+    .jam-red { fill: var(--mc-accent); }
+    .jam-paper { fill: var(--mc-surface); stroke: var(--mc-text); stroke-width: 2.5; }
+    .jam-ink { fill: var(--mc-text); }
+    .jam-grey { fill: color-mix(in srgb, var(--mc-text) 45%, var(--mc-surface)); }
+    .jam-pale { fill: color-mix(in srgb, var(--mc-text) 14%, var(--mc-surface)); }
+    .jam-pencil { fill: none; stroke: var(--mc-text); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .jam-gridline { stroke: color-mix(in srgb, var(--mc-series-2) 80%, var(--mc-text)); stroke-width: 1.5; }
+    .jam-gridbg { fill: color-mix(in srgb, var(--mc-series-2) 45%, var(--mc-surface)); }
+    .jam-src { display: none; }
+  </style>
+  <div id="root" data-composition-id="jam" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "kicker", "type": "string", "label": "Kicker, small caps between rules (optional)", "default": "1873 · The first typewriter", "maxLength": 40}, {"id": "title", "type": "string", "label": "Serif title (optional)", "default": "", "maxLength": 28}, {"id": "title2", "type": "string", "label": "Italic second title line (optional)", "default": "", "maxLength": 28}, {"id": "say", "type": "string", "label": "Statement; *stars* mark accent words", "default": "Built for *1874.*", "maxLength": 60}, {"id": "note", "type": "string", "label": "Mono caption at the bottom (optional)", "default": "Your keyboard was designed for a machine from 1874.", "maxLength": 110}, {"id": "image", "type": "string", "label": "Cut-out image in assets/ (optional; a transparent PNG works best)", "default": "", "maxLength": 400}, {"id": "cut", "type": "string", "label": "Image as: cutout, circle or print", "default": "cutout", "maxLength": 7}, {"id": "hero", "type": "string", "label": "Drawn hero without an image: keys, tangle or none", "default": "keys", "maxLength": 7}, {"id": "disc", "type": "string", "label": "Behind it: coral, lime, red, yellow or none", "default": "coral", "maxLength": 7}, {"id": "props", "type": "string", "label": "Props, | between, up to 4: watch, bell, papers, roll, warning, arrows, grid, sparkle", "default": "watch|roll", "maxLength": 60}, {"id": "field", "type": "string", "label": "Paper: bg, surface or text", "default": "bg", "maxLength": 8}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.05, "min": 0, "max": 0.2}]'>
+    <div id="jam-stage" class="clip" data-start="0" data-duration="3.8" data-track-index="0">
+      <div id="jam-cam">
+        <div id="jam-art">
+          <svg id="jam-splash" class="jam-abs" viewBox="0 0 400 400">
+            <path d="M200 52c38-6 61 22 93 30 34 8 58 40 52 78-5 30 18 52 10 86-9 37-49 47-72 73-26 30-64 38-99 22-31-14-66-7-90-34-26-29-14-66-26-98-11-31 2-66 33-86 30-20 61-66 99-71z" />
+            <line x1="200" y1="6" x2="200" y2="30" /><line x1="316" y1="44" x2="300" y2="62" /><line x1="388" y1="160" x2="364" y2="166" />
+            <line x1="84" y1="44" x2="100" y2="62" /><line x1="14" y1="170" x2="38" y2="172" /><line x1="360" y1="300" x2="340" y2="288" />
+          </svg>
+          <div id="jam-disc" class="jam-abs"></div>
+          <div id="jam-dot" class="jam-abs"></div>
+          <div id="jam-hero" class="jam-abs">
+            <img id="jam-photo" data-var-src="image" alt="" />
+            <svg id="jam-keys" viewBox="0 0 640 330">
+              <defs><pattern id="jam-ht" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.6" class="jam-dots" /></pattern></defs>
+              <g id="jam-keyrows"></g>
+            </svg>
+            <svg id="jam-tangle" viewBox="0 0 600 420">
+              <path class="jam-pad" d="M70 330 A230 120 0 0 0 530 330 L500 360 A200 95 0 0 1 100 360 Z" />
+              <g id="jam-bars"></g>
+              <path class="jam-loop" d="M150 300 C120 120 330 60 380 170 S240 330 210 210 S380 90 450 200 S330 330 300 250" />
+              <path class="jam-loop" d="M190 280 C220 120 420 110 430 230 S260 300 250 180 S420 60 470 290" />
+              <path class="jam-loop2" d="M130 250 C200 60 420 40 470 160 S300 340 230 260 S260 110 360 120" />
+              <path class="jam-loop2" d="M260 300 C190 200 300 80 400 130 S470 300 340 290" />
+            </svg>
+          </div>
+          <svg class="jam-prop" data-prop="watch" viewBox="0 0 100 100"><rect class="jam-red" x="44" y="4" width="12" height="12" rx="2" /><circle class="jam-red" cx="50" cy="56" r="40" /><circle class="jam-paper" cx="50" cy="56" r="30" /><path class="jam-pencil" d="M50 56 L50 36 M50 56 L64 62" /></svg>
+          <svg class="jam-prop" data-prop="bell" viewBox="0 0 100 100"><path class="jam-grey" d="M50 10c-20 0-30 18-30 40 0 14-6 22-12 28h84c-6-6-12-14-12-28 0-22-10-40-30-40z" /><circle class="jam-ink" cx="50" cy="86" r="7" /><rect class="jam-ink" x="46" y="2" width="8" height="10" rx="3" /></svg>
+          <svg class="jam-prop" data-prop="papers" viewBox="0 0 100 100"><rect class="jam-paper" x="14" y="22" width="62" height="72" transform="rotate(-8 45 58)" /><rect class="jam-paper" x="22" y="14" width="62" height="72" transform="rotate(4 53 50)" /><path class="jam-pencil" d="M32 32h40M32 42h40M32 52h34M32 62h40M32 72h26" transform="rotate(4 53 50)" /></svg>
+          <svg class="jam-prop" data-prop="roll" viewBox="0 0 100 100"><path class="jam-pale" d="M18 60 L66 22 A14 9 -38 0 1 84 44 L36 82 Z" /><ellipse class="jam-grey" cx="27" cy="71" rx="13" ry="9" transform="rotate(-38 27 71)" /><ellipse class="jam-ink" cx="27" cy="71" rx="5" ry="3.5" transform="rotate(-38 27 71)" /></svg>
+          <svg class="jam-prop" data-prop="warning" viewBox="0 0 100 100"><path class="jam-red" d="M50 8 L94 88 H6 Z" /><rect x="45" y="34" width="10" height="30" rx="3" class="jam-paper" /><circle cx="50" cy="75" r="5.5" class="jam-paper" /></svg>
+          <svg class="jam-prop" data-prop="arrows" viewBox="0 0 100 100"><path class="jam-pencil" d="M8 10 L70 62 M70 62 L56 60 M70 62 L66 48" /><path class="jam-pencil" d="M92 96 L64 74 M64 74 L74 76 M64 74 L68 84" /></svg>
+          <svg class="jam-prop" data-prop="grid" viewBox="0 0 100 100"><rect class="jam-gridbg" x="4" y="4" width="92" height="92" /><path class="jam-gridline" d="M4 19H96M4 34H96M4 49H96M4 64H96M4 79H96M19 4V96M34 4V96M49 4V96M64 4V96M79 4V96" /></svg>
+          <svg class="jam-prop" data-prop="sparkle" viewBox="0 0 100 100"><path class="jam-ink" d="M30 10 L34 26 L50 30 L34 34 L30 50 L26 34 L10 30 L26 26 Z" /><path class="jam-ink" d="M72 56 L75 67 L86 70 L75 73 L72 84 L69 73 L58 70 L69 67 Z" /></svg>
+        </div>
+      </div>
+      <!-- The words stay still while the collage drifts behind them. -->
+      <div id="jam-words">
+        <div id="jam-kicker" data-var-text="kicker">1873 · The first typewriter</div>
+        <div id="jam-head"><span id="jam-t1"></span><span id="jam-t2"></span></div>
+        <div id="jam-say"></div>
+        <div id="jam-note" data-var-text="note">Your keyboard was designed for a machine from 1874.</div>
+      </div>
+      <span id="jam-src-t1" class="jam-src" data-var-text="title"></span>
+      <span id="jam-src-t2" class="jam-src" data-var-text="title2"></span>
+      <span id="jam-src-say" class="jam-src" data-var-text="say">Built for *1874.*</span>
+      <span id="jam-src-props" class="jam-src" data-var-text="props">watch|roll</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "jam";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const $$ = (s) => Array.from(stage.querySelectorAll(s));
+      const EO = tok("mc-ease-out", "power3.out");
+      const tl = gsap.timeline({ paused: true });
+      const host = document.querySelector('[data-composition-id="' + P + '"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 3.6;
+      const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+      const txt = (id) => ($("#" + P + "-" + id).textContent || "").trim();
+      stage.dataset.field = pick(tok("field", ""), ["bg", "surface", "text"], "bg");
+      stage.dataset.tall = (parseFloat(host.getAttribute("data-height")) || 1080) > (parseFloat(host.getAttribute("data-width")) || 1920) ? "yes" : "no";
+      const art = $("#" + P + "-art");
+      art.dataset.disc = pick(tok("disc", ""), ["coral", "lime", "red", "yellow", "none"], "coral");
+      art.dataset.cut = pick(tok("cut", ""), ["cutout", "circle", "print"], "cutout");
+      const HERO = pick(tok("hero", ""), ["keys", "tangle", "none"], "keys");
+      $("#" + P + "-keys").classList.toggle(P + "-hide", HERO !== "keys");
+      $("#" + P + "-tangle").classList.toggle(P + "-hide", HERO !== "tangle");
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.05)));
+      const NS = "http://www.w3.org/2000/svg";
+      const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); parent.appendChild(e); return e; };
+
+      // Drawn heroes: keycaps (with a halftone dot overlay) and a typewriter's typebar basket.
+      const rows = $("#" + P + "-keyrows");
+      [["QWERTY", 0, 8], ["ASDFG", 34, 112], ["ZXCV", 68, 216]].forEach(([keys, dx, y]) => {
+        Array.from(keys).forEach((ch, i) => {
+          const x = 8 + dx + i * 104, g = el("g", {}, rows);
+          el("rect", { x, y: y + 10, width: 94, height: 94, rx: 14, class: P + "-keyshade" }, g);
+          el("rect", { x, y, width: 94, height: 94, rx: 14, class: P + "-keycap" }, g);
+          el("rect", { x: x + 12, y: y + 9, width: 70, height: 66, rx: 10, class: P + "-keytop" }, g);
+          el("rect", { x, y, width: 94, height: 94, rx: 14, fill: "url(#" + P + "-ht)" }, g);
+          const t = el("text", { x: x + 47, y: y + 57, class: P + "-keych" }, g); t.textContent = ch;
+        });
+      });
+      const bars = $("#" + P + "-bars");
+      for (let i = 0; i <= 26; i++) {
+        const a = Math.PI * (1.08 + (i / 26) * 0.84), cx = 300, cy = 345;
+        el("line", { x1: (cx + Math.cos(a) * 150).toFixed(1), y1: (cy + Math.sin(a) * 78).toFixed(1), x2: (cx + Math.cos(a) * 262).toFixed(1), y2: (cy + Math.sin(a) * 140).toFixed(1), class: P + "-bar" }, bars);
+      }
+
+      // Props in fixed spots around the disc, in the order given.
+      const SPOTS = [{ left: "2%", top: "4%" }, { right: "0%", bottom: "2%" }, { left: "-3%", bottom: "16%" }, { right: "-4%", top: "40%" }];
+      const props = txt("src-props").split("|").map((s) => s.trim()).filter(Boolean).slice(0, 4);
+      const shown = [];
+      props.forEach((name, i) => {
+        const p = $('.' + P + '-prop[data-prop="' + name + '"]');
+        if (!p || shown.includes(p)) return;
+        p.classList.add(P + "-on");
+        Object.assign(p.style, { left: "auto", right: "auto", top: "auto", bottom: "auto" }, SPOTS[shown.length]);
+        p.style.rotate = (shown.length % 2 ? 8 : -10) + "deg";
+        shown.push(p);
+      });
+
+      // Words: the title (ink, then an italic line in the accent) and the statement, one word at a time.
+      const split = (host, text, hot) => {
+        const out = []; let on = false;
+        text.split(/(\s+)/).forEach((part) => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) { host.appendChild(document.createTextNode(" ")); return; }
+          const starts = part.startsWith("*"), ends = part.endsWith("*") && part.length > 1;
+          if (starts) on = true;
+          const s = document.createElement("span"); s.className = P + "-w" + (on || hot ? " " + P + "-hot" : "");
+          s.textContent = part.replace(/\*/g, ""); host.appendChild(s); out.push(s);
+          if (ends || (starts && part.length > 1 && part.endsWith("*"))) on = false;
+        });
+        return out;
+      };
+      const t1 = split($("#" + P + "-t1"), txt("src-t1"), false);
+      const t2 = split($("#" + P + "-t2"), txt("src-t2"), false);
+      const say = split($("#" + P + "-say"), txt("src-say"), false);
+      const kicker = $("#" + P + "-kicker"), note = $("#" + P + "-note");
+      if (!t1.length && !t2.length) { $("#" + P + "-head").classList.add(P + "-hide"); stage.dataset.title = "no"; } else stage.dataset.title = "yes";
+      if (!t2.length) $("#" + P + "-t2").classList.add(P + "-hide");
+      if (!(kicker.textContent || "").trim()) kicker.classList.add(P + "-hide");
+      if (!(note.textContent || "").trim()) note.classList.add(P + "-hide");
+
+      if (drift > 0) tl.fromTo("#" + P + "-cam", { scale: 1 }, { scale: 1 + drift, duration: DUR, ease: "sine.inOut" }, 0);
+      // The collage builds in about one second.
+      tl.fromTo("#" + P + "-disc", { scale: 0.22 }, { scale: 1, duration: 0.45, ease: EO }, 0);
+      tl.fromTo("#" + P + "-splash", { scale: 0.1, rotation: -20 }, { scale: 1, rotation: 0, duration: 0.45, ease: EO }, 0.02);
+      tl.fromTo("#" + P + "-dot", { scale: 0 }, { scale: 1, duration: 0.3, ease: EO }, 0.16);
+      tl.fromTo("#" + P + "-hero > *", { y: 40, scale: 0.9, opacity: 0, filter: "blur(10px)" }, { y: 0, scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.42, ease: EO }, 0.26);
+      shown.forEach((p, i) => tl.fromTo(p, { scale: 0.6, opacity: 0, filter: "blur(6px)" }, { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.3, ease: EO }, 0.5 + i * 0.12));
+      // Kicker, then the title word by word, then the statement on the narration's beat.
+      
+      [...t1, ...t2].forEach((w, i) => tl.fromTo(w, { opacity: 0.12 }, { opacity: 1, duration: 0.25, ease: "power1.out" }, 0.12 + i * 0.14));
+      const per = 60 / Math.max(100, num("mc-wpm", 165));
+      const s0 = t1.length || t2.length ? 0.5 + (t1.length + t2.length) * 0.14 : 0.08;
+      say.forEach((w, i) => tl.fromTo(w, { opacity: i ? 0.16 : 0.4 }, { opacity: 1, duration: 0.22, ease: "power1.out" }, s0 + i * per));
+      tl.fromTo(note, { opacity: 0, y: 12 }, { opacity: 0.9, y: 0, duration: 0.3, ease: "power1.out" }, Math.min(DUR - 0.6, 0.3));
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

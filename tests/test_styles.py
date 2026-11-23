@@ -74,7 +74,7 @@ def _declared(html: str) -> list[dict]:
 
 def test_there_are_built_in_styles_and_blocks() -> None:
     assert STYLE_IDS, "no styles"
-    assert len(BLOCK_NAMES) == 42
+    assert len(BLOCK_NAMES) == 43
 
 
 def test_validator_catches_a_bad_token() -> None:

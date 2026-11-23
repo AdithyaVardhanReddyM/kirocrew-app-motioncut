@@ -69,7 +69,7 @@ def build_project(sid: str, dest: Path) -> None:
     fonts = dest / "assets" / "fonts"
     fonts.mkdir(parents=True)
     shutil.copy(ROOT / "samples" / "hello" / "assets" / "gsap.min.js", dest / "assets" / "gsap.min.js")
-    for f in (ROOT / "fonts").glob("*/*.woff2"):
+    for f in [*(ROOT / "fonts").glob("*/*.woff2"), *(ROOT / "fonts").glob("*/*.ttf")]:
         shutil.copy(f, fonts / f.name)
 
 
