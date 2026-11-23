@@ -30,7 +30,7 @@ The Settings screen is built by `00-ui-design-system`. Corrected by `PLAN-REVIEW
 1. The key SHALL be written only by the backend to `<app data>/secrets/elevenlabs.json`, under the `credentialMasks` folder.
 2. The key SHALL never be shown again, sent to an agent, written into a project, or logged.
 3. Only the backend SHALL read it, when a narrate, music or sound job runs. **(verify in task 1: masked folder hidden from the tool server, readable by the backend)**
-4. Below App Kit level 10, `credentialMasks` hides files from the sandbox but not from agents' file tools. WHEN `ctx.sdk_level < 10`, THEN the app SHALL refuse to save a key and say why in `ctx.health`. **(verify in task 1: this Mac reports level 9)**
+4. Below App Kit level 10, `credentialMasks` hides files from the sandbox but not from agents' file tools. WHEN `ctx.sdk_level < 10`, THEN the app SHALL keep the key in the backend's memory only, never write it to disk, and tell the owner to paste it again after a restart. **(verify in task 1: this Mac reports level 9)**
 5. No prompt or skill SHALL spell the key file's path.
 
 ### 3. Narration

@@ -278,6 +278,7 @@ export function fakeEditorRoute(method: string, path: string, body?: unknown): u
     case 'POST /render': return { job: startRender(b as RenderArgs) }
     case 'GET /renders': return { renders: s.renders, folder: '/Users/you/Motioncut/week/renders' }
     case 'POST /renders/:n/reveal': return { shown: 'renders/002.mp4' }
+    // GET /renders/:n/download is a link, not a fetch: vite.harness.config.ts answers it with a sample MP4.
     case 'GET /jobs': return { jobs: s.jobs }
     case 'POST /jobs/:id/cancel': {
       const jid = decodeURIComponent(sub.split('/')[2])

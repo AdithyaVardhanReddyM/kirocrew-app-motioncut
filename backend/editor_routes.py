@@ -8,9 +8,14 @@ agent text; every mutating route calls the owner gate first, then audits.
 from __future__ import annotations
 
 import asyncio
+import mimetypes
+import os
 import re
 import subprocess
 import sys
+import tempfile
+import zipfile
+from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from aiohttp import web
@@ -255,19 +260,25 @@ async def get_renders(request: Any, ctx: Any) -> web.Response:
     return await _do(request, ctx, None, _reports)
 
 
+def _render_output(p: Path, n: str) -> tuple[dict[str, Any], Path]:
+    """Render *n*'s report and its output (a file, or a folder of PNG frames), inside ``renders/``."""
+    if not n.isdigit() or len(n) > 6:
+        raise ValueError("n must be a render number")
+    data = job_files.read_json(p / "renders" / f"{int(n):03d}.report.json")
+    if not isinstance(data, dict):
+        raise ValueError(f"No render {n}")
+    target = safe_path.inside(p / "renders", str(data.get("file", "")).removeprefix("renders/"))
+    if target == (p / "renders").resolve() or not target.exists():
+        raise ValueError("That render file is gone")
+    return data, target
+
+
 async def reveal_render(request: Any, ctx: Any) -> web.Response:
     """Show in folder: the OS file manager with the render selected. Fixed argv, no shell."""
     n = request.match_info.get("n", "")
 
     def work(p: Any) -> dict[str, Any]:
-        if not n.isdigit() or len(n) > 6:
-            raise ValueError("n must be a render number")
-        data = job_files.read_json(p / "renders" / f"{int(n):03d}.report.json")
-        if not isinstance(data, dict):
-            raise ValueError(f"No render {n}")
-        target = safe_path.inside(p, str(data.get("file", "")))
-        if not target.exists():
-            raise ValueError("That render file is gone")
+        data, target = _render_output(p, n)
         if sys.platform == "darwin":
             argv = ["open", "-R", str(target)]
         elif sys.platform.startswith("win"):
@@ -279,6 +290,68 @@ async def reveal_render(request: Any, ctx: Any) -> web.Response:
         return {"shown": data.get("file")}
 
     return await _do(request, ctx, "editor_reveal", work)
+
+
+class _TempFileResponse(web.FileResponse):
+    """A :class:`web.FileResponse` that deletes its file once it has been sent (or failed to)."""
+
+    def __init__(self, path: Path, **kwargs: Any) -> None:
+        super().__init__(path, **kwargs)
+        self.temp_path = path
+
+    async def prepare(self, request: Any) -> Any:
+        try:
+            return await super().prepare(request)
+        finally:
+            self.temp_path.unlink(missing_ok=True)
+
+
+def _zip_frames(folder: Path) -> Path:
+    """The PNG frames of *folder* in a temporary zip (stored: PNGs are already compressed)."""
+    fd, name = tempfile.mkstemp(prefix="motioncut-", suffix=".zip")
+    out = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as fh, zipfile.ZipFile(fh, "w", zipfile.ZIP_STORED) as zf:
+            for f in sorted(folder.rglob("*")):
+                if f.is_file() and not f.is_symlink() and not f.name.startswith("."):
+                    zf.write(f, f"{folder.name}/{f.relative_to(folder).as_posix()}")
+    except BaseException:
+        out.unlink(missing_ok=True)
+        raise
+    return out
+
+
+async def download_render(request: Any, ctx: Any) -> web.StreamResponse:
+    """Download: render *n*'s file as an attachment; PNG frames come as one zip."""
+    _host.bind(ctx)
+    if (denied := await _host.require_owner(ctx, request, "editor_download")) is not None:
+        return denied
+    try:
+        project = safe_path.project_dir(paths.projects_dir(), request.match_info.get("project_id", ""))
+    except safe_path.PathRefused as exc:
+        return _refuse(str(exc), 404, "no_project")
+    n = request.match_info.get("n", "")
+    try:
+        _, target = await asyncio.to_thread(_render_output, project, n)
+        base = f"{project.name}-render-{int(n):03d}"
+        if target.is_dir():
+            path, name, ctype = await asyncio.to_thread(_zip_frames, target), f"{base}-frames.zip", "application/zip"
+            response: web.FileResponse = _TempFileResponse(path, headers={"Content-Type": ctype})
+        else:
+            name = base + target.suffix.lower()
+            ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+            response = web.FileResponse(target, headers={"Content-Type": ctype})
+    except safe_path.PathRefused as exc:
+        return _fail("editor_download", project, str(exc), 400, "bad_path")
+    except ValueError as exc:
+        return _fail("editor_download", project, str(exc), 404, "missing")
+    except OSError:
+        return _fail("editor_download", project, "The render could not be read; try again", 409, "busy")
+    # *name* is built from the project id (``[a-z0-9-]``) and a number, so it needs no quoting.
+    response.headers.update({"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": NO_STORE,
+                             "X-Content-Type-Options": "nosniff"})
+    _host.audit("editor_download", "ok", resources=project.name)
+    return response
 
 
 # ── files panel ─────────────────────────────────────────────────────────────
@@ -379,6 +452,7 @@ ROUTES: tuple[tuple[str, str, _Handler], ...] = (
     ("POST", "/projects/{project_id}/render", post_render),
     ("GET", "/projects/{project_id}/renders", get_renders),
     ("POST", "/projects/{project_id}/renders/{n}/reveal", reveal_render),
+    ("GET", "/projects/{project_id}/renders/{n}/download", download_render),
     ("GET", "/projects/{project_id}/files", get_files),
     ("POST", "/projects/{project_id}/files", post_files),
     ("POST", "/projects/{project_id}/files/remove", remove_file),

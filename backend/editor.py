@@ -284,7 +284,8 @@ def _field_value(project: Path, d: dict[str, Any], picture: bool, value: Any) ->
         return value
     if not isinstance(value, str):
         raise ValueError(f"{name} takes text")
-    limit = d.get("maxLength") if isinstance(d.get("maxLength"), int) else 2000
+    max_length = d.get("maxLength")
+    limit = max_length if isinstance(max_length, int) else 2000
     if len(value) > limit:
         raise ValueError(f"{name} takes up to {limit} characters")
     if "<" in value:

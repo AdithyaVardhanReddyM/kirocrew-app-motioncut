@@ -199,8 +199,9 @@ export interface VoiceSettings {
 export interface VoiceSettingsRead {
   settings: VoiceSettings
   choices: Record<'narration' | 'music' | 'sfx', string[]>
-  /** Whether a key is saved. The key itself never comes back. */
-  elevenlabs: { hasKey: boolean; canSave: boolean; reason: string }
+  /** Whether a key is saved. The key itself never comes back. `memoryOnly`: this host cannot
+   *  hide a key file from agents, so the key lives in the backend's memory until a restart. */
+  elevenlabs: { hasKey: boolean; canSave: boolean; reason: string; memoryOnly?: boolean; note?: string }
   musicNote: string
   /** The saved music folder is not on this Mac right now (kept, not cleared). */
   musicFolderMissing?: boolean

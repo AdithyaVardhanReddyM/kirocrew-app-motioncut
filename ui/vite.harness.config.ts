@@ -52,9 +52,16 @@ function projectFiles(): Plugin {
         if (st) file = inside(STILLS, st[1])
         const sg = /^\/api\/apps\/motioncut\/styles\/([a-z0-9-]+)\/(sample\.mp4|thumb\.png)$/.exec(url)
         if (sg) file = inside(STYLES, `${sg[1]}/${sg[2]}`)
+        // Render downloads (backend/editor_routes.py download_render): the fake renders have no files,
+        // so every one answers a style's sample MP4, named the way the app names it.
+        const dl = /^\/api\/apps\/motioncut\/projects\/([a-z0-9-]+)\/renders\/(\d{1,6})\/download$/.exec(url)
+        if (dl) {
+          file = inside(STYLES, 'moodboard/sample.mp4')
+          if (file) res.setHeader('Content-Disposition', `attachment; filename="${dl[1]}-render-${dl[2].padStart(3, '0')}.mp4"`)
+        }
         const p = /^\/api\/apps\/motioncut\/player\/([\w.-]+)$/.exec(url)
         if (p && PLAYER[p[1]]) file = inside(join(ENGINE, 'node_modules'), PLAYER[p[1]])
-        if (!f && !p && !st && !sg) return next()
+        if (!f && !p && !st && !sg && !dl) return next()
         if (!file) { res.statusCode = 404; res.end('not found'); return }
         res.setHeader('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream')
         res.setHeader('Cache-Control', 'no-store')

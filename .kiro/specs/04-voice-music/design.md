@@ -28,7 +28,7 @@ Backend built 2026-11-23 (`feat/voice-backend`). Checked by hand with HyperFrame
 | ElevenLabs music | `POST /v1/music`, `music_length_ms` 3000-600000, models `music_v1`, `music_v2`, `music_v2_5` (API reference, 2026-11-23). Uses `music_v2_5`, `force_instrumental` |
 | ElevenLabs others | account `GET /v1/user/subscription` (`tier`, `character_count`, `character_limit`); voices `GET /v1/voices`; TTS `POST /v1/text-to-speech/{voice}/with-timestamps` (`audio_base64`, `alignment.characters` + start/end seconds); sfx `POST /v1/sound-generation` (`text`, `duration_seconds` 0.5-30). From the API reference, **not tested live** (no key) |
 | Kokoro venv | `<app data>/kokoro/venv` (bin/python or Scripts/python.exe) with `kokoro-onnx soundfile`. Until the setup row exists, Local narration refuses with how to make it |
-| Key save | refused below App Kit level 10 (`secrets_store.MASK_LEVEL`); this Mac reports 9, so Local is the only narration here today |
+| Key save | on disk at App Kit level 10+; below it (`secrets_store.MASK_LEVEL`, this Mac reports 9) the key is kept in the backend's memory only, never written, and pasted again after a restart |
 
 Not checked: a live ElevenLabs call, `transcribe`, Local narration inside the gateway sandbox, the masked folder from the tool server.
 
@@ -41,7 +41,7 @@ All under `/api/apps/motioncut`, JSON. Owner-only routes call `ctx.require_owner
 | `GET /settings/voice` | - | `{settings, choices: {narration, music, sfx}, elevenlabs: {hasKey, canSave, reason}, musicNote}` |
 | `PUT /settings/voice` (owner) | any of `narration` (local/elevenlabs/off), `music` (library/elevenlabs/off), `sfx` (library/elevenlabs/off), `localVoice`, `elevenlabsVoice`, `speed` (0.7-1.2), `stability` (0-1), `musicFolder` (absolute path) | `{settings}`; 400 `{error, code: "bad_settings"}` |
 | `GET /settings/voice/voices?provider=local\|elevenlabs` | - | `{provider, default, voices: [{id, name, preview}]}`; `preview` is an ElevenLabs URL or empty (Local has none yet) |
-| `POST /settings/elevenlabs/key` (owner) | `{key}` | tests the key first, then saves: `{ok, plan, charsLeft}`; 403 `key_refused` below level 10 (show `reason`); 400 `bad_key` |
+| `POST /settings/elevenlabs/key` (owner) | `{key}` | tests the key first, then saves: `{ok, plan, charsLeft}`; below level 10 it is held in memory only (`memoryOnly`, `note` in `GET /settings/voice`); 400 `bad_key` |
 | `DELETE /settings/elevenlabs/key` (owner) | - | `{ok}` |
 | `POST /settings/elevenlabs/test` (owner) | - | `{ok, plan, charsLeft}` with the saved key; 400 `test_failed` |
 | `GET /projects/{project_id}/audio` | - | `{narration: [{file, scene, words, cues}], music: [{file, bpm, beatTimes}], sfx: [{file, bpm, beatTimes}]}` for the waveform and beat grid |

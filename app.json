@@ -16,7 +16,8 @@
   "screenshotsDark": [
     "assets/screenshots/home-dark.png",
     "assets/screenshots/editor-dark.png",
-    "assets/screenshots/learn-dark.png"
+    "assets/screenshots/learn-dark.png",
+    "assets/screenshots/settings-dark.png"
   ],
   "highlights": [
     "Describe a video in chat: Guided interviews you first, Quick builds a first cut from text, a link or numbers",

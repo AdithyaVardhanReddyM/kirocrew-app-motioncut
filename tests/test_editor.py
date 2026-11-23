@@ -279,6 +279,81 @@ def test_render_numbers_count_every_format(tmp_path: Path) -> None:
     assert project_jobs._next_number(tmp_path) == 3
 
 
+def _a_render(project: Path, n: int, file: str, fmt: str = "mp4") -> None:
+    (project / "renders").mkdir(exist_ok=True)
+    job_files.write_json(project / "renders" / f"{n:03d}.report.json", {"n": n, "file": file, "format": fmt})
+
+
+def test_download_serves_the_render_as_an_attachment(ctx: Any, project: Path) -> None:
+    _a_render(project, 3, "renders/003.webm", "webm")
+    (project / "renders" / "003.webm").write_bytes(b"webm")
+    resp = call(editor_routes.download_render, ctx, n="3")
+    assert isinstance(resp, web.FileResponse) and resp._path == (project / "renders" / "003.webm").resolve()
+    assert resp.headers["Content-Disposition"] == 'attachment; filename="demo-1234-render-003.webm"'
+    assert resp.headers["Content-Type"] == "video/webm" and resp.headers["Cache-Control"] == "no-store"
+
+
+def test_download_zips_png_frames_and_deletes_the_zip(ctx: Any, project: Path) -> None:
+    from aiohttp.test_utils import TestClient, TestServer
+
+    _a_render(project, 2, "renders/002-frames", "png")
+    frames = project / "renders" / "002-frames"
+    frames.mkdir()
+    (frames / "frame-0001.png").write_bytes(b"one")
+    (frames / "frame-0002.png").write_bytes(b"two")
+
+    async def go() -> tuple[int, dict[str, str], bytes, Path]:
+        sent: list[Path] = []
+
+        async def handler(request: web.Request) -> web.StreamResponse:
+            resp = await editor_routes.download_render(request, ctx)
+            sent.append(resp.temp_path)
+            return resp
+
+        app = web.Application()
+        app.router.add_get("/projects/{project_id}/renders/{n}/download", handler)
+        async with TestClient(TestServer(app)) as client:
+            r = await client.get("/projects/demo-1234/renders/2/download")
+            return r.status, dict(r.headers), await r.read(), sent[0]
+
+    status, headers, body, temp = asyncio.run(go())
+    assert status == 200 and headers["Content-Type"] == "application/zip"
+    assert headers["Content-Disposition"] == 'attachment; filename="demo-1234-render-002-frames.zip"'
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(body)) as zf:
+        assert zf.namelist() == ["002-frames/frame-0001.png", "002-frames/frame-0002.png"]
+        assert zf.read("002-frames/frame-0002.png") == b"two"
+    assert not temp.exists()
+
+
+def test_download_is_owner_only(ctx: Any, project: Path) -> None:
+    _a_render(project, 1, "renders/001.mp4")
+    (project / "renders" / "001.mp4").write_bytes(b"x")
+    ctx.owner = False
+    assert call(editor_routes.download_render, ctx, n="1").status == 403
+
+
+@pytest.mark.parametrize("file", ["renders/../index.html", "index.html", "../demo-1234/index.html", "/etc/passwd",
+                                  "renders/../../demo-1234/project.json", "renders/"])
+def test_download_only_serves_files_inside_renders(ctx: Any, project: Path, file: str) -> None:
+    _a_render(project, 1, file)
+    resp = call(editor_routes.download_render, ctx, n="1")
+    assert resp.status in (400, 404) and not isinstance(resp, web.FileResponse)
+
+
+@pytest.mark.parametrize("n", ["x", "-1", "1234567", "9"])
+def test_download_refuses_unknown_renders(ctx: Any, project: Path, n: str) -> None:
+    resp = call(editor_routes.download_render, ctx, n=n)
+    assert resp.status == 404 and answer(resp)["code"] == "missing"
+
+
+def test_download_refuses_unknown_projects(ctx: Any, project: Path) -> None:
+    resp = asyncio.run(editor_routes.download_render(FakeRequest({"project_id": "../x", "n": "1"}), ctx))
+    assert resp.status == 404
+
+
 FFMPEG_LOG = """\
 [freezedetect @ 0x1] lavfi.freezedetect.freeze_start: 2.5
 [freezedetect @ 0x1] lavfi.freezedetect.freeze_duration: 1.5

@@ -244,6 +244,8 @@ export const editor = {
     send<{ job: string }>('POST', `${at(id)}/render`, body),
   renders: (id: string) => send<{ renders: RenderReport[]; folder: string }>('GET', `${at(id)}/renders`),
   reveal: (id: string, n: number) => send<{ shown: string }>('POST', `${at(id)}/renders/${n}/reveal`),
+  /** Render n's file as a download (an anchor `href`, not a fetch: renders can be hundreds of MB). PNG frames come zipped. */
+  downloadUrl: (id: string, n: number) => `${API_BASE}${at(id)}/renders/${n}/download`,
   jobs: (id: string) => send<{ jobs: Job[] } | Job[]>('GET', `${at(id)}/jobs`).then((a) => (Array.isArray(a) ? a : a.jobs ?? [])),
   job: (id: string, job: string) => send<Job>('GET', `${at(id)}/jobs/${encodeURIComponent(job)}`),
   cancel: (id: string, job: string) => send<unknown>('POST', `${at(id)}/jobs/${encodeURIComponent(job)}/cancel`),

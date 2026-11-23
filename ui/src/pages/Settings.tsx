@@ -204,11 +204,12 @@ export function Settings({ onBack }: { onBack: () => void }) {
       <Panel as="section" className="set-card" aria-labelledby="set-key">
         <h3 id="set-key" className="h2 set-title">ElevenLabs</h3>
         {el.hasKey ? (
-          <Row name="Key saved" desc={account ? `${account.plan} plan · ${account.charsLeft.toLocaleString()} characters left` : 'Stored on this Mac. It is never shown again.'}>
+          <Row name={el.memoryOnly ? 'Key loaded' : 'Key saved'} desc={account ? `${account.plan} plan · ${account.charsLeft.toLocaleString()} characters left`
+            : el.memoryOnly ? 'Held in memory until Kiro Crew restarts. It is never shown again.' : 'Stored on this Mac. It is never shown again.'}>
             <div className="row">
               {confirmRemove ? (
                 <>
-                  <span className="small muted">Remove the key from this Mac?</span>
+                  <span className="small muted">{el.memoryOnly ? 'Forget the key now?' : 'Remove the key from this Mac?'}</span>
                   <Button kind="primary" disabled={keyBusy} onClick={() => void removeKey()}>Remove</Button>
                   <Button kind="quiet" disabled={keyBusy} onClick={() => setConfirmRemove(false)}>Keep</Button>
                 </>
@@ -227,10 +228,14 @@ export function Settings({ onBack }: { onBack: () => void }) {
                 onChange={(e) => setKey(e.target.value)} />
               <Button kind="primary" type="submit" disabled={!el.canSave || keyBusy || !key.trim()}>{keyBusy ? 'Checking' : 'Check and save'}</Button>
             </form>
-            {el.canSave
-              ? <p className="faint small">The key is tested first, then kept in the app's private folder. Agents never see it.</p>
-              : <StatusLine text={el.reason || 'This Kiro Crew cannot store keys yet.'} />}
-            {needKey && <StatusLine text="ElevenLabs is picked above but no key is saved. Those jobs will stop until you add one." problem />}
+            {!el.canSave
+              ? <StatusLine text={el.reason || 'This Kiro Crew cannot store keys yet.'} />
+              : el.memoryOnly
+                ? <p className="faint small">{el.note || 'The key is tested first, then kept in memory only. Paste it again after Kiro Crew restarts.'}</p>
+                : <p className="faint small">The key is tested first, then kept in the app's private folder. Agents never see it.</p>}
+            {needKey && <StatusLine problem text={el.memoryOnly
+              ? 'ElevenLabs is picked above but no key is loaded since Kiro Crew started. Those jobs will stop until you paste it.'
+              : 'ElevenLabs is picked above but no key is saved. Those jobs will stop until you add one.'} />}
           </div>
         )}
       </Panel>

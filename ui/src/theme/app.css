@@ -54,6 +54,9 @@
 .mc .label { font-size: var(--t-micro); font-weight: 600; color: var(--ink-3); letter-spacing: .1px; }
 
 .mc .btn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line-strong); background: var(--surface); padding: 7px 13px; border-radius: var(--r-sm); font-weight: 600; font-size: var(--t-small); white-space: nowrap; box-shadow: inset 0 1px 0 var(--hi); transition: background var(--dur) ease, border-color var(--dur) ease, transform var(--dur) ease; }
+/* A link styled as a button. Its label sets the baseline (an icon first would), so it lines up with plain buttons. */
+.mc a.btn { color: inherit; text-decoration: none; align-items: baseline; }
+.mc a.btn > svg { align-self: center; }
 .mc .btn:hover:not(:disabled) { border-color: var(--line-strong); background: var(--sunk); }
 .mc .btn:active:not(:disabled) { transform: translateY(.5px); }
 .mc .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 1px 0 var(--primary-drop); }

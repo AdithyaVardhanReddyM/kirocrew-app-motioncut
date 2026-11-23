@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Job, RenderFormat, RenderQuality, RenderReport } from '../model/types'
-import { Button, Panel, Progress, Segmented } from '../parts'
+import { Button, Icon, Panel, Progress, Segmented } from '../parts'
 import { clock } from '../pages/format'
 import { bytes } from './layout'
 
@@ -80,10 +80,10 @@ const ago = (iso?: string) => {
 
 /**
  * The render queue: the job running now (pixel progress, Cancel), then each
- * finished render's report with Show in folder, then the next render's options.
+ * finished render's report with Download and Show in folder, then the next render's options.
  * One render runs at a time (spec 03), so Render waits while one is going.
  */
-export function RenderQueue({ jobs, reports, options, onOptions, onRender, onCancel, onReveal }: {
+export function RenderQueue({ jobs, reports, options, onOptions, onRender, onCancel, onReveal, downloadUrl }: {
   jobs: Job[]
   reports: RenderReport[]
   options: RenderOptions
@@ -91,6 +91,8 @@ export function RenderQueue({ jobs, reports, options, onOptions, onRender, onCan
   onRender: () => void
   onCancel: (job: string) => void
   onReveal: (n: number) => void
+  /** The download route for render n; the browser (or host) saves the file it answers. */
+  downloadUrl: (n: number) => string
 }) {
   const live = jobs.filter((j) => j.state === 'running' || j.state === 'queued')
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set())
@@ -138,6 +140,8 @@ export function RenderQueue({ jobs, reports, options, onOptions, onRender, onCan
             <div className="top">
               <b>{title(r)}</b><span className="faint mono micro">#{r.n}</span><span className="grow" />
               <span className="faint" style={{ fontSize: 12 }}>{ago(r.endedAt)}</span>
+              <a className="btn ghost" href={downloadUrl(r.n)} download aria-label={`Download render ${r.n}`}
+                title={r.format === 'png' ? 'The PNG frames, in one zip' : undefined}><Icon name="down" />Download</a>
               <Button kind="quiet" onClick={() => onReveal(r.n)} aria-label={`Show render ${r.n} in folder`}>Show in folder</Button>
             </div>
             <div className="rep">

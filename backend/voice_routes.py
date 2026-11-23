@@ -5,7 +5,7 @@ ElevenLabs key goes in once and never comes back out: no answer carries it.
 
 | Route | Body / answer |
 | --- | --- |
-| ``GET /settings/voice`` | ``{settings, choices, elevenlabs: {hasKey, canSave, reason}, musicNote, musicFolderMissing}`` |
+| ``GET /settings/voice`` | ``{settings, choices, elevenlabs: {hasKey, canSave, reason, memoryOnly, note}, musicNote, musicFolderMissing}`` |
 | ``PUT /settings/voice`` | any of ``settings`` keys -> ``{settings}`` (owner) |
 | ``GET /settings/voice/voices?provider=local|elevenlabs`` | ``{provider, default, voices: [{id, name, preview}]}`` |
 | ``POST /settings/elevenlabs/key`` | ``{key}`` -> tests it, saves it -> ``{ok, plan, charsLeft}`` (owner) |
@@ -40,8 +40,9 @@ async def _body(request: Any) -> dict[str, Any]:
 
 
 def _key_state(ctx: Any) -> dict[str, Any]:
-    reason = secrets_store.refusal(ctx)
-    return {"hasKey": secrets_store.has_key(), "canSave": reason is None, "reason": reason or ""}
+    memory_only = not secrets_store.durable(ctx)
+    return {"hasKey": secrets_store.has_key(), "canSave": True, "reason": "",
+            "memoryOnly": memory_only, "note": secrets_store.MEMORY_ONLY if memory_only else ""}
 
 
 async def read_settings(request: Any, ctx: Any) -> web.Response:  # noqa: ARG001
@@ -89,20 +90,16 @@ async def save_key(request: Any, ctx: Any) -> web.Response:
     _host.bind(ctx)
     if (denied := await _host.require_owner(ctx, request, "elevenlabs_key")) is not None:
         return denied
-    reason = secrets_store.refusal(ctx)
-    if reason:
-        _host.mark_degraded(ctx, reason)
-        _host.audit("elevenlabs_key", "refused", error="sdk level below 10")
-        return _refuse(reason, 403, "key_refused")
+    durable = secrets_store.durable(ctx)
     body = await _body(request)
     try:
         key = secrets_store.check(body.get("key"))
         acct = await asyncio.to_thread(elevenlabs.account, key)
-        await asyncio.to_thread(secrets_store.save, key)
+        await asyncio.to_thread(secrets_store.save, key, durable=durable)
     except (ValueError, ProviderError) as exc:
         _host.audit("elevenlabs_key", "failed", error=type(exc).__name__)
         return _refuse(str(exc), 400, "bad_key")
-    _host.audit("elevenlabs_key", "ok")
+    _host.audit("elevenlabs_key", "ok", resources="disk" if durable else "memory")
     return web.json_response({"ok": True, "plan": acct["plan"], "charsLeft": acct["charsLeft"]})
 
 

@@ -96,7 +96,11 @@ export function fakeRoutes(method: string, path: string, body?: unknown): unknow
   if (p === '/settings/voice' && method === 'GET') {
     return {
       settings: voice.settings, choices: { narration: ['local', 'elevenlabs', 'off'], music: ['library', 'elevenlabs', 'off'], sfx: ['library', 'elevenlabs', 'off'] },
-      elevenlabs: { hasKey: voice.hasKey, canSave: q.get('key') !== 'refused', reason: q.get('key') === 'refused' ? 'Saving keys needs Kiro Crew App Kit level 10. This one is at 9.' : '' },
+      elevenlabs: {
+        hasKey: voice.hasKey, canSave: q.get('key') !== 'refused', reason: q.get('key') === 'refused' ? 'This Kiro Crew cannot store keys yet.' : '',
+        memoryOnly: q.get('key') === 'memory',
+        note: q.get('key') === 'memory' ? 'This Kiro Crew cannot hide key files from agents yet (needs App Kit level 10), so the key is kept in memory only and never written to disk. Paste it again after Kiro Crew restarts.' : '',
+      },
       musicNote: 'What you may do with generated music depends on your ElevenLabs plan.',
     }
   }

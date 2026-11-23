@@ -57,6 +57,7 @@ All under `/api/apps/motioncut`. JSON unless noted. (owner) = mutating: owner ga
 | `POST /projects/{id}/render` (owner) | `{format: mp4\|webm\|gif\|png, quality: draft\|standard\|high, fps?: 30\|60}` | `{job}`. Progress and Cancel use spec 02's `GET …/jobs/{job}` and `POST …/jobs/{job}/cancel`. One render runs at a time. |
 | `GET /projects/{id}/renders` | | `{renders: [report + path], folder}` newest first |
 | `POST /projects/{id}/renders/{n}/reveal` (owner) | | Opens the OS file manager on render n. `{shown}` |
+| `GET /projects/{id}/renders/{n}/download` (owner) | | Render n's file as an attachment named `<id>-render-<nnn>.<ext>`; PNG frames come as one zip (`…-frames.zip`). Only files inside `renders/`. |
 
 note = `{id, time, spot, circle, text, still, stillJob, status: open|done, createdAt, sentAt, reply, doneAt}`; the agent closes it with `note_done`.
 

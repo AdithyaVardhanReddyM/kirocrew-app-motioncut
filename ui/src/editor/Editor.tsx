@@ -475,7 +475,7 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
         <RenderQueue jobs={jobs.filter(isRender)} reports={reports} options={opts} onOptions={setOpts}
           onRender={startRender}
           onCancel={(job) => write(() => editor.cancel(id, job), () => say('Render cancelled.'))}
-          onReveal={(n) => write(() => editor.reveal(id, n))} />
+          onReveal={(n) => write(() => editor.reveal(id, n))} downloadUrl={(n) => editor.downloadUrl(id, n)} />
       </div>
     </div>
   )

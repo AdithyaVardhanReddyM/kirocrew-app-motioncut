@@ -73,11 +73,16 @@ def test_settings_are_checked(host: Any) -> None:
             settings.save(bad)
 
 
-def test_key_is_refused_below_level_10(host: Any) -> None:
+def test_key_stays_in_memory_below_level_10(host: Any, tmp_path: Path) -> None:
     host.sdk_level = 9
     status, body = call(voice_routes.save_key, host, Req({"key": KEY}))
-    assert status == 403 and body["code"] == "key_refused"
-    assert host.health.issues and not secrets_store.has_key()
+    assert status == 200 and body["ok"]
+    assert secrets_store.read() == KEY and not secrets_store._file().exists()
+    assert not any(KEY in f.read_text(errors="ignore") for f in tmp_path.rglob("*") if f.is_file())
+    state = call(voice_routes.read_settings, host, Req())[1]["elevenlabs"]
+    assert state["hasKey"] and state["memoryOnly"] and state["note"] and KEY not in json.dumps(state)
+    assert call(voice_routes.delete_key, host, Req())[0] == 200
+    assert not secrets_store.has_key()
 
 
 def test_key_never_leaves_the_backend(host: Any, caplog: pytest.LogCaptureFixture) -> None:
@@ -91,7 +96,8 @@ def test_key_never_leaves_the_backend(host: Any, caplog: pytest.LogCaptureFixtur
         status, body = call(handler, host, req)
         assert status == 200
         answers.append(body)
-    assert answers[1]["elevenlabs"] == {"hasKey": True, "canSave": True, "reason": ""}
+    assert answers[1]["elevenlabs"] == {"hasKey": True, "canSave": True, "reason": "", "memoryOnly": False, "note": ""}
+    assert secrets_store._file().exists()
     assert KEY not in json.dumps(answers) and KEY not in caplog.text
     host.fake.fail = [401]
     status, body = call(voice_routes.test_key, host, Req())

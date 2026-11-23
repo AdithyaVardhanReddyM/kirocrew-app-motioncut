@@ -24,3 +24,11 @@ def ctx(tmp_path: Path) -> FakeCtx:
 @pytest.fixture
 def app_root() -> Path:
     return APP_ROOT
+
+
+@pytest.fixture(autouse=True)
+def _forget_memory_key() -> None:
+    """A key held in memory (below App Kit level 10) must not leak from one test to the next."""
+    from backend import secrets_store
+
+    secrets_store.delete_memory_for_tests()
