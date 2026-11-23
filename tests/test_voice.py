@@ -66,8 +66,8 @@ def test_cache_key_is_stable_and_retry_is_once() -> None:
 
 
 def test_settings_are_checked(host: Any) -> None:
-    assert settings.load()["narration"] == "local"
-    assert settings.save({"narration": "off", "speed": 1.1})["speed"] == 1.1
+    assert settings.load()["narration"] == "off"
+    assert settings.save({"narration": "local", "speed": 1.1})["speed"] == 1.1
     for bad in ({"narration": "loud"}, {"speed": 9}, {"elevenlabsVoice": "../x"}, {"musicFolder": "rel/x"}):
         with pytest.raises(ValueError):
             settings.save(bad)
@@ -151,6 +151,7 @@ def test_music_make_asks_first_and_sfx_uses_the_library(host: Any, tmp_path: Pat
 
 
 def test_local_narration_without_kokoro_says_so(host: Any, tmp_path: Path) -> None:
+    settings.save({"narration": "local"})
     project = tmp_path / "p"
     project.mkdir()
     with pytest.raises(ProviderError, match="Local voices are not set up"):
@@ -163,7 +164,7 @@ def test_a_missing_music_folder_is_kept_and_other_values_survive(host: Any, tmp_
                          {"narration": "loud", "speed": 1.1, "musicFolder": gone, "stability": 0.2})
     conf = settings.load()
     assert conf["musicFolder"] == gone and conf["speed"] == 1.1 and conf["stability"] == 0.2
-    assert conf["narration"] == "local"  # only the bad value falls back
+    assert conf["narration"] == "off"  # only the bad value falls back
     assert settings.save({"speed": 0.9})["musicFolder"] == gone
     assert job_files.read_json(host.data_dir / "voice.json")["musicFolder"] == gone
     with pytest.raises(ValueError):
@@ -224,6 +225,7 @@ def test_local_narration_without_words_is_measured_and_not_cached(
     from backend import paths
     from backend.providers.base import Speech
 
+    settings.save({"narration": "local"})
     spoken: list[str] = []
 
     def speak(self: Any, text: str, voice: str, out: Path, conf: dict[str, Any]) -> Speech:
@@ -249,7 +251,7 @@ def test_local_narration_without_words_is_measured_and_not_cached(
 def test_an_old_cached_take_without_words_is_transcribed_on_a_hit(
         host: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     project = _mounted_project(tmp_path, {"intro": 0})
-    conf = settings.load()
+    conf = settings.save({"narration": "local"})
     params = {"speed": conf["speed"]}
     h = cache.key("local", conf["localVoice"], params, "Hi you.")
     cache.put(h, _wav(tmp_path / "old.wav", 1.0), {"words": []})

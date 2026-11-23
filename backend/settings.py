@@ -19,7 +19,8 @@ CHOICES: dict[str, tuple[str, ...]] = {
 }
 
 DEFAULTS: dict[str, Any] = {
-    "narration": "local",
+    # Off until the app can install Local voices: a new install should not start on a source that fails.
+    "narration": "off",
     "music": "library",
     "sfx": "library",
     "localVoice": "af_heart",

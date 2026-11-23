@@ -153,9 +153,11 @@ Click **Voice and music** at the top of the Motioncut page.
 
 - **ElevenLabs** does narration, music and sound effects with your own key and
   plan. Paste the key under **ElevenLabs** and click **Check and save**.
+- **Narration starts Off**, so new videos use on-screen text and music only. To
+  add a voice, paste your ElevenLabs key and pick **ElevenLabs** under **Voice
+  from**.
 - **Local voices** run on your computer, but the app doesn't install them yet
-  (the setup card says *Coming soon*). For now, pick **ElevenLabs** or **Off**
-  under **Voice from**.
+  (the setup card and Settings both say *Coming soon*).
 - **Library** sound effects work offline: eight short sounds come with the app.
   The music library has no tracks yet. Add your own under **Your music folder**,
   or use ElevenLabs.
