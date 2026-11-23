@@ -39,7 +39,9 @@ from . import voice_routes as _voice_routes  # noqa: E402 - kept inside this sec
 VOICE_ROUTES: tuple[tuple[str, str, _Handler], ...] = _voice_routes.ROUTES
 
 # ── 05-styles-blocks: /styles, /styles/{style_id}, /blocks ──────────────────
-STYLE_ROUTES: tuple[tuple[str, str, _Handler], ...] = ()
+from . import style_routes as _style_routes  # noqa: E402 - kept inside this section
+
+STYLE_ROUTES: tuple[tuple[str, str, _Handler], ...] = _style_routes.ROUTES
 
 # ── 06-learn-style: /styles/learn/*, /styles/mine/{style_id} ───────────────
 from . import learn_routes as _learn_routes  # noqa: E402 - kept inside this section

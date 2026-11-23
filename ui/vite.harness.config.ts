@@ -18,6 +18,8 @@ const SAMPLE = here('../samples/hello')
 const DRAFT = here('../styles/paper-trail/starter')
 const DRAFT_STYLE = here('../styles/paper-trail')
 const STILLS = here('./harness/stills')
+// Built-in styles' gallery loops and posters (backend/style_routes.py serves the same files).
+const STYLES = here('../styles')
 const FONTS = here('../fonts')
 // The app copies a style's font into the project's assets/fonts/ (styles_user.write_tokens).
 const font = (rel: string) => { const m = /^assets\/fonts\/(([\w-]+)\.woff2)$/.exec(rel); return m ? inside(FONTS, `${m[2]}/${m[1]}`) : null }
@@ -48,9 +50,11 @@ function projectFiles(): Plugin {
         else if (f) file = inside(STARTER, f[1]) ?? font(f[1]) ?? inside(SAMPLE, f[1])
         const st = /^\/api\/apps\/motioncut\/styles\/learn\/[^/]+\/stills\/([\w.-]+)$/.exec(url)
         if (st) file = inside(STILLS, st[1])
+        const sg = /^\/api\/apps\/motioncut\/styles\/([a-z0-9-]+)\/(sample\.mp4|thumb\.png)$/.exec(url)
+        if (sg) file = inside(STYLES, `${sg[1]}/${sg[2]}`)
         const p = /^\/api\/apps\/motioncut\/player\/([\w.-]+)$/.exec(url)
         if (p && PLAYER[p[1]]) file = inside(join(ENGINE, 'node_modules'), PLAYER[p[1]])
-        if (!f && !p && !st) return next()
+        if (!f && !p && !st && !sg) return next()
         if (!file) { res.statusCode = 404; res.end('not found'); return }
         res.setHeader('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream')
         res.setHeader('Cache-Control', 'no-store')

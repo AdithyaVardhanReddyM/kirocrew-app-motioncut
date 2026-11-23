@@ -41,10 +41,13 @@ export const FAKE_PROJECTS: ProjectSummary[] = [
 /** The four built-in styles shipped in styles/ (spec 05). Only these are shown. */
 export const BUILTIN_STYLE_IDS = ['moodboard', 'product-walkthrough', 'data-story', 'paper-trail'] as const
 
+/** The app's API root (the same as `API_BASE` in api.ts, which imports this file). */
+const API = '/api/apps/motioncut'
+
 export const FAKE_STYLES: StyleSummary[] = [
-  { id: 'moodboard', name: 'Moodboard', builtIn: true, art: 'board' },
-  { id: 'product-walkthrough', name: 'Product Walkthrough', builtIn: true, art: 'ui' },
-  { id: 'data-story', name: 'Data Story', builtIn: true, art: 'bars' },
-  { id: 'paper-trail', name: 'Paper Trail', builtIn: true, art: 'paper' },
+  { id: 'moodboard', name: 'Moodboard', builtIn: true, sample: `${API}/styles/moodboard/sample.mp4`, poster: `${API}/styles/moodboard/thumb.png`, art: 'board' },
+  { id: 'product-walkthrough', name: 'Product Walkthrough', builtIn: true, sample: `${API}/styles/product-walkthrough/sample.mp4`, poster: `${API}/styles/product-walkthrough/thumb.png`, art: 'ui' },
+  { id: 'data-story', name: 'Data Story', builtIn: true, sample: `${API}/styles/data-story/sample.mp4`, poster: `${API}/styles/data-story/thumb.png`, art: 'bars' },
+  { id: 'paper-trail', name: 'Paper Trail', builtIn: true, sample: `${API}/styles/paper-trail/sample.mp4`, poster: `${API}/styles/paper-trail/thumb.png`, art: 'paper' },
 ]
 

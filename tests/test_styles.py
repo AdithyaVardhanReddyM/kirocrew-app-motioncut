@@ -143,3 +143,23 @@ def test_no_real_creator_channel_or_brand_names() -> None:
             if f.is_file() and f.suffix in {".json", ".md", ".html"}:
                 hit = pattern.search(f.read_text(encoding="utf-8"))
                 assert not hit, f"{f.relative_to(ROOT)} names {hit.group(0)!r}"
+
+
+def test_style_gallery_routes(ctx) -> None:
+    import asyncio
+
+    from backend import routes, style_routes
+    from tests.fakehost import FakeRequest
+
+    paths = {(r.method, r.path) for r in routes.register_routes(ctx)}
+    assert ("GET", "/styles") in paths and ("GET", "/styles/{style_id}/sample.mp4") in paths
+    listed = json.loads(asyncio.run(style_routes.list_all(FakeRequest(), ctx)).text)
+    by_id = {s["id"]: s for s in listed}
+    for sid in STYLE_IDS:
+        assert by_id[sid]["builtIn"] is True
+        assert by_id[sid]["sample"] == f"/api/apps/motioncut/styles/{sid}/sample.mp4"
+        assert by_id[sid]["poster"].endswith(f"/styles/{sid}/thumb.png")
+    ok = asyncio.run(style_routes.sample(FakeRequest({"style_id": STYLE_IDS[0]}), ctx))
+    assert ok.status == 200 and str(ok._path).endswith("sample.mp4")  # noqa: SLF001
+    for bad in ("../styles", "nope"):
+        assert asyncio.run(style_routes.thumb(FakeRequest({"style_id": bad}), ctx)).status == 404

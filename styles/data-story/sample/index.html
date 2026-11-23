@@ -2,7 +2,7 @@
 <!-- Motioncut gallery sample for the "Data Story" style.
      The --mc-* variables below are this project's copy of styles/data-story/tokens.json (16:9).
      Switching style rewrites only this list. assets/ (fonts, gsap.min.js) is added by project_create.
-     5 s loop for the style gallery: the slot-roll stats, then the KPI cards. -->
+     5 s loop for the style gallery, saying what Motioncut does: the slot-roll stats, then the KPI cards. -->
 <html lang="en" data-composition-variables='[
   {"id": "mc-bg", "type": "color", "label": "Colour: bg", "default": "#a69ec5"},
   {"id": "mc-surface", "type": "color", "label": "Colour: surface", "default": "#f2f0f7"},
@@ -68,10 +68,10 @@
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="5" data-width="1920" data-height="1080">
       <div id="hook" data-composition-id="hook" data-composition-src="compositions/hook.html"
-        data-variable-values='{"stats": "12.4K:Orders|71%:Came back", "field": "text"}'
+        data-variable-values='{"stats": "42:Scene blocks|1 chat:Per video", "field": "text"}'
         data-start="0" data-duration="2.6" data-track-index="1" data-width="1920" data-height="1080"></div>
       <div id="dash" data-composition-id="dash" data-composition-src="compositions/dash.html"
-        data-variable-values='{"cards": "Repeat orders:4,812:+71%:line|Avg basket:$38:+9%:bars|Reviews:1,204:+33%:ring", "field": "bg"}'
+        data-variable-values='{"cards": "Styles:4:+1:ring|Scene blocks:42:+6:bars|Video sizes:4:new:line", "field": "bg"}'
         data-start="2.6" data-duration="2.4" data-track-index="1" data-width="1920" data-height="1080"></div>
     </div>
     <script>

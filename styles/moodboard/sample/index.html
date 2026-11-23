@@ -2,7 +2,7 @@
 <!-- Motioncut gallery sample for the "Moodboard" style.
      The --mc-* variables below are this project's copy of styles/moodboard/tokens.json (16:9).
      Switching style rewrites only this list. assets/ (fonts, gsap.min.js) is added by project_create.
-     5 s loop for the style gallery: tiles scatter round a line, then the card fan. -->
+     5 s loop for the style gallery, saying what Motioncut does: tiles scatter round a line, then the card fan. -->
 <html lang="en" data-composition-variables='[
   {"id": "mc-bg", "type": "color", "label": "Colour: bg", "default": "#fcfcfb"},
   {"id": "mc-surface", "type": "color", "label": "Colour: surface", "default": "#ffffff"},
@@ -68,10 +68,10 @@
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="5" data-width="1920" data-height="1080">
       <div id="open" data-composition-id="open" data-composition-src="compositions/open.html"
-        data-variable-values='{"line": "Taste is a fingerprint.", "quiet": "fingerprint."}'
+        data-variable-values='{"line": "Videos, made in chat.", "quiet": "chat."}'
         data-start="0" data-duration="2.8" data-track-index="1" data-width="1920" data-height="1080"></div>
       <div id="fan" data-composition-id="fan" data-composition-src="compositions/fan.html"
-        data-variable-values='{"top": "Hundreds of looks", "bottom": "one feeling"}'
+        data-variable-values='{"top": "Pick a look,", "bottom": "it builds as you talk"}'
         data-start="2.8" data-duration="2.2" data-track-index="1" data-width="1920" data-height="1080"></div>
     </div>
     <script>

@@ -8,7 +8,7 @@ A style is data. A folder `styles/<id>/` holds:
 | `style.md` | The same rules in words, with fixed sections: Palette roles, Type, Layout, Motion, Graphics kit, Captions, Sound, Never. Each value is marked **measured** or **chosen**. |
 | `playbook.md` | Optional. How to tell a story in this style: story shape, signature moves and the blocks that make them, camera, transitions, pace per scene, an example storyboard. `style_read` returns it. |
 | `starter/` | The project `project_create` copies: `index.html`, `compositions/*.html`, `hyperframes.json`. |
-| `sample.mp4`, `thumb.png` | Part B (not yet). |
+| `sample.mp4`, `thumb.png` | The 5 s gallery loop (it says what Motioncut does, in this style) and its poster frame. Rendered by `scripts/render_samples.py`; served by `GET /styles/{id}/sample.mp4` and `/thumb.png` for the Home screen's style cards. |
 | `source.json` | Learned styles only (spec 06). |
 
 Built-in now: `moodboard`, `product-walkthrough`, `data-story`, `paper-trail`.

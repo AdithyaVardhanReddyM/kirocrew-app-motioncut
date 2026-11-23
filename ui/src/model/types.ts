@@ -48,6 +48,8 @@ export interface StyleSummary {
   builtIn: boolean
   /** Looping 5 s sample (spec 05 part B); absent until samples are rendered. */
   sample?: string
+  /** Its poster frame, shown before the loop plays. */
+  poster?: string
   art?: ArtKey
 }
 

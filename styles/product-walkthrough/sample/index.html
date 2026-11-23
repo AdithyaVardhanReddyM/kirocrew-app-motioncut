@@ -2,7 +2,7 @@
 <!-- Motioncut gallery sample for the "Product Walkthrough" style.
      The --mc-* variables below are this project's copy of styles/product-walkthrough/tokens.json (16:9).
      Switching style rewrites only this list. assets/ (fonts, gsap.min.js) is added by project_create.
-     5 s loop for the style gallery: the prompt bar, then the bubble wipe. -->
+     5 s loop for the style gallery, saying what Motioncut does: the prompt bar, then the bubble wipe. -->
 <html lang="en" data-composition-variables='[
   {"id": "mc-bg", "type": "color", "label": "Colour: bg", "default": "#f9fafc"},
   {"id": "mc-surface", "type": "color", "label": "Colour: surface", "default": "#ffffff"},
@@ -67,10 +67,10 @@
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="5" data-width="1920" data-height="1080">
       <div id="ask" data-composition-id="ask" data-composition-src="compositions/ask.html"
-        data-variable-values='{"text": "Q3 pricing deck", "ghost": " from Maya", "button": "Search", "tags": "All apps|This month", "title": "3 matches", "results": "Pricing deck v4:Maya, 2 hours ago|Pricing notes:in #sales|Q3 plan:Team drive", "count": ""}'
+        data-variable-values='{"text": "Make a 30 s explainer", "ghost": " about our app", "button": "Create", "tags": "Guided|Quick", "title": "Storyboard ready", "results": "Hook:a title that types in|How it works:four short scenes|Close:your logo and link", "count": "7 scenes"}'
         data-start="0" data-duration="3.3" data-track-index="1" data-width="1920" data-height="1080"></div>
       <div id="wipe" data-composition-id="wipe" data-composition-src="compositions/wipe.html"
-        data-variable-values='{"icon": "chat", "line1": "Ask in plain words,", "line2": "get the right file", "to": "accent", "from": "glow"}'
+        data-variable-values='{"icon": "chat", "line1": "Ask in plain words,", "line2": "get a finished video", "to": "accent", "from": "glow"}'
         data-start="3.3" data-duration="1.7" data-track-index="1" data-width="1920" data-height="1080"></div>
     </div>
     <script>

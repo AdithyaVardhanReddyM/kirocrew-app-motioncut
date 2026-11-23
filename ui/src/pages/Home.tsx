@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Art, StyleArt } from '../art/Art'
 import { isHarness, learn, projects, styles } from '../model/api'
 import type { ProjectSummary, StyleSummary } from '../model/types'
@@ -22,16 +22,32 @@ function Poster({ p }: { p: ProjectSummary }) {
   )
 }
 
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** A style's 5 s loop: plays on its own while on screen; with reduced motion, only on hover. */
+function SampleLoop({ src, poster }: { src: string; poster?: string }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const v = ref.current
+    if (!v || reducedMotion() || typeof IntersectionObserver !== 'function') return
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) void v.play().catch(() => undefined); else v.pause() }, { threshold: 0.25 })
+    io.observe(v)
+    return () => io.disconnect()
+  }, [])
+  const hover = reducedMotion()
+  return (
+    <video ref={ref} src={src} poster={poster} muted loop playsInline preload="auto" aria-hidden="true"
+      onMouseEnter={hover ? (e) => void e.currentTarget.play().catch(() => undefined) : undefined}
+      onMouseLeave={hover ? (e) => e.currentTarget.pause() : undefined} />
+  )
+}
+
 function StyleTile({ s, onDuplicate }: { s: StyleSummary; onDuplicate: () => void }) {
   return (
     <article className="style" tabIndex={0} aria-label={`${s.name}, ${s.builtIn ? 'built-in' : 'learned'} style`}>
       <div className="style-menu"><Menu label={`${s.name} actions`} items={[{ label: 'Duplicate and tune', onSelect: onDuplicate }]} /></div>
       <div className="sample">
-        {s.sample
-          ? <video src={s.sample} muted loop playsInline preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              onMouseEnter={(e) => void e.currentTarget.play().catch(() => undefined)}
-              onMouseLeave={(e) => e.currentTarget.pause()} />
-          : <StyleArt art={s.art} />}
+        {s.sample ? <SampleLoop src={s.sample} poster={s.poster} /> : <StyleArt art={s.art} />}
       </div>
       <div className="n">{s.name}<small>{s.builtIn ? 'Built-in' : 'Learned'}</small></div>
     </article>
@@ -116,7 +132,7 @@ export function Home({ onOpen, onSettings, onLearn }: {
 
       <div className="sec-head">
         <h2 className="h2">Styles</h2>
-        <span className="faint small">Hover one to preview it</span>
+        <span className="faint small">Each one plays a 5 s sample</span>
         <Button icon="plus" onClick={() => draft()}>New style</Button>
       </div>
       <div className="grid-style">
