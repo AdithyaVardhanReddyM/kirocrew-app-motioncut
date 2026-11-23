@@ -16,6 +16,13 @@ function files(dir: string): string[] {
 }
 
 describe('guard rails', () => {
+  it('opens every new agent chat on the new-session path, so the agent is kept', () => {
+    // Kiro Crew drops `agent` unless the launch goes to /chat?new=1 (see NEW_CHAT in host.ts).
+    const bad = files(SRC).flatMap((f) => (readFileSync(f, 'utf8').match(/openChat\(\{[^}]*\bagent\b[^}]*\}\)/g) ?? [])
+      .filter((call) => !call.includes('...NEW_CHAT')).map((call) => `${f}: ${call}`))
+    expect(bad).toEqual([])
+  })
+
   it('has no hex colours in parts, pages or editor', () => {
     const bad = ['parts', 'pages', 'editor'].flatMap((d) => files(join(SRC, d)))
       .filter((f) => /#[0-9a-fA-F]{3,8}\b/.test(readFileSync(f, 'utf8')))

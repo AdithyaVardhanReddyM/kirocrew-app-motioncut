@@ -5,7 +5,8 @@
  * title })`, then `openChat({ slotKey })`. `createChat` is not in every host's
  * module, and a NAMED import of a missing export breaks the whole bundle at link
  * time, so it is read off a namespace import. Without it the page falls back to
- * `openChat({ agent })`, which starts the chat but returns no key.
+ * an `openChat` launch on the agent (with NEW_CHAT), which starts the chat but
+ * returns no key.
  */
 
 import * as sdk from '@kirocrew/app-sdk'
@@ -20,6 +21,15 @@ export const AGENTS = {
 
 export type StartMode = keyof typeof AGENTS
 
+/**
+ * Extra options for every launch that opens a NEW chat on one of our agents.
+ * Kiro Crew only routes a launch to `/chat?new=1`, the intake that reads `agent`,
+ * when it carries `autoSend: false`, a `memoryMode` or `sessionFolder: false`;
+ * otherwise it opens plain `/chat` and the agent is dropped (the session runs the
+ * default agent). PPTX Maker launches its agents the same way.
+ */
+const NEW_CHAT = { memoryMode: 'persistent', sessionFolder: false } as const
+
 const createChat = 'createChat' in sdk && typeof sdk.createChat === 'function' ? sdk.createChat : undefined
 
 export function useStartChat() {
@@ -27,13 +37,13 @@ export function useStartChat() {
   return useCallback(async (mode: StartMode, title: string) => {
     const agent = AGENTS[mode]
     if (!createChat) {
-      openChat({ agent })
+      openChat({ agent, ...NEW_CHAT })
       return
     }
     const made = await createChat({ agent, title })
     const slotKey = (made && (made.slotKey ?? made.key)) || undefined
     if (!slotKey) {
-      openChat({ agent })
+      openChat({ agent, ...NEW_CHAT })
       return
     }
     // The agent's project_create ties the project to this chat (spec 02 stores
@@ -47,7 +57,7 @@ export function useOpenProjectChat() {
   const { openChat } = useChatLauncher()
   return useCallback((slotKey: string | undefined, message?: string) => {
     if (slotKey) openChat(message ? { slotKey, message } : { slotKey })
-    else openChat(message ? { agent: AGENTS.guided, message, autoSend: false } : { agent: AGENTS.guided })
+    else openChat(message ? { agent: AGENTS.guided, message, autoSend: false, ...NEW_CHAT } : { agent: AGENTS.guided, ...NEW_CHAT })
   }, [openChat])
 }
 
@@ -67,7 +77,7 @@ export function useOpenDraftChat(setChat: (draftId: string, slotKey: string, age
     const made = createChat ? await createChat({ agent, title }) : undefined
     const key = (made && (made.slotKey ?? made.key)) || undefined
     if (!key) {
-      openChat({ agent, message, autoSend: false })
+      openChat({ agent, message, autoSend: false, ...NEW_CHAT })
       return
     }
     await setChat(draftId, key, agent)

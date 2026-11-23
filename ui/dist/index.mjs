@@ -829,12 +829,24 @@ var styles = { list: async () => {
 * title })`, then `openChat({ slotKey })`. `createChat` is not in every host's
 * module, and a NAMED import of a missing export breaks the whole bundle at link
 * time, so it is read off a namespace import. Without it the page falls back to
-* `openChat({ agent })`, which starts the chat but returns no key.
+* an `openChat` launch on the agent (with NEW_CHAT), which starts the chat but
+* returns no key.
 */
 var AGENTS = {
 	guided: "motioncut-director",
 	quick: "motioncut-quick",
 	style: "motioncut-stylist"
+};
+/**
+* Extra options for every launch that opens a NEW chat on one of our agents.
+* Kiro Crew only routes a launch to `/chat?new=1`, the intake that reads `agent`,
+* when it carries `autoSend: false`, a `memoryMode` or `sessionFolder: false`;
+* otherwise it opens plain `/chat` and the agent is dropped (the session runs the
+* default agent). PPTX Maker launches its agents the same way.
+*/
+var NEW_CHAT = {
+	memoryMode: "persistent",
+	sessionFolder: false
 };
 var createChat = "createChat" in sdk && typeof sdk.createChat === "function" ? sdk.createChat : void 0;
 function useStartChat() {
@@ -842,7 +854,10 @@ function useStartChat() {
 	return useCallback(async (mode, title) => {
 		const agent = AGENTS[mode];
 		if (!createChat) {
-			openChat({ agent });
+			openChat({
+				agent,
+				...NEW_CHAT
+			});
 			return;
 		}
 		const made = await createChat({
@@ -851,7 +866,10 @@ function useStartChat() {
 		});
 		const slotKey = made && (made.slotKey ?? made.key) || void 0;
 		if (!slotKey) {
-			openChat({ agent });
+			openChat({
+				agent,
+				...NEW_CHAT
+			});
 			return;
 		}
 		openChat({ slotKey });
@@ -868,8 +886,12 @@ function useOpenProjectChat() {
 		else openChat(message ? {
 			agent: AGENTS.guided,
 			message,
-			autoSend: false
-		} : { agent: AGENTS.guided });
+			autoSend: false,
+			...NEW_CHAT
+		} : {
+			agent: AGENTS.guided,
+			...NEW_CHAT
+		});
 	}, [openChat]);
 }
 /**
@@ -894,7 +916,8 @@ function useOpenDraftChat(setChat) {
 			openChat({
 				agent,
 				message,
-				autoSend: false
+				autoSend: false,
+				...NEW_CHAT
 			});
 			return;
 		}
