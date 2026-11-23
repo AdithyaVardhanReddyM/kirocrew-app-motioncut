@@ -132,6 +132,21 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
   // Coming back to Motioncut reopens this draft until Back, Save or Discard.
   useEffect(() => { openDraft.set(id) }, [id])
   const leave = () => { openDraft.set(''); onBack() }
+  /** Set by a token edit or a stylist chat: then Back asks before it drops the draft. */
+  const touched = useRef(false)
+  const [leaving, setLeaving] = useState(false)
+  const [discarding, setDiscarding] = useState(false)
+  const discard = () => {
+    setDiscarding(true)
+    learn.discard(id).then(leave, (e) => { setDiscarding(false); setLeaving(false); fail(e) })
+  }
+  /** Back: an untouched draft with no video is a copy nobody wanted, so it goes; anything else asks. */
+  const back = () => {
+    const d = view?.draft
+    if (!d) return leave()
+    if (!touched.current && !d.hasVideo && !d.chat?.slotKey) learn.discard(id).then(leave, leave)
+    else setLeaving(true)
+  }
 
   const reload = useCallback(async () => {
     try {
@@ -186,6 +201,7 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
   useEffect(() => () => queue.flush(), [queue])
 
   const change = (p: TokenPatch) => {
+    touched.current = true
     setTokens((t) => merge(t, p))
     queue.push(p)
   }
@@ -228,6 +244,7 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
     if (job) editor.cancel(id, job.id).then(() => reload(), fail)
   }
   const chat = () => {
+    touched.current = true
     openChat(id, d.chat?.slotKey, d.title || 'Learn a style').then(() => {
       if (!linked) setStatus({ text: 'A new stylist chat opened with this draft named in it. It is not linked to this page, so this button starts a new chat each time.', problem: false })
     }, fail)
@@ -238,6 +255,17 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
     setSaving(true)
   }
   const closeSave = () => { if (!sending) setSaving(false) }
+  const slide = (k: SliderKey) => {
+    const sl = SLIDERS[k]
+    const v = sl.read(tokens)
+    return (
+      <div className="slide">
+        <Slider label={sl.label} min={sl.min} max={sl.max} step={sl.step} value={v} onChange={(x) => change(sliderPatch(k, x))} />
+        <span className="v mono">{k === 'energy' ? Math.round(v * 100) : v}{sl.unit && ` ${sl.unit}`}</span>
+        {sl.hint && <p className="faint micro slide-note">{sl.hint}</p>}
+      </div>
+    )
+  }
   const save = async () => {
     if (sending) return
     setSending(true)
@@ -255,9 +283,9 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
   }
 
   return (
-    <div className="learn">
+    <div className={d.hasVideo ? 'learn has-ref' : 'learn'}>
       <Panel className="ed-top">
-        <Button kind="quiet" icon="back" aria-label="Back to Home" onClick={leave} />
+        <Button kind="quiet" icon="back" aria-label="Back to Home" onClick={back} />
         <h2 className="title trunc">{title}</h2>
         <span className="chip"><i style={{ background: palette.accent }} />
           {d.hasVideo ? (setCount ? 'Measured from your video' : 'From your video') : `Starts from ${styleName(d.from) || 'a built-in style'}`}
@@ -297,114 +325,123 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
         </div>
       )}
 
-      {d.hasVideo ? (
-        <Panel as="section" className="ref" aria-label="Your video">
-          <div className="pane-head">
-            <h3 className="label">Your video</h3>
-            {pairs.length > 0 && (
-              <Tabs label="Reference view" value={side} onChange={setSide}
-                options={[{ value: 'stills', label: 'Stills' }, { value: 'pairs', label: 'Side by side' }]} />
-            )}
-          </div>
-          {side === 'pairs' && pairs.length > 0 ? (
-            <div className="pairs">
-              {pairs.map((p) => <img key={p} src={learn.stillUrl(id, p)} alt={`Draft and original at ${p.replace(/^pair-\d+-at-|\.jpg$/g, '')}`} />)}
-            </div>
-          ) : still ? (
-            <>
-              <div className="ref-frame">
-                <img src={learn.stillUrl(id, still.file)} alt={`Your video at ${clock(still.time)}`} />
-                <span className="tc-tag mono">{clock(still.time)}</span>
+      <div className="learn-main">
+        <div className="learn-views">
+          {d.hasVideo && (
+            <Panel as="section" className="ref" aria-label="Your video">
+              <div className="pane-head">
+                <h3 className="label">Your video</h3>
+                {pairs.length > 0 && (
+                  <Tabs label="Reference view" value={side} onChange={setSide}
+                    options={[{ value: 'stills', label: 'Stills' }, { value: 'pairs', label: 'Side by side' }]} />
+                )}
               </div>
-              <div className="thumbs" role="listbox" aria-label="Stills">
-                {stills.map((s, i) => (
-                  <button key={s.file} type="button" role="option" aria-selected={s === still} onClick={() => setPick(i)}
-                    aria-label={`Still at ${clock(s.time)}`}>
-                    <img src={learn.stillUrl(id, s.file)} alt="" />
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <div className="ref-empty">
-              <Px mode="mark" />
-              <p className="small muted">{measuring ? 'Stills show up here once they are taken.' : 'No stills yet.'}</p>
-            </div>
-          )}
-          {a && (
-            <dl className="facts">
-              <div><dt>Shots</dt><dd>{a.shots ?? 0}</dd></div>
-              <div><dt>Shot length</dt><dd>{a.shotSeconds ? `${a.shotSeconds.median.toFixed(1)} s` : '-'}</dd></div>
-              <div><dt>Cuts a minute</dt><dd>{a.cutsPerMinute ?? '-'}</dd></div>
-              <div><dt>Tempo</dt><dd>{a.bpm ? `${Math.round(a.bpm)} bpm` : '-'}</dd></div>
-              {measured.length > 0 && (
-                <div className="wide"><dt>Measured colours</dt><dd className="chips">{measured.map((h) => <i key={h} title={h} style={{ background: h }} />)}</dd></div>
+              {side === 'pairs' && pairs.length > 0 ? (
+                <div className="pairs">
+                  {pairs.map((p) => <img key={p} src={learn.stillUrl(id, p)} alt={`Draft and original at ${p.replace(/^pair-\d+-at-|\.jpg$/g, '')}`} />)}
+                </div>
+              ) : still ? (
+                <>
+                  <div className="ref-frame">
+                    <img src={learn.stillUrl(id, still.file)} alt={`Your video at ${clock(still.time)}`} />
+                    <span className="tc-tag mono">{clock(still.time)}</span>
+                  </div>
+                  <div className="thumbs" role="listbox" aria-label="Stills">
+                    {stills.map((s, i) => (
+                      <button key={s.file} type="button" role="option" aria-selected={s === still} onClick={() => setPick(i)}
+                        aria-label={`Still at ${clock(s.time)}`}>
+                        <img src={learn.stillUrl(id, s.file)} alt="" />
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="ref-empty">
+                  <Px mode="mark" />
+                  <p className="small muted">{measuring ? 'Stills show up here once they are taken.' : 'No stills yet.'}</p>
+                </div>
               )}
-            </dl>
+              {a && (
+                <dl className="facts">
+                  <div><dt>Shots</dt><dd>{a.shots ?? 0}</dd></div>
+                  <div><dt>Shot length</dt><dd>{a.shotSeconds ? `${a.shotSeconds.median.toFixed(1)} s` : '-'}</dd></div>
+                  <div><dt>Cuts a minute</dt><dd>{a.cutsPerMinute ?? '-'}</dd></div>
+                  <div><dt>Tempo</dt><dd>{a.bpm ? `${Math.round(a.bpm)} bpm` : '-'}</dd></div>
+                  {measured.length > 0 && (
+                    <div className="wide"><dt>Measured colours</dt><dd className="chips">{measured.map((h) => <i key={h} title={h} style={{ background: h }} />)}</dd></div>
+                  )}
+                </dl>
+              )}
+            </Panel>
           )}
-        </Panel>
-      ) : (
-        <Panel as="section" className="ref ref-blank" aria-label="Starting point">
-          <div className="pane-head"><h3 className="label">Starting point</h3></div>
-          <p className="small">
-            A copy of <b>{styleName(d.from) || 'a built-in style'}</b>, with no video behind it. Change its colours, type and
-            motion in the token editor, or describe the look to the stylist in chat.
-          </p>
-          <ul className="pal-list" aria-label="Colours now">
-            {COLOR_ROLES.map((r) => (
-              <li key={r.key}><i style={{ background: palette[r.key] }} /><span>{r.label}</span><span className="mono faint">{palette[r.key]}</span></li>
-            ))}
-          </ul>
-          <dl className="facts">
-            <div><dt>Titles</dt><dd className="trunc">{family || '-'}</dd></div>
-            <div><dt>Body</dt><dd className="trunc">{tokens.type?.body?.family ?? '-'}</dd></div>
-            <div><dt>Shot length</dt><dd>{tokens.motion?.shot_len ?? '-'} s</dd></div>
-            <div><dt>Energy</dt><dd>{Math.round((tokens.motion?.energy ?? 0) * 100)}</dd></div>
-          </dl>
-          <p className="faint micro">To learn from a video instead, go back to Home and pick Learn a style.</p>
-        </Panel>
-      )}
-
-      <section className="sample-pane" aria-label="Draft style sample">
-        <div className="pane-head"><h3 className="label">Draft style</h3><span className="faint micro">Updates as you tune</span></div>
-        <SamplePlayer src={`${fileUrl(id, 'index.html')}?v=${version}`} />
-      </section>
+          <section className="sample-pane stage-pane" aria-label="Draft style sample">
+            <div className="pane-head">
+              <h3 className="label">Draft style</h3>
+              <span className="live"><i aria-hidden="true" />Live</span>
+              <span className="faint micro">Updates as you tune</span>
+            </div>
+            <SamplePlayer src={`${fileUrl(id, 'index.html')}?v=${version}`} startAt={1.6} />
+          </section>
+        </div>
+        {!d.hasVideo && (
+          <section className="origin" aria-label="Starting point">
+            <div className="origin-chips" aria-hidden="true">
+              {COLOR_ROLES.map((r) => <i key={r.key} style={{ background: palette[r.key] }} />)}
+            </div>
+            <div className="origin-txt">
+              <p className="origin-k">Copied from <b>{styleName(d.from) || 'a built-in style'}</b></p>
+              <p className="faint small">
+                {[family && `${family} titles`, tokens.type?.body?.family && `${tokens.type.body.family} body`,
+                  tokens.motion?.shot_len !== undefined && `${tokens.motion.shot_len} s shots`,
+                  tokens.motion?.energy !== undefined && `energy ${Math.round(tokens.motion.energy * 100)}`].filter(Boolean).join(' · ')}
+              </p>
+            </div>
+            <p className="faint micro origin-tip">Tune it on the right, or describe the look you want in chat. To copy a video instead, go back and pick Learn a style.</p>
+          </section>
+        )}
+      </div>
 
       <Panel as="aside" className="insp tokens" aria-label="Token editor">
-        <div className="grp">
-          <span className="label">Colours</span>
+        <div className="tk-head">
+          <h3 className="h2">Tune the look</h3>
+          <span className="faint micro">Saves as you go</span>
+        </div>
+        <section className="tk-sec" aria-labelledby="tk-colour">
+          <h4 id="tk-colour" className="tk-t"><span className="mono">01</span>Colour</h4>
           <div className="swatches">
             {COLOR_ROLES.map((r) => (
-              <label key={r.key} className="swatch" title={`${r.label} ${palette[r.key] ?? ''}`}>
+              <label key={r.key} className="swatch" title={`Change ${r.label.toLowerCase()}`}>
                 <span className="sw" style={{ background: palette[r.key] }} />
                 <span className="n">{r.label}</span>
+                <span className="hex mono">{(palette[r.key] ?? '').toUpperCase() || '-'}</span>
                 <input type="color" className="sr" value={palette[r.key] ?? '#000000'} aria-label={`${r.label} colour`}
                   onChange={(e) => change(colorPatch(r.key, e.target.value))} />
               </label>
             ))}
           </div>
-        </div>
+        </section>
         {fonts.length > 0 && (
-          <Select label="Font" value={family} onChange={(f) => { const c = fonts.find((x) => x.family === f); if (c) change(fontPatch(c)) }}
-            options={[...(fonts.some((f) => f.family === family) ? [] : [{ value: family, label: family || 'Font' }]), ...fonts.map((f) => ({ value: f.family, label: f.family }))]} />
+          <section className="tk-sec" aria-labelledby="tk-type">
+            <h4 id="tk-type" className="tk-t"><span className="mono">02</span>Type</h4>
+            <Select label="Title font" value={family} onChange={(f) => { const c = fonts.find((x) => x.family === f); if (c) change(fontPatch(c)) }}
+              options={[...(fonts.some((f) => f.family === family) ? [] : [{ value: family, label: family || 'Font' }]), ...fonts.map((f) => ({ value: f.family, label: f.family }))]} />
+          </section>
         )}
-        {(Object.keys(SLIDERS) as SliderKey[]).map((k) => {
-          const s = SLIDERS[k]
-          const v = s.read(tokens)
-          return (
-            <div key={k} className="slide">
-              <Slider label={s.label} min={s.min} max={s.max} step={s.step} value={v} onChange={(x) => change(sliderPatch(k, x))} />
-              <span className="v mono">{k === 'energy' ? Math.round(v * 100) : v}{s.unit && ` ${s.unit}`}</span>
-              {s.hint && <p className="faint micro slide-note">{s.hint}</p>}
-            </div>
-          )
-        })}
-        {eases.length > 0 && (
-          <Select label="Ease" value={tokens.motion?.ease_out ?? ''} onChange={(e) => change(easePatch(e))}
-            options={[...(eases.includes(tokens.motion?.ease_out ?? '') ? [] : [{ value: tokens.motion?.ease_out ?? '', label: tokens.motion?.ease_out || 'Ease' }]), ...eases.map((e) => ({ value: e, label: e }))]} />
-        )}
+        <section className="tk-sec" aria-labelledby="tk-motion">
+          <h4 id="tk-motion" className="tk-t"><span className="mono">03</span>Motion</h4>
+          {slide('pace')}
+          {slide('energy')}
+          {eases.length > 0 && (
+            <Select label="Ease" value={tokens.motion?.ease_out ?? ''} onChange={(e) => change(easePatch(e))}
+              options={[...(eases.includes(tokens.motion?.ease_out ?? '') ? [] : [{ value: tokens.motion?.ease_out ?? '', label: tokens.motion?.ease_out || 'Ease' }]), ...eases.map((e) => ({ value: e, label: e }))]} />
+          )}
+        </section>
+        <section className="tk-sec" aria-labelledby="tk-shape">
+          <h4 id="tk-shape" className="tk-t"><span className="mono">04</span>Shape</h4>
+          {slide('radius')}
+        </section>
         {setCount > 0 && (
-          <p className="faint micro">{setCount} values were set from your video ({(tokens.measured ?? []).map((m) => MEASURED[m] ?? m).join(', ')}). The rest are chosen; change any of them.</p>
+          <p className="faint micro tk-note">{setCount} values were set from your video ({(tokens.measured ?? []).map((m) => MEASURED[m] ?? m).join(', ')}). The rest are chosen; change any of them.</p>
         )}
       </Panel>
 
@@ -426,6 +463,16 @@ export function LearnDraft({ id, theme, onBack, onSaved }: {
           )}
           <StatusLine text={saveError || saveBlock} problem />
         </form>
+      </Dialog>
+      <Dialog open={leaving} title="Leave without saving?" theme={theme} onClose={() => { if (!discarding) setLeaving(false) }}
+        footer={<>
+          <Button kind="quiet" onClick={() => setLeaving(false)} disabled={discarding}>Cancel</Button>
+          <Button onClick={leave} disabled={discarding}>Keep as draft</Button>
+          <Button kind="primary" onClick={discard} disabled={discarding}>{discarding ? 'Discarding…' : 'Discard'}</Button>
+        </>}>
+        <p className="muted">{d.hasVideo
+          ? 'This draft is not a style yet. Keep it under Style drafts on Home to finish later, or discard it with its copy of your video.'
+          : 'This draft is not a style yet. Keep it under Style drafts on Home to finish later, or discard it.'}</p>
       </Dialog>
     </div>
   )

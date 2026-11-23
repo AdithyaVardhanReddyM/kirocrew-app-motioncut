@@ -107,7 +107,9 @@ export const Preview = forwardRef<PlayerHandle, {
   picked?: string
   /** Select, Draw and Comment; off for the live style sample and the chat tab. */
   tools?: boolean
-}>(function Preview({ src, ratio, guide, time, length, playing, notes, draft, tool, onTool, onTime, onPlaying, onDuration, onPin, onNote, onPick, picked, saving = false, onSave, onCancel, unsent = 0, onSend, tools = true }, ref) {
+  /** Seconds to show when the video opens at 0 (most scenes are still empty at their first frame). */
+  startAt?: number
+}>(function Preview({ src, ratio, guide, time, length, playing, notes, draft, tool, onTool, onTime, onPlaying, onDuration, onPin, onNote, onPick, picked, saving = false, onSave, onCancel, unsent = 0, onSend, tools = true, startAt = 0 }, ref) {
   const frame = useRef<HTMLDivElement>(null)
   const player = useRef<PlayerEl | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading')
@@ -143,10 +145,10 @@ export const Preview = forwardRef<PlayerHandle, {
   const timeNow = useRef(time)
   timeNow.current = time
   const shownSrc = useRef(src)
-  const resumeAt = useRef(0)
+  const resumeAt = useRef(startAt)
   if (shownSrc.current !== src) {
     shownSrc.current = src
-    resumeAt.current = timeNow.current
+    resumeAt.current = timeNow.current || startAt
   }
   const cb = useRef({ onTime, onPlaying, onDuration })
   cb.current = { onTime, onPlaying, onDuration }

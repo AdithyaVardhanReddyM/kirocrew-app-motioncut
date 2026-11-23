@@ -432,7 +432,7 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
           say('Scenes reordered.')
         }, true)} />}
 
-      <Preview ref={player} src={`${fileUrl(id, 'index.html')}?v=${version}`} ratio={ratio} guide={guide ?? ratio}
+      <Preview ref={player} src={`${fileUrl(id, 'index.html')}?v=${version}`} ratio={ratio} guide={guide ?? ratio} startAt={1.2}
         time={time} length={total} playing={playing} notes={notes} draft={draft} tool={tool}
         onTool={(t) => { setTool(t); if (t === 'select') setDraft(null) }} picked={focus} onPick={pick}
         onTime={setTime} onPlaying={setPlaying} onDuration={setLength}

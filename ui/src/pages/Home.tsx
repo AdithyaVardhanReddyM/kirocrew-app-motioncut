@@ -98,6 +98,8 @@ export function Home({ onOpen, onSettings, onLearn, theme }: {
   const [styleDone, setStyleDone] = useState('')
   const [doomedStyle, setDoomedStyle] = useState<StyleCard | null>(null)
   const [doomedDraft, setDoomedDraft] = useState<DraftCard | null>(null)
+  /** New style asks which style to start from: a draft is always a copy of one. */
+  const [picking, setPicking] = useState(false)
   const [demo, setDemo] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
@@ -231,7 +233,7 @@ export function Home({ onOpen, onSettings, onLearn, theme }: {
       <div className="sec-head">
         <h2 className="h2">Styles</h2>
         <span className="faint small">Each one plays a 5 s sample</span>
-        <Button icon="plus" disabled={styleBusy} onClick={() => draft()}>New style</Button>
+        <Button icon="plus" disabled={styleBusy} onClick={() => (styleList.length ? setPicking(true) : draft())}>New style</Button>
       </div>
       <StatusLine text={styleError} problem />
       <StatusLine text={styleDone} />
@@ -249,6 +251,19 @@ export function Home({ onOpen, onSettings, onLearn, theme }: {
         ))}
       </div>
 
+      <Dialog open={picking} wide title="Start a new style from" theme={theme} onClose={() => setPicking(false)}
+        footer={<Button onClick={() => setPicking(false)}>Cancel</Button>}>
+        <p className="muted">Pick the look closest to what you want. You can change its colours, type and motion next, or describe the look to the stylist in chat.</p>
+        <div className="pick-style">
+          {styleList.map((s) => (
+            <button key={s.id} type="button" className="style pick-tile" disabled={styleBusy}
+              onClick={() => { setPicking(false); draft(s.id, 'New style') }}>
+              <div className="sample"><StyleFace s={s} /></div>
+              <div className="n"><span className="trunc">{s.name}</span><small>{kindOf(s)}</small></div>
+            </button>
+          ))}
+        </div>
+      </Dialog>
       <Dialog open={doomed !== null} title={`Delete “${doomed?.title ?? ''}”?`} theme={theme} onClose={closeDelete}
         footer={<><Button onClick={closeDelete} disabled={deleting}>Cancel</Button><Button kind="primary" onClick={remove} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete'}</Button></>}>
         <p className="muted">It leaves your projects now. Its folder, renders included, is kept for 30 days in Motioncut's deleted-projects folder, then cleared. Its chat stays.</p>

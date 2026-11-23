@@ -167,7 +167,7 @@ export function VideoTab({ sessionKey, active, onStart, onSend }: {
         <h2 className="h2 trunc">{r.project.title || id}</h2>
         <span className="faint micro mono">{clock(r.duration)} · {ratio}</span>
       </div>
-      <SamplePlayer src={`${fileUrl(id, 'index.html')}?v=${version}`} ratio={ratio} />
+      <SamplePlayer src={`${fileUrl(id, 'index.html')}?v=${version}`} ratio={ratio} startAt={1.6} />
       {(build || rendering) && (
         <div className="vtab-job" role="status">
           <span className="small">{(build ?? rendering)?.message || (build ? 'Building a scene' : 'Rendering')}</span>

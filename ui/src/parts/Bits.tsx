@@ -80,13 +80,15 @@ export function SkeletonCard() {
 }
 
 /** Modal dialog. Escape and the backdrop close it; focus moves in and back. */
-export function Dialog({ open, title, onClose, children, footer, theme }: {
+export function Dialog({ open, title, onClose, children, footer, theme, wide = false }: {
   open: boolean
   title: string
   onClose: () => void
   children?: ReactNode
   footer?: ReactNode
   theme: 'light' | 'dark'
+  /** Room for a grid of choices instead of a line of text. */
+  wide?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   // Callers pass a new onClose each render; keep the latest in a ref so focus moves only on open.
@@ -105,7 +107,7 @@ export function Dialog({ open, title, onClose, children, footer, theme }: {
   return createPortal(
     <div className="mc-layer" onMouseDown={(e) => e.target === e.currentTarget && close.current()}>
       <div className="mc" data-theme={theme}>
-        <div ref={box} className="panel dialog" role="dialog" aria-modal="true" aria-label={title}>
+        <div ref={box} className={wide ? 'panel dialog wide' : 'panel dialog'} role="dialog" aria-modal="true" aria-label={title}>
           <h2 className="h2">{title}</h2>
           {children}
           <div className="foot">{footer ?? <Button onClick={onClose}>Close</Button>}</div>

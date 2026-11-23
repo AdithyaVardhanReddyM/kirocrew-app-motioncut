@@ -35,10 +35,13 @@ export default function App() {
   // Pixel canvases read their shades from CSS; redraw after a theme or view change.
   useEffect(() => { requestAnimationFrame(refresh) }, [mode, view])
 
+  // The editor and a style draft are work screens: their own top bar names them, so the brand header steps aside.
+  const work = view.name === 'editor' || (view.name === 'learn' && !!view.draft)
+
   return (
     <div className="mc" data-theme={mode}>
-      <main className={`page${view.name === 'home' ? ' page-home' : ''}`}>
-        <header className="page-head">
+      <main className={`page${view.name === 'home' ? ' page-home' : ''}${work ? ' page-work' : ''}`}>
+        {!work && <header className="page-head">
           <BrandMark />
           <div>
             <h1>Motioncut</h1>
@@ -47,7 +50,7 @@ export default function App() {
           {view.name === 'home' && (
             <Button icon="wave" className="head-act" onClick={() => setView({ name: 'settings' })}>Voice and music</Button>
           )}
-        </header>
+        </header>}
         {saved && view.name === 'home' && <StatusLine text={`Saved “${saved}”. It is in Styles below.`} />}
         {view.name === 'home' && (
           <Home theme={mode} onOpen={(id) => setView({ name: 'editor', id })} onSettings={() => setView({ name: 'settings' })}
