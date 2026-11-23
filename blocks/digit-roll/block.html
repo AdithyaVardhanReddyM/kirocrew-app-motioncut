@@ -1,0 +1,110 @@
+<template>
+  <!-- Motioncut block: digit-roll. A year or number that builds one digit at a time; with a
+       "from" value, paper chips in the accent colour cover the old digits with the new ones.
+       A tag names what the number is.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "mcb-digit-roll"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #mcb-digit-roll-stage { position: absolute; inset: 0; overflow: hidden; color: var(--mc-text);
+      font-family: var(--mc-font-body); font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+    #mcb-digit-roll-stage[data-field=bg] { background: var(--mc-bg); }
+    #mcb-digit-roll-stage[data-field=surface] { background: var(--mc-surface); }
+    #mcb-digit-roll-stage[data-field=accent] { background: var(--mc-accent); color: var(--mc-on-accent); }
+    #mcb-digit-roll-stage[data-field=highlight] { background: var(--mc-highlight); color: var(--mc-on-highlight); }
+    #mcb-digit-roll-stage[data-field=text] { background: var(--mc-text); color: var(--mc-bg); }
+    #mcb-digit-roll-stage[data-field=series-2] { background: var(--mc-series-2); }
+    #mcb-digit-roll-cam { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+    #mcb-digit-roll-box { display: flex; flex-direction: column; align-items: flex-start; }
+    #mcb-digit-roll-kicker { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); text-transform: var(--mc-case);
+      letter-spacing: calc(var(--mc-tracking) * 1em); font-size: calc(var(--mc-size-title) * 1.1px); line-height: 1; margin-left: 0.08em; }
+    #mcb-digit-roll-num { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: -0.02em;
+      font-size: calc(var(--mc-size-figure) * 1.25px); line-height: 1; white-space: nowrap; display: flex; }
+    .mcb-digit-roll-cell { position: relative; display: inline-block; }
+    #mcb-digit-roll-stage[data-mode=roll] .mcb-digit-roll-cell { overflow: hidden; padding: 0 0.01em; }
+    .mcb-digit-roll-new, .mcb-digit-roll-old { display: inline-block; }
+    .mcb-digit-roll-chip { position: absolute; left: -0.04em; right: -0.04em; top: 0.06em; bottom: 0.02em; display: flex; align-items: center;
+      justify-content: center; background: var(--mc-accent); color: var(--mc-on-accent); box-shadow: var(--mc-shadow); border-radius: 2px; }
+    #mcb-digit-roll-stage[data-field=accent] .mcb-digit-roll-chip { background: var(--mc-highlight); color: var(--mc-on-highlight); }
+    #mcb-digit-roll-label { margin-top: 0.5em; background: var(--mc-highlight); color: var(--mc-on-highlight); font-weight: 800;
+      padding: 0.22em 0.6em 0.26em; border-radius: 2px; box-shadow: var(--mc-shadow); font-size: calc(var(--mc-size-body) * 1.35px); white-space: nowrap; }
+    #mcb-digit-roll-stage[data-field=highlight] #mcb-digit-roll-label { background: var(--mc-accent); color: var(--mc-on-accent); }
+    .mcb-digit-roll-src, .mcb-digit-roll-hide { display: none; }
+  </style>
+  <div id="root" data-composition-id="mcb-digit-roll" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "kicker", "type": "string", "label": "Small line above", "default": "In", "maxLength": 30}, {"id": "value", "type": "string", "label": "Number or year (up to 8 characters)", "default": "1873", "maxLength": 8}, {"id": "from", "type": "string", "label": "Old number to cover (optional)", "default": "", "maxLength": 8}, {"id": "label", "type": "string", "label": "Tag under the number", "default": "the first typewriters", "maxLength": 40}, {"id": "field", "type": "string", "label": "Paper: bg, surface, accent, highlight, text or series-2", "default": "surface", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.06, "min": 0, "max": 0.2}]'>
+    <div id="mcb-digit-roll-stage" class="clip" data-start="0" data-duration="2.6" data-track-index="0">
+      <div id="mcb-digit-roll-cam">
+        <div id="mcb-digit-roll-box">
+          <div id="mcb-digit-roll-kicker" data-var-text="kicker">In</div>
+          <div id="mcb-digit-roll-num"></div>
+          <div id="mcb-digit-roll-label" data-var-text="label">the first typewriters</div>
+        </div>
+      </div>
+      <span id="mcb-digit-roll-value" class="mcb-digit-roll-src" data-var-text="value">1873</span>
+      <span id="mcb-digit-roll-from" class="mcb-digit-roll-src" data-var-text="from"></span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "mcb-digit-roll";
+      const stage = document.getElementById(P + "-stage");
+      const cam = document.getElementById(P + "-cam");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.5)));
+      const EO = tok("mc-ease-out", "power3.out");
+      const D = (d) => d * k;
+      const tl = gsap.timeline({ paused: true });
+      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 2.6;
+      const FIELDS = ["bg", "surface", "accent", "highlight", "text", "series-2"];
+      stage.dataset.field = FIELDS.includes(tok("field", "")) ? tok("field", "") : "none";
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.06)));
+
+      const value = ($("#" + P + "-value").textContent || "").trim().slice(0, 8) || "0";
+      const fromRaw = ($("#" + P + "-from").textContent || "").trim().slice(0, 8);
+      const from = fromRaw ? fromRaw.padStart(value.length, " ").slice(-value.length) : "";
+      stage.dataset.mode = from ? "cover" : "roll";
+      const kicker = $("#" + P + "-kicker"), label = $("#" + P + "-label"), row = $("#" + P + "-num");
+      if (!(kicker.textContent || "").trim()) kicker.classList.add(P + "-hide");
+      if (!(label.textContent || "").trim()) label.classList.add(P + "-hide");
+
+      const cells = Array.from(value).map((ch, i) => {
+        const cell = document.createElement("span"); cell.className = P + "-cell";
+        if (from) {
+          const old = document.createElement("span"); old.className = P + "-old"; old.textContent = from[i] === " " ? " " : from[i];
+          cell.appendChild(old);
+          if (from[i] !== ch) { const chip = document.createElement("span"); chip.className = P + "-chip"; chip.textContent = ch; cell.appendChild(chip); }
+        } else {
+          const n = document.createElement("span"); n.className = P + "-new"; n.textContent = ch === " " ? " " : ch; cell.appendChild(n);
+        }
+        row.appendChild(cell);
+        return cell;
+      });
+
+      if (drift > 0) tl.fromTo(cam, { scale: 1, xPercent: 0 }, { scale: 1 + drift, xPercent: -drift * 10, duration: DUR, ease: "sine.inOut" }, 0);
+      tl.fromTo(kicker, { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: D(0.35), ease: EO }, 0.02);
+      let end;
+      if (from) {
+        // The old number is there at once; chips slap over the digits that change.
+        const chips = cells.map((c) => c.querySelector("." + P + "-chip")).filter(Boolean);
+        chips.forEach((chip, i) => {
+          const r = (i % 2 ? 1 : -1) * (2 + (i % 3));
+          tl.fromTo(chip, { yPercent: -140, rotation: r * 3, opacity: 0 }, { yPercent: 0, rotation: r, opacity: 1, duration: D(0.32), ease: EO }, 0.55 + i * 0.16);
+        });
+        end = 0.55 + chips.length * 0.16 + 0.2;
+      } else {
+        cells.forEach((c, i) => {
+          tl.fromTo(c.firstChild, { yPercent: 105 }, { yPercent: 0, duration: D(0.34), ease: EO }, 0.1 + i * 0.16);
+        });
+        end = 0.1 + cells.length * 0.16 + 0.15;
+      }
+      tl.fromTo(label, { clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.3, ease: "power2.out" }, end);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

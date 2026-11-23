@@ -1,0 +1,106 @@
+<template>
+  <!-- Motioncut block: delta-tile. A change as a full-frame tile: a gradient wedge sweeps in on a
+       diagonal, an arrow pops and the number counts up in the top-left corner, the caption sits
+       bottom-left. The number is on screen from frame 0.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "mcb-delta-tile"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #mcb-delta-tile-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
+      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      --ground: var(--mc-bg); --ink: var(--mc-text); --pop: var(--mc-text); --sub: color-mix(in srgb, var(--mc-text) 72%, var(--mc-bg));
+      --soft: color-mix(in srgb, var(--mc-text) 16%, transparent); background: var(--ground); color: var(--ink); }
+    #mcb-delta-tile-stage[data-field=surface] { --ground: var(--mc-surface); --sub: var(--mc-muted); }
+    #mcb-delta-tile-stage[data-field=accent] { --ground: var(--mc-accent); --ink: var(--mc-on-accent); --pop: var(--mc-on-accent);
+      --sub: color-mix(in srgb, var(--mc-on-accent) 78%, var(--mc-accent)); --soft: color-mix(in srgb, var(--mc-on-accent) 22%, transparent); }
+    #mcb-delta-tile-stage[data-field=highlight] { --ground: var(--mc-highlight); --ink: var(--mc-on-highlight); --pop: var(--mc-on-highlight);
+      --sub: color-mix(in srgb, var(--mc-on-highlight) 72%, var(--mc-highlight)); }
+    #mcb-delta-tile-stage[data-field=text] { --ground: var(--mc-text); --ink: var(--mc-surface); --pop: var(--mc-highlight);
+      --sub: color-mix(in srgb, var(--mc-surface) 66%, var(--mc-text)); --soft: color-mix(in srgb, var(--mc-surface) 18%, transparent); }
+    .mcb-delta-tile-fig { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
+      font-variant-numeric: tabular-nums; line-height: 0.92; white-space: nowrap; }
+    .mcb-delta-tile-cond { font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
+    .mcb-delta-tile-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: calc(var(--mc-size-caption) * 0.72px); }
+    .mcb-delta-tile-src { display: none; }
+    .mcb-delta-tile-hide { display: none !important; }
+    #mcb-delta-tile-stage[data-field=accent] { background: linear-gradient(135deg, color-mix(in srgb, var(--mc-accent) 78%, black), var(--mc-accent) 55%); }
+    #mcb-delta-tile-wedge { position: absolute; inset: 0; background: linear-gradient(170deg, var(--mc-series-5), color-mix(in srgb, var(--mc-series-2) 85%, white));
+      clip-path: polygon(58% 0, 100% 0, 100% 100%, 92% 100%); }
+    #mcb-delta-tile-stage[data-tall=yes] #mcb-delta-tile-wedge { clip-path: polygon(62% 0, 100% 0, 100% 100%, 86% 100%); }
+    #mcb-delta-tile-cam { position: absolute; inset: 0; transform-origin: 0% 0%; }
+    #mcb-delta-tile-big { position: absolute; left: calc(var(--mc-margin) * 0.8px); top: calc(var(--mc-margin) * 0.55px); display: flex; align-items: flex-start;
+      color: var(--ink); font-size: calc(var(--mc-size-figure) * 1px); }
+    #mcb-delta-tile-stage[data-tall=yes] #mcb-delta-tile-big { font-size: calc(var(--mc-size-figure) * 0.9px); }
+    #mcb-delta-tile-arrow { width: 0.52em; height: 0.72em; margin: 0.06em 0.04em 0 0; flex: none; }
+    #mcb-delta-tile-arrow path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: square; }
+    #mcb-delta-tile-stage[data-dir=down] #mcb-delta-tile-arrow { transform: rotate(180deg); }
+    #mcb-delta-tile-cap { position: absolute; left: calc(var(--mc-margin) * 0.8px); bottom: calc(var(--mc-margin) * 0.6px); max-width: 46%;
+      font-size: calc(var(--mc-size-title) * 0.72px); line-height: 1.25; font-weight: 550; color: var(--ink); }
+    #mcb-delta-tile-stage[data-tall=yes] #mcb-delta-tile-cap { max-width: 64%; }
+  </style>
+  <div id="root" data-composition-id="mcb-delta-tile" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "value", "type": "string", "label": "Number it lands on, with its unit", "default": "71%", "maxLength": 12}, {"id": "from", "type": "string", "label": "Number it counts from (optional)", "default": "40", "maxLength": 12}, {"id": "dir", "type": "string", "label": "Arrow: up, down or none", "default": "up", "maxLength": 4}, {"id": "caption", "type": "string", "label": "Caption", "default": "of customers came back for a second order", "maxLength": 80}, {"id": "field", "type": "string", "label": "Field: bg, surface, accent, highlight or text (dark)", "default": "accent", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera push (0-0.2)", "default": 0.03, "min": 0, "max": 0.2}]'>
+    <div id="mcb-delta-tile-stage" class="clip" data-start="0" data-duration="2.4" data-track-index="0">
+      <div id="mcb-delta-tile-wedge"></div>
+      <div id="mcb-delta-tile-cam">
+        <div id="mcb-delta-tile-big" class="mcb-delta-tile-fig"><svg id="mcb-delta-tile-arrow" viewBox="0 0 12 16"><path d="M6 15V2M1 7l5-5 5 5" /></svg><span id="mcb-delta-tile-num"></span></div>
+        <div id="mcb-delta-tile-cap"></div>
+      </div>
+      <span id="mcb-delta-tile-src-value" class="mcb-delta-tile-src" data-var-text="value">71%</span>
+      <span id="mcb-delta-tile-src-from" class="mcb-delta-tile-src" data-var-text="from">40</span>
+      <span id="mcb-delta-tile-src-dir" class="mcb-delta-tile-src" data-var-text="dir">up</span>
+      <span id="mcb-delta-tile-src-caption" class="mcb-delta-tile-src" data-var-text="caption">of customers came back for a second order</span>
+      <span id="mcb-delta-tile-src-field" class="mcb-delta-tile-src" data-var-text="field">accent</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "mcb-delta-tile";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const txt = (id) => ((stage.querySelector("#" + P + "-src-" + id) || {}).textContent || "").trim();
+      const list = (id) => txt(id).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.85)));
+      const EO = tok("mc-ease-out", "power4.out");
+      const EI = tok("mc-ease-in", "power3.in");
+      const ST = num("mc-stagger", 0.06);
+      const D = (d) => d * k;
+      const host = document.querySelector('[data-composition-id="' + P + '"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 2.4;
+      const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
+      const tall = H > W;
+      stage.dataset.tall = tall ? "yes" : "no";
+      const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+      stage.dataset.field = pick(txt("field"), ["bg", "surface", "accent", "highlight", "text"], "accent");
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.03)));
+      // Numbers: "$3.63B" -> prefix "$", 3.63 (2 decimals), suffix "B"; counted with the same format.
+      const parseNum = (s) => { const m = String(s).trim().match(/^([^\d.-]*)(-?[\d,]*\.?\d+)(.*)$/); if (!m) return null;
+        const raw = m[2].replace(/,/g, ""); return { pre: m[1], v: parseFloat(raw), dec: (raw.split(".")[1] || "").length, post: m[3], comma: m[2].includes(",") }; };
+      const fmtNum = (n, v) => { const [a, b] = Math.abs(v).toFixed(n.dec).split("."); const i = n.comma ? a.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : a;
+        return n.pre + (v < 0 ? "-" : "") + i + (b ? "." + b : "") + n.post; };
+      const tl = gsap.timeline({ paused: true });
+      // Count a number up in its own format (the text follows the tween, so every seek draws the same frame).
+      const count = (el, str, at, dur, from) => { const n = parseNum(str); if (!n) { el.textContent = str; return; }
+        const o = { v: from == null ? 0 : from }; el.textContent = fmtNum(n, o.v);
+        tl.to(o, { v: n.v, duration: dur, ease: "power3.out", onUpdate: () => { el.textContent = fmtNum(n, o.v); } }, at); };
+      stage.dataset.dir = pick(txt("dir"), ["up", "down", "none"], "up");
+      if (stage.dataset.dir === "none") $("#" + P + "-arrow").classList.add(P + "-hide");
+      const cap = $("#" + P + "-cap"); cap.textContent = txt("caption");
+      const fromN = parseNum(txt("from"));
+      count($("#" + P + "-num"), txt("value"), 0, Math.min(1.5, DUR * 0.6), fromN ? fromN.v : 0);
+
+      if (drift > 0) tl.fromTo("#" + P + "-cam", { scale: 1 }, { scale: 1 + drift, duration: DUR, ease: "sine.inOut" }, 0);
+      tl.fromTo("#" + P + "-wedge", { clipPath: tall ? "polygon(100% 0, 100% 0, 100% 100%, 100% 100%)" : "polygon(100% 0, 100% 0, 100% 100%, 100% 100%)" },
+        { clipPath: tall ? "polygon(62% 0, 100% 0, 100% 100%, 86% 100%)" : "polygon(58% 0, 100% 0, 100% 100%, 92% 100%)", duration: D(0.8), ease: EO }, 0.05);
+      tl.fromTo("#" + P + "-arrow", { yPercent: 40, opacity: 0 }, { yPercent: 0, opacity: 1, duration: D(0.4), ease: EO }, 0);
+      tl.fromTo(cap, { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: D(0.5), ease: EO }, 0.35);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

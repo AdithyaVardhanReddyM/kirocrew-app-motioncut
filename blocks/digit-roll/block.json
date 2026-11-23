@@ -1,0 +1,51 @@
+{
+  "name": "digit-roll",
+  "use": "A year or number that builds digit by digit, or paper chips that cover an old number; a tag names it.",
+  "prefix": "mcb-digit-roll",
+  "duration": 2.6,
+  "params": [
+    {
+      "id": "kicker",
+      "type": "string",
+      "label": "Small line above",
+      "default": "In",
+      "maxLength": 30
+    },
+    {
+      "id": "value",
+      "type": "string",
+      "label": "Number or year (up to 8 characters)",
+      "default": "1873",
+      "maxLength": 8
+    },
+    {
+      "id": "from",
+      "type": "string",
+      "label": "Old number to cover (optional)",
+      "default": "",
+      "maxLength": 8
+    },
+    {
+      "id": "label",
+      "type": "string",
+      "label": "Tag under the number",
+      "default": "the first typewriters",
+      "maxLength": 40
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Paper: bg, surface, accent, highlight, text or series-2",
+      "default": "surface",
+      "maxLength": 9
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.06,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

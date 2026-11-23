@@ -152,7 +152,7 @@ def status() -> dict[str, Any]:
                     found.version if found else "", message=node_msg))
     # shortcut: the optional rows belong to spec 04; shown so the card has every row.
     rows += [
-        Row("voice", "Voice and music", "optional", optional=True, message="Set up in Settings"),
+        Row("voice", "Voice and music", "optional", optional=True, message="Narration, music and sound effects. Add your ElevenLabs key in Settings."),
         Row("local-voices", "Local voices", "optional", optional=True, message="Coming soon"),
         Row("captions", "Captions", "optional", optional=True, message="Coming soon"),
     ]

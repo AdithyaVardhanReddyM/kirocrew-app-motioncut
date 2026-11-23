@@ -6,11 +6,12 @@ A style is data. A folder `styles/<id>/` holds:
 | --- | --- |
 | `tokens.json` | Every value a composition reads. Checked against `schema.json` by `tests/test_styles.py`. |
 | `style.md` | The same rules in words, with fixed sections: Palette roles, Type, Layout, Motion, Graphics kit, Captions, Sound, Never. Each value is marked **measured** or **chosen**. |
+| `playbook.md` | Optional. How to tell a story in this style: story shape, signature moves and the blocks that make them, camera, transitions, pace per scene, an example storyboard. `style_read` returns it. |
 | `starter/` | The project `project_create` copies: `index.html`, `compositions/*.html`, `hyperframes.json`. |
 | `sample.mp4`, `thumb.png` | Part B (not yet). |
 | `source.json` | Learned styles only (spec 06). |
 
-Built-in now: `desk-notes`, `product-walkthrough`, `data-story`, `kinetic-type`.
+Built-in now: `moodboard`, `product-walkthrough`, `data-story`, `paper-trail`.
 Names describe a look. They never name a real creator, channel or brand
 (`tests/data/deny_names.txt`).
 
@@ -36,6 +37,8 @@ A number variable arrives unitless, so CSS writes `calc(var(--mc-radius) * 1px)`
 | `type.display.family` + `fallback` | `mc-font-display` = `"Family", fallback` | string |
 | `type.body.family` + `fallback` | `mc-font-body` | string |
 | `type.display.weight`, `type.body.weight` | `mc-weight-display`, `mc-weight-body` | number |
+| `type.mono` (optional) family + fallback, weight | `mc-font-mono`, `mc-weight-mono`; without it a system monospace, weight 700 | string, number |
+| `type.hand` (optional) family + fallback, weight | `mc-font-hand`, `mc-weight-hand`; without it the display face | string, number |
 | `type.display.case`, `tracking` | `mc-case`, `mc-tracking` (em) | string, number |
 | `type.sizes[<ratio>].display/title/body/caption/figure` | `mc-size-display` … `mc-size-figure` (px, the project's ratio) | number |
 | `type.sizes[<ratio>].margin` | `mc-margin` (px) | number |
@@ -59,7 +62,7 @@ and scene files stay as they are.
 - `project_create` (spec 02) must add `assets/`: `gsap.min.js` and each file in
   `tokens.json` → `fonts` copied from `fonts/`. The committed starter has no `assets/`.
 - Each scene in `compositions/` is a block copy (prefix renamed to the scene id) or a
-  style-owned scene (`tour.html` in Product Walkthrough, `hits.html` in Kinetic Type).
+  style-owned scene (`hook.html` in Paper Trail). Product Walkthrough's starter is block copies only.
 
 ## Checks run for part A
 

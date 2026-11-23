@@ -1,0 +1,52 @@
+{
+  "name": "card-fan",
+  "use": "Tall picture cards fanned on a turning arc, each card's picture changing in a ripple, with a two-line title in the hollow of the arc",
+  "prefix": "mcb-card-fan",
+  "duration": 4,
+  "params": [
+    {
+      "id": "top",
+      "type": "string",
+      "label": "Title, first line",
+      "default": "Under the radar",
+      "maxLength": 40
+    },
+    {
+      "id": "bottom",
+      "type": "string",
+      "label": "Title, second line",
+      "default": "motion designers",
+      "maxLength": 40
+    },
+    {
+      "id": "images",
+      "type": "string",
+      "label": "Picture URLs the user gave, split by | (empty: abstract art tiles)",
+      "default": "",
+      "maxLength": 4000
+    },
+    {
+      "id": "count",
+      "type": "number",
+      "label": "Cards (5-11)",
+      "default": 9,
+      "min": 5,
+      "max": 11
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Ground: bg (the canvas), surface (white), text (night) or accent",
+      "default": "bg",
+      "maxLength": 7
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.04,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

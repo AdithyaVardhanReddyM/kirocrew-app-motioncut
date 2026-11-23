@@ -57,6 +57,28 @@
             "weight": {"$ref": "#/$defs/weight"}
           }
         },
+        "mono": {
+          "description": "Optional typewriter face for typed lines and quotes (--mc-font-mono). Without it, a system monospace.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["family", "fallback", "weight"],
+          "properties": {
+            "family": {"$ref": "#/$defs/family"},
+            "fallback": {"$ref": "#/$defs/fallback"},
+            "weight": {"$ref": "#/$defs/weight"}
+          }
+        },
+        "hand": {
+          "description": "Optional hand-written face for notes and scribbled words (--mc-font-hand). Without it, the display face.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["family", "fallback", "weight"],
+          "properties": {
+            "family": {"$ref": "#/$defs/family"},
+            "fallback": {"$ref": "#/$defs/fallback"},
+            "weight": {"$ref": "#/$defs/weight"}
+          }
+        },
         "sizes": {
           "type": "object",
           "additionalProperties": false,
@@ -84,7 +106,7 @@
       "additionalProperties": false,
       "required": ["enter", "exit", "transition", "ease_in", "ease_out", "energy", "stagger", "shot_len", "shot_range", "hold"],
       "properties": {
-        "enter": {"type": "string", "enum": ["rise", "pop", "slide", "fade", "scale", "wipe"]},
+        "enter": {"type": "string", "enum": ["rise", "pop", "slide", "fade", "scale", "wipe", "blur"]},
         "exit": {"type": "string", "enum": ["fade", "drop", "slide", "none"]},
         "transition": {"type": "string", "enum": ["cut", "fade", "slide", "wipe", "zoom"]},
         "ease_in": {"$ref": "#/$defs/ease"},

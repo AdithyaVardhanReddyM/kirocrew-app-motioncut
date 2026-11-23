@@ -1,0 +1,51 @@
+{
+  "name": "typewriter-line",
+  "use": "A statement typed letter by letter with a caret; the key word gets a hand-drawn underline.",
+  "prefix": "mcb-typewriter-line",
+  "duration": 3.6,
+  "params": [
+    {
+      "id": "kicker",
+      "type": "string",
+      "label": "Small line above (optional)",
+      "default": "Today",
+      "maxLength": 40
+    },
+    {
+      "id": "line",
+      "type": "string",
+      "label": "Statement to type",
+      "default": "A fix for a machine nobody uses.",
+      "maxLength": 90
+    },
+    {
+      "id": "key",
+      "type": "string",
+      "label": "Word to underline (optional)",
+      "default": "nobody",
+      "maxLength": 24
+    },
+    {
+      "id": "by",
+      "type": "string",
+      "label": "Credit or note after (optional)",
+      "default": "",
+      "maxLength": 40
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Paper: bg, surface, accent, highlight, text or series-2",
+      "default": "surface",
+      "maxLength": 9
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.04,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

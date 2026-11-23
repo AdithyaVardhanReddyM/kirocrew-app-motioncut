@@ -9,14 +9,14 @@ import { fileURLToPath } from 'node:url'
 // Crew. Never part of `dist/`.
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
-// The editor's preview is real: project files come from the Desk Notes starter,
+// The editor's preview is real: project files come from harness/project (a copy of
+// an earlier built-in starter, kept so harness/project.json stays its timeline),
 // and the player from an installed engine (MC_ENGINE, default the spike's).
-const STARTER = here('../styles/desk-notes/starter')
-const STYLE = here('../styles/desk-notes')
+const STARTER = here('./harness/project')
 const SAMPLE = here('../samples/hello')
-// Style drafts (ids "draft-…") preview the Kinetic Type starter; their reference stills are frames of its sample.
-const DRAFT = here('../styles/kinetic-type/starter')
-const DRAFT_STYLE = here('../styles/kinetic-type')
+// Style drafts (ids "draft-…") preview the Paper Trail starter; their reference stills are frames of its sample.
+const DRAFT = here('../styles/paper-trail/starter')
+const DRAFT_STYLE = here('../styles/paper-trail')
 const STILLS = here('./harness/stills')
 const FONTS = here('../fonts')
 // The app copies a style's font into the project's assets/fonts/ (styles_user.write_tokens).
@@ -45,7 +45,7 @@ function projectFiles(): Plugin {
         let file: string | null = null
         const f = /^\/api\/apps\/motioncut\/projects\/([^/]+)\/files\/(.+)$/.exec(url)?.slice(1)
         if (f && f[0].startsWith('draft-')) file = inside(DRAFT, f[1]) ?? inside(DRAFT_STYLE, f[1]) ?? font(f[1]) ?? inside(SAMPLE, f[1])
-        else if (f) file = inside(STARTER, f[1]) ?? inside(STYLE, f[1]) ?? font(f[1]) ?? inside(SAMPLE, f[1])
+        else if (f) file = inside(STARTER, f[1]) ?? font(f[1]) ?? inside(SAMPLE, f[1])
         const st = /^\/api\/apps\/motioncut\/styles\/learn\/[^/]+\/stills\/([\w.-]+)$/.exec(url)
         if (st) file = inside(STILLS, st[1])
         const p = /^\/api\/apps\/motioncut\/player\/([\w.-]+)$/.exec(url)

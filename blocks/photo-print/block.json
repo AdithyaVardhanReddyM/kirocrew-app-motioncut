@@ -1,0 +1,51 @@
+{
+  "name": "photo-print",
+  "use": "A photo the user gave, as a black-and-white torn, circle or framed print, with a typed name and a tag.",
+  "prefix": "mcb-photo-print",
+  "duration": 3.2,
+  "params": [
+    {
+      "id": "image",
+      "type": "string",
+      "label": "Photo URL (a photo the user gave)",
+      "default": "",
+      "maxLength": 400
+    },
+    {
+      "id": "shape",
+      "type": "string",
+      "label": "Print: torn, circle or frame",
+      "default": "torn",
+      "maxLength": 6
+    },
+    {
+      "id": "name",
+      "type": "string",
+      "label": "Name typed beside it",
+      "default": "The inventor",
+      "maxLength": 40
+    },
+    {
+      "id": "tag",
+      "type": "string",
+      "label": "Tag under the name (optional)",
+      "default": "1868",
+      "maxLength": 30
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Paper: bg, surface, accent, highlight, text or series-2",
+      "default": "bg",
+      "maxLength": 9
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.07,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "name": "tile-swarm",
+  "use": "Outro: dozens of tiny picture tiles burst into a cloud, drift, then collapse into one point that becomes a mark, the name and a link",
+  "prefix": "mcb-tile-swarm",
+  "duration": 5.4,
+  "params": [
+    {
+      "id": "name",
+      "type": "string",
+      "label": "Name under the mark",
+      "default": "Moodboard",
+      "maxLength": 40
+    },
+    {
+      "id": "link",
+      "type": "string",
+      "label": "Link under the name (optional)",
+      "default": "moodboard.app",
+      "maxLength": 50
+    },
+    {
+      "id": "images",
+      "type": "string",
+      "label": "Picture URLs the user gave, split by | (empty: abstract art tiles)",
+      "default": "",
+      "maxLength": 4000
+    },
+    {
+      "id": "count",
+      "type": "number",
+      "label": "Tiles (30-140)",
+      "default": 90,
+      "min": 30,
+      "max": 140
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Ground: bg (the canvas), surface (white), text (night) or accent",
+      "default": "bg",
+      "maxLength": 7
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.03,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

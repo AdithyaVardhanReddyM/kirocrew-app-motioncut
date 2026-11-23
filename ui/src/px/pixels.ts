@@ -53,7 +53,7 @@ const MODES: Record<PxMode, (ctx: Ctx, w: number, h: number, t: number, e: Entry
     const cols = Math.ceil(w / P), rows = Math.ceil(h / P)
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const x = i * P, y = j * P
-      const m = smooth(0.28, 1, Math.max(x / quietW, (h - y) / quietH)) /* quiet corner for the title */
+      const m = smooth(0.28, 1, Math.max(x / quietW, y / quietH)) /* quiet top-left corner for the title */
       const v1 = (0.5 + 0.5 * Math.sin(i * 0.075 - t * 0.22 + Math.sin(j * 0.11 + t * 0.12) * 1.4)) * (0.6 + 0.4 * Math.sin(j * 0.09 + i * 0.02 + t * 0.07))
       if (smooth(0.42, 1, v1) * paleMax * m > bay(i, j)) { ctx.fillStyle = C.pale; ctx.fillRect(x, y, S, S); continue }
       const v2 = 0.5 + 0.5 * Math.sin(i * 0.05 + j * 0.07 + t * 0.15 + 2)

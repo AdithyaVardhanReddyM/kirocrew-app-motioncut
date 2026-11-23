@@ -1,0 +1,73 @@
+{
+  "name": "tile-scatter",
+  "use": "A short line in the middle of a white canvas while picture tiles land around it at different depths, drift, then fly out; or tiles settle in a ring round a centre circle",
+  "prefix": "mcb-tile-scatter",
+  "duration": 3.6,
+  "params": [
+    {
+      "id": "line",
+      "type": "string",
+      "label": "Line in the middle (built word by word)",
+      "default": "Taste is a fingerprint.",
+      "maxLength": 80
+    },
+    {
+      "id": "quiet",
+      "type": "string",
+      "label": "Words that stay grey, split by |",
+      "default": "",
+      "maxLength": 120
+    },
+    {
+      "id": "images",
+      "type": "string",
+      "label": "Picture URLs the user gave, split by | (empty: abstract art tiles)",
+      "default": "",
+      "maxLength": 4000
+    },
+    {
+      "id": "count",
+      "type": "number",
+      "label": "Tiles (4-16)",
+      "default": 12,
+      "min": 4,
+      "max": 16
+    },
+    {
+      "id": "layout",
+      "type": "string",
+      "label": "Layout: scatter or ring",
+      "default": "scatter",
+      "maxLength": 7
+    },
+    {
+      "id": "center",
+      "type": "string",
+      "label": "Ring only: picture URLs for the centre circle, split by | (they swap)",
+      "default": "",
+      "maxLength": 2000
+    },
+    {
+      "id": "out",
+      "type": "string",
+      "label": "Tiles fly out at the end: yes or no",
+      "default": "yes",
+      "maxLength": 3
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Ground: bg (the canvas), surface (white), text (night) or accent",
+      "default": "bg",
+      "maxLength": 7
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.05,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

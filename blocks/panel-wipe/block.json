@@ -1,0 +1,51 @@
+{
+  "name": "panel-wipe",
+  "use": "The turn: a colour panel sweeps across, then a lead-in and one or two big words land on it.",
+  "prefix": "mcb-panel-wipe",
+  "duration": 2.6,
+  "params": [
+    {
+      "id": "lead",
+      "type": "string",
+      "label": "Small lead-in",
+      "default": "So they",
+      "maxLength": 30
+    },
+    {
+      "id": "word1",
+      "type": "string",
+      "label": "First big word",
+      "default": "slowed",
+      "maxLength": 16
+    },
+    {
+      "id": "word2",
+      "type": "string",
+      "label": "Second big word (optional)",
+      "default": "you down?",
+      "maxLength": 16
+    },
+    {
+      "id": "panel",
+      "type": "string",
+      "label": "Panel: accent, highlight, text or series-2",
+      "default": "accent",
+      "maxLength": 9
+    },
+    {
+      "id": "from",
+      "type": "string",
+      "label": "Paper before the wipe: bg, surface, accent, highlight, text or series-2",
+      "default": "bg",
+      "maxLength": 9
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.05,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

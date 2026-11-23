@@ -49,6 +49,18 @@ export function Art({ art }: { art?: ArtKey }) {
           <div style={{ position: 'absolute', left: '48%', top: '28%', width: '38%', height: '48%', background: '#DCEBD7', borderRadius: 4, boxShadow: '0 2px 6px rgba(0,0,0,.08)', transform: 'rotate(2deg)' }} />
         </div>
       )
+    case 'board':
+      return (
+        <div className="art" style={{ background: '#FCFCFB' }}>
+          <div className="mv" style={{ position: 'absolute', left: '10%', top: '16%', width: '20%', height: '30%', background: 'linear-gradient(160deg, #3D7BF0, #A9C4F7)', borderRadius: 3, boxShadow: '0 2px 6px rgba(0,0,0,.08)' }} />
+          <div style={{ position: 'absolute', left: '70%', top: '12%', width: '18%', height: '24%', background: 'linear-gradient(180deg, #F4F8EC, #C2F25E)', borderRadius: 3, boxShadow: '0 2px 6px rgba(0,0,0,.08)' }} />
+          <div style={{ position: 'absolute', left: '62%', top: '60%', width: '22%', height: '28%', background: 'linear-gradient(135deg, #7A5CC7 50%, #F3E3B0 50%)', borderRadius: 3, boxShadow: '0 2px 6px rgba(0,0,0,.08)' }} />
+          <div style={{ position: 'absolute', left: '18%', top: '62%', width: '16%', height: '22%', background: '#EAF6EE', borderRadius: 3, boxShadow: '0 2px 6px rgba(0,0,0,.08)', display: 'grid', placeItems: 'center' }}>
+            <div style={{ width: '46%', aspectRatio: '1', borderRadius: '50%', background: '#5AC078' }} />
+          </div>
+          <div style={{ position: 'absolute', left: '40%', top: '47%', width: '20%', height: 3, background: '#121212', borderRadius: 2 }} />
+        </div>
+      )
     case 'line':
       return (
         <div className="art" style={{ background: '#FBFAF6' }}>
@@ -57,17 +69,23 @@ export function Art({ art }: { art?: ArtKey }) {
           </svg>
         </div>
       )
+    case 'paper':
+      return (
+        <div className="art" style={{ background: '#D3CA8A' }}>
+          <div style={{ position: 'absolute', right: '16%', bottom: '18%', width: '34%', aspectRatio: '1', borderRadius: '50%', background: '#73A47F' }} />
+          {[[34, 30], [46, 52], [58, 40], [70, 24]].map(([l, h], i) => (
+            <i key={i} className="grow-y" style={{ position: 'absolute', left: `${l}%`, bottom: '18%', width: '11%', height: `${h}%`, background: i % 2 ? '#5C5848' : '#2A2A22', outline: '2px solid #EFE7CF' }} />
+          ))}
+          <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '18%', background: '#A69E6E' }} />
+          <div className="mv" style={{ position: 'absolute', left: '10%', top: '16%', padding: '2px 6px', background: '#E8D345', color: '#7A1400', fontWeight: 800, fontSize: '.7em' }}>1873</div>
+        </div>
+      )
     default:
       return <div className="art" style={{ background: '#FBFAF6' }} />
   }
 }
 
-/** Kinetic Type's style sample says BIG, not the project word. */
+/** A style card's stand-in when the style has no rendered sample yet. */
 export function StyleArt({ art }: { art?: ArtKey }) {
-  if (art !== 'type') return <Art art={art} />
-  return (
-    <div className="art" style={{ background: '#F6F6F2', color: '#1B1B1B', display: 'grid', placeItems: 'center' }}>
-      <div className="mv" style={{ fontFamily: 'Urbanist, sans-serif', fontWeight: 900, fontSize: '2.4em', lineHeight: 1, letterSpacing: -1 }}>BIG</div>
-    </div>
-  )
+  return <Art art={art} />
 }

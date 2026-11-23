@@ -1,0 +1,65 @@
+{
+  "name": "word-build",
+  "use": "A sentence that builds one word per spoken word in the middle of the canvas: words wait grey and turn ink, picture chips sit inside the line, huge faint ghost words drift above and mirrored below; or a big line typed with a caret and a selection sweep",
+  "prefix": "mcb-word-build",
+  "duration": 3.4,
+  "params": [
+    {
+      "id": "line",
+      "type": "string",
+      "label": "The sentence; [] marks a picture chip",
+      "default": "You have [] [] the product.",
+      "maxLength": 120
+    },
+    {
+      "id": "quiet",
+      "type": "string",
+      "label": "Words that stay grey, split by |",
+      "default": "",
+      "maxLength": 120
+    },
+    {
+      "id": "chips",
+      "type": "string",
+      "label": "Picture URLs for the [] chips, split by | (empty: art chips)",
+      "default": "",
+      "maxLength": 2000
+    },
+    {
+      "id": "ghost",
+      "type": "string",
+      "label": "Ghost word, huge and faint above and mirrored below (optional)",
+      "default": "",
+      "maxLength": 30
+    },
+    {
+      "id": "mode",
+      "type": "string",
+      "label": "words (built word by word) or type (big, typed with a caret)",
+      "default": "words",
+      "maxLength": 5
+    },
+    {
+      "id": "select",
+      "type": "string",
+      "label": "Words a selection highlight sweeps over at the end, split by |",
+      "default": "",
+      "maxLength": 120
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Ground: bg (the canvas), surface (white), text (night) or accent",
+      "default": "bg",
+      "maxLength": 7
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.04,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

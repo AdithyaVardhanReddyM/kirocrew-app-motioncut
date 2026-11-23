@@ -1,0 +1,93 @@
+{
+  "name": "scrub-chart",
+  "use": "A chart that draws in while its big value counts, then a cursor scrubs it and a tooltip shows the value under it; area or thin bars, full frame or a card that can flip.",
+  "prefix": "mcb-scrub-chart",
+  "duration": 3.4,
+  "params": [
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Title",
+      "default": "Weekly orders",
+      "maxLength": 40
+    },
+    {
+      "id": "sub",
+      "type": "string",
+      "label": "Second line, muted (optional)",
+      "default": "",
+      "maxLength": 40
+    },
+    {
+      "id": "data",
+      "type": "string",
+      "label": "Values, comma between (8 to 60)",
+      "default": "120,132,128,141,150,147,163,171,168,180,176,192,205,199,214,226,219,238,251,247,263,280,276,298,312,305,331,349,342,368,384,379,402,421,412",
+      "maxLength": 600
+    },
+    {
+      "id": "labels",
+      "type": "string",
+      "label": "Axis labels, | between (optional)",
+      "default": "Jan|Mar|May|Jul|Sep|Nov",
+      "maxLength": 80
+    },
+    {
+      "id": "value",
+      "type": "string",
+      "label": "Big value (optional; counts up while it draws)",
+      "default": "412",
+      "maxLength": 14
+    },
+    {
+      "id": "stats",
+      "type": "string",
+      "label": "Stats under the chart: Label:Value, | between (up to 2, optional)",
+      "default": "",
+      "maxLength": 80
+    },
+    {
+      "id": "mode",
+      "type": "string",
+      "label": "Chart: area or bars",
+      "default": "area",
+      "maxLength": 5
+    },
+    {
+      "id": "frame",
+      "type": "string",
+      "label": "Frame: full or card",
+      "default": "full",
+      "maxLength": 4
+    },
+    {
+      "id": "pick",
+      "type": "string",
+      "label": "Where the scrub stops, 0 to 1",
+      "default": "0.72",
+      "maxLength": 4
+    },
+    {
+      "id": "flip",
+      "type": "string",
+      "label": "Card flip: none, in, out or both",
+      "default": "none",
+      "maxLength": 4
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Field: bg, surface, accent, highlight or text (dark)",
+      "default": "surface",
+      "maxLength": 9
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera push (0-0.2)",
+      "default": 0.02,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

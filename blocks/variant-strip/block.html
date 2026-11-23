@@ -1,0 +1,164 @@
+<template>
+  <!-- Motioncut block: variant-strip. One picture in the middle of the canvas changes look step by
+       step. A row of thumbnails under it shows every look, with a ring sliding to the one showing;
+       a list beside it names each look and the current name turns ink (in a tall frame the name
+       shows as a caption under the row). A small label types in above the picture.
+       Pictures are the user's (images, one per look); without them each look is an abstract art
+       card made from the series colours. Reads the style only through --mc-* variables.
+       Every id and class starts with "mcb-variant-strip"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #mcb-variant-strip-stage { position: absolute; inset: 0; overflow: hidden; background: var(--mc-bg); color: var(--mc-text);
+      font-family: var(--mc-font-body); font-weight: var(--mc-weight-body); }
+    #mcb-variant-strip-stage[data-field=surface] { background: var(--mc-surface); }
+    #mcb-variant-strip-stage[data-field=text] { background: var(--mc-text); color: var(--mc-bg); }
+    #mcb-variant-strip-stage[data-field=accent] { background: var(--mc-accent); color: var(--mc-on-accent); }
+    #mcb-variant-strip-cam { position: absolute; inset: 0; }
+    #mcb-variant-strip-pic, .mcb-variant-strip-thumb { position: absolute; left: 0; top: 0; overflow: hidden;
+      border-radius: calc(var(--mc-radius) * 1px); background: var(--mc-surface); }
+    #mcb-variant-strip-pic { box-shadow: var(--mc-shadow); border-radius: calc(var(--mc-radius) * 1.5px); }
+    .mcb-variant-strip-layer { position: absolute; inset: 0; }
+    .mcb-variant-strip-layer img, .mcb-variant-strip-art, .mcb-variant-strip-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+    #mcb-variant-strip-ring { position: absolute; left: 0; top: 0; border: 3px solid currentColor; border-radius: calc(var(--mc-radius) * 1px + 5px); }
+    #mcb-variant-strip-label { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: calc(var(--mc-size-body) * 1px); font-weight: 600; }
+    .mcb-variant-strip-name { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: calc(var(--mc-size-body) * 1.05px); }
+    #mcb-variant-strip-rule { position: absolute; left: 0; top: 0; height: 2px; background: currentColor; transform-origin: 0% 50%; }
+    .mcb-variant-strip-src { display: none; }
+  </style>
+  <div id="root" data-composition-id="mcb-variant-strip" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "label", "type": "string", "label": "Small label above the picture", "default": "A horse", "maxLength": 40}, {"id": "names", "type": "string", "label": "Name of each look, split by | (3-6)", "default": "Clay|Cartoon|Etching|Collage", "maxLength": 160}, {"id": "images", "type": "string", "label": "Picture URLs, one per look, split by | (empty: abstract art)", "default": "", "maxLength": 4000}, {"id": "field", "type": "string", "label": "Ground: bg (the canvas), surface (white), text (night) or accent", "default": "bg", "maxLength": 7}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.04, "min": 0, "max": 0.2}]'>
+    <div id="mcb-variant-strip-stage" class="clip" data-start="0" data-duration="4.4" data-track-index="0">
+      <div id="mcb-variant-strip-cam">
+        <div id="mcb-variant-strip-label"></div>
+        <div id="mcb-variant-strip-pic"></div>
+        <div id="mcb-variant-strip-thumbs"></div>
+        <div id="mcb-variant-strip-ring"></div>
+        <div id="mcb-variant-strip-names"></div>
+        <div id="mcb-variant-strip-rule"></div>
+      </div>
+      <span id="mcb-variant-strip-src-label" class="mcb-variant-strip-src" data-var-text="label">A horse</span>
+      <span id="mcb-variant-strip-src-names" class="mcb-variant-strip-src" data-var-text="names">Clay|Cartoon|Etching|Collage</span>
+      <span id="mcb-variant-strip-src-images" class="mcb-variant-strip-src" data-var-text="images"></span>
+      <span id="mcb-variant-strip-src-field" class="mcb-variant-strip-src" data-var-text="field">bg</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "mcb-variant-strip";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const txt = (id) => ((stage.querySelector("#" + P + "-src-" + id) || {}).textContent || "").trim();
+      const list = (id) => txt(id).split("|").map((s) => s.trim()).filter(Boolean);
+      const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.55)));
+      const EO = tok("mc-ease-out", "expo.out");
+      const EI = tok("mc-ease-in", "power2.in");
+      const ST = num("mc-stagger", 0.08);
+      const D = (d) => d * k;
+      const host = document.querySelector('[data-composition-id="' + P + '"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 4.4;
+      const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
+      const tall = H > W;
+      stage.dataset.field = pick(txt("field"), ["bg", "surface", "text", "accent"], "bg");
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.04)));
+      const EXIT = tok("mc-exit", "fade");
+      const cam = $("#" + P + "-cam"), pic = $("#" + P + "-pic"), thumbsL = $("#" + P + "-thumbs"), ring = $("#" + P + "-ring");
+      const namesL = $("#" + P + "-names"), rule = $("#" + P + "-rule"), label = $("#" + P + "-label");
+      const tl = gsap.timeline({ paused: true });
+      const rnd = (i) => { const s = Math.sin(i * 78.233 + 12.9898) * 43758.5453; return s - Math.floor(s); };
+      const S = (i) => "var(--mc-series-" + ((((i % 6) + 6) % 6) + 1) + ")";
+      const mix = (c, p, w) => "color-mix(in srgb, " + c + " " + p + "%, " + (w || "white") + ")";
+      // One subject (a disc on a ground) drawn in a different look per step.
+      const look = (i) => {
+        const a = S(i * 2), b = S(i * 2 + 3), r = rnd(i + 3), ang = Math.round(120 + r * 100);
+        const subj = (fill) => "radial-gradient(ellipse 22% 26% at 50% 50%, " + fill + " 0 97%, transparent 100%)";
+        const v = i % 4;
+        if (v === 0) return "radial-gradient(ellipse 30% 5% at 50% 78%, rgba(0, 0, 0, 0.2), transparent 70%), " + subj(mix(a, 80, "black")) + ", linear-gradient(180deg, " + mix(b, 25) + ", " + mix(b, 45) + ")";
+        if (v === 1) return subj(mix(b, 30)) + ", repeating-radial-gradient(circle at 50% 50%, " + mix(a, 70, "black") + " 0 10px, " + mix(a, 45) + " 10px 20px)";
+        if (v === 2) return subj(mix(a, 92, "black")) + ", repeating-linear-gradient(" + ang + "deg, " + mix(b, 12) + " 0 6px, " + mix(b, 28) + " 6px 9px)";
+        return subj(mix(b, 60)) + ", linear-gradient(" + ang + "deg, " + mix(a, 75, "black") + " 0 50%, " + mix(a, 40) + " 50% 100%)";
+      };
+      const imgs = list("images"), names = list("names");
+      const n = Math.max(3, Math.min(6, Math.max(names.length, imgs.length) || 4));
+      const fill = (parent, i) => {
+        if (imgs.length) { const im = document.createElement("img"); im.src = imgs[i % imgs.length]; im.alt = ""; parent.appendChild(im); return; }
+        const d = document.createElement("div"); d.className = P + "-art"; d.style.background = look(i); parent.appendChild(d);
+      };
+
+      // Layout.
+      const pw = tall ? W * 0.78 : W * 0.34, ph = pw * 0.75;
+      const pcx = tall ? W / 2 : W * 0.56, pcy = tall ? H * 0.42 : H * 0.45;
+      pic.style.width = pw + "px"; pic.style.height = ph + "px";
+      gsap.set(pic, { x: pcx - pw / 2, y: pcy - ph / 2 });
+      const layers = [];
+      for (let i = 0; i < n; i++) { const L = document.createElement("div"); L.className = P + "-layer"; fill(L, i); pic.appendChild(L); layers.push(L); }
+      const th = Math.min(tall ? W * 0.13 : Math.min(W, H) * 0.075, (pw - (n - 1) * 16) / n), tgap = 16, ty = pcy + ph / 2 + th * 0.5 + (tall ? 56 : 40);
+      const tx0 = pcx - (n * th + (n - 1) * tgap) / 2 + th / 2;
+      const thumbs = [];
+      for (let i = 0; i < n; i++) {
+        const t = document.createElement("div"); t.className = P + "-thumb"; t.style.width = th + "px"; t.style.height = th + "px";
+        fill(t, i); thumbsL.appendChild(t); thumbs.push(t);
+        gsap.set(t, { x: tx0 + i * (th + tgap) - th / 2, y: ty - th / 2 });
+      }
+      const rs = th + 14;
+      ring.style.width = rs + "px"; ring.style.height = rs + "px";
+      const ringAt = (i) => ({ x: tx0 + i * (th + tgap) - rs / 2, y: ty - rs / 2 });
+      gsap.set(ring, ringAt(0));
+
+      // Label above the picture, typed.
+      const letters = Array.from(txt("label")).map((ch) => { const s = document.createElement("span"); s.textContent = ch; label.appendChild(s); return s; });
+      gsap.set(label, { x: pcx - label.offsetWidth / 2, y: pcy - ph / 2 - label.offsetHeight - (tall ? 40 : 30) });
+
+      // Names: a list left of the picture, or one caption under the row in a tall frame.
+      const nameEls = [];
+      for (let i = 0; i < n; i++) {
+        const e = document.createElement("div"); e.className = P + "-name"; e.textContent = names[i] || ""; namesL.appendChild(e); nameEls.push(e);
+      }
+      const lineH = nameEls[0].offsetHeight * 1.7;
+      const nameX = pcx - pw / 2 - (W * 0.06);
+      nameEls.forEach((e, i) => {
+        if (tall) gsap.set(e, { x: pcx - e.offsetWidth / 2, y: ty + th / 2 + 48 });
+        else gsap.set(e, { x: nameX - e.offsetWidth, y: pcy - (n * lineH) / 2 + i * lineH });
+      });
+      const ruleW = W * 0.045;
+      rule.style.width = ruleW + "px";
+      const ruleY = (i) => pcy - (n * lineH) / 2 + i * lineH + nameEls[0].offsetHeight / 2;
+      if (tall) rule.style.display = "none";
+      else gsap.set(rule, { x: nameX + 18, y: ruleY(0) });
+
+      // Timeline: picture and row land, then the looks step through.
+      tl.fromTo(pic, { opacity: 0.8, scale: 0.94 }, { opacity: 1, scale: 1, duration: D(0.5), ease: EO }, 0);
+      letters.forEach((s, i) => tl.fromTo(s, { opacity: 0 }, { opacity: 1, duration: 0.01, ease: "none" }, 0.15 + i * 0.045));
+      thumbs.forEach((t, i) => tl.fromTo(t, { opacity: 0, y: ty - th / 2 + 16 }, { opacity: i ? 0.45 : 1, y: ty - th / 2, duration: D(0.4), ease: EO }, 0.3 + i * ST));
+      tl.fromTo(ring, { opacity: 0, scale: 1.2 }, { opacity: 1, scale: 1, duration: D(0.35), ease: EO }, 0.5);
+      nameEls.forEach((e, i) => {
+        if (tall) { gsap.set(e, { opacity: 0 }); if (!i) tl.fromTo(e, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "none" }, 0.5); }
+        else tl.fromTo(e, { opacity: 0, filter: "blur(8px)" }, { opacity: i ? 0.55 : 1, filter: "blur(0px)", duration: D(0.4), ease: EO }, 0.35 + i * ST);
+      });
+      if (!tall) tl.fromTo(rule, { scaleX: 0 }, { scaleX: 1, duration: D(0.4), ease: EO }, 0.6);
+      layers.forEach((L, i) => { if (i) gsap.set(L, { opacity: 0 }); });
+      const t0 = Math.min(1.1, DUR * 0.25), dt = Math.max(0.35, (DUR - t0 - 0.7) / (n - 1));
+      for (let i = 1; i < n; i++) {
+        const at = t0 + (i - 1) * dt + 0.2;
+        tl.fromTo(layers[i], { opacity: 0, scale: 1.05 }, { opacity: 1, scale: 1, duration: 0.3, ease: "power2.out" }, at);
+        tl.to(ring, { ...ringAt(i), duration: 0.3, ease: "power3.inOut" }, at);
+        tl.to(thumbs[i - 1], { opacity: 0.45, duration: 0.2, ease: "none" }, at);
+        tl.to(thumbs[i], { opacity: 1, duration: 0.2, ease: "none" }, at);
+        if (tall) { tl.to(nameEls[i - 1], { opacity: 0, duration: 0.15, ease: "none" }, at); tl.to(nameEls[i], { opacity: 1, duration: 0.2, ease: "none" }, at + 0.12); }
+        else {
+          tl.to(nameEls[i - 1], { opacity: 0.55, duration: 0.2, ease: "none" }, at);
+          tl.to(nameEls[i], { opacity: 1, duration: 0.2, ease: "none" }, at);
+          tl.to(rule, { y: ruleY(i), duration: 0.3, ease: "power3.inOut" }, at);
+        }
+      }
+      if (EXIT !== "none") tl.to(cam, { opacity: 0, duration: 0.3, ease: EI }, DUR - 0.32);
+      if (drift > 0) tl.fromTo(cam, { scale: 1 }, { scale: 1 + drift, duration: DUR, ease: "sine.inOut", transformOrigin: "50% 50%" }, 0);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,30 @@
+{
+  "name": "kpi-cards",
+  "use": "A collage of two to four dashboard cards that slide in over a field, each with a label, a value that ticks up, a change pill and a mini chart.",
+  "prefix": "mcb-kpi-cards",
+  "duration": 3,
+  "params": [
+    {
+      "id": "cards",
+      "type": "string",
+      "label": "Cards: Label:Value:Change:chart (line, bars, ring or none), | between (2 to 4)",
+      "default": "Repeat orders:4,812:+71%:line|Avg basket:$38:+9%:bars|Reviews:1,204:+33%:ring",
+      "maxLength": 300
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Field: bg, surface, accent, highlight or text (dark)",
+      "default": "bg",
+      "maxLength": 9
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera push (0-0.2)",
+      "default": 0.03,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

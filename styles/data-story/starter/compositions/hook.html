@@ -1,0 +1,112 @@
+<template>
+  <!-- Motioncut block: slot-stat. Huge condensed numbers: each character slides up into its own
+       slot, staggered, with a small label rolling in under the right edge. With several stats,
+       the old number rolls up and out as the next one rolls in. On the dark field the number
+       turns to the highlight colour.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "hook"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #hook-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
+      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      --ground: var(--mc-bg); --ink: var(--mc-text); --pop: var(--mc-text); --sub: color-mix(in srgb, var(--mc-text) 72%, var(--mc-bg));
+      --soft: color-mix(in srgb, var(--mc-text) 16%, transparent); background: var(--ground); color: var(--ink); }
+    #hook-stage[data-field=surface] { --ground: var(--mc-surface); --sub: var(--mc-muted); }
+    #hook-stage[data-field=accent] { --ground: var(--mc-accent); --ink: var(--mc-on-accent); --pop: var(--mc-on-accent);
+      --sub: color-mix(in srgb, var(--mc-on-accent) 78%, var(--mc-accent)); --soft: color-mix(in srgb, var(--mc-on-accent) 22%, transparent); }
+    #hook-stage[data-field=highlight] { --ground: var(--mc-highlight); --ink: var(--mc-on-highlight); --pop: var(--mc-on-highlight);
+      --sub: color-mix(in srgb, var(--mc-on-highlight) 72%, var(--mc-highlight)); }
+    #hook-stage[data-field=text] { --ground: var(--mc-text); --ink: var(--mc-surface); --pop: var(--mc-highlight);
+      --sub: color-mix(in srgb, var(--mc-surface) 66%, var(--mc-text)); --soft: color-mix(in srgb, var(--mc-surface) 18%, transparent); }
+    .hook-fig { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
+      font-variant-numeric: tabular-nums; line-height: 0.92; white-space: nowrap; }
+    .hook-cond { font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
+    .hook-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: calc(var(--mc-size-caption) * 0.72px); }
+    .hook-src { display: none; }
+    .hook-hide { display: none !important; }
+    #hook-cam { position: absolute; inset: 0; }
+    .hook-stat { position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; align-items: flex-end; }
+    .hook-num { color: var(--pop); font-size: calc(var(--mc-size-figure) * 1.75px); line-height: 1; }
+    #hook-stage[data-size=display] .hook-num { font-size: calc(var(--mc-size-display) * 2.6px); }
+    #hook-stage[data-tall=yes] .hook-num { font-size: calc(var(--mc-size-figure) * 1.2px); }
+    .hook-m { display: inline-block; overflow: hidden; vertical-align: top; }
+    .hook-m > span { display: inline-block; white-space: pre; }
+    .hook-lab { margin-top: -0.1em; font-size: calc(var(--mc-size-title) * 0.92px); line-height: 1; color: var(--ink); }
+    #hook-stage[data-tall=yes] .hook-lab { font-size: calc(var(--mc-size-title) * 0.8px); }
+  </style>
+  <div id="root" data-composition-id="hook" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "stats", "type": "string", "label": "Stats: Value:Label, | between (up to 4)", "default": "1.3K:Views|37%:Click rate|74%:Watched to the end", "maxLength": 160}, {"id": "size", "type": "string", "label": "Size: figure (huge) or display", "default": "figure", "maxLength": 7}, {"id": "field", "type": "string", "label": "Field: bg, surface, accent, highlight or text (dark)", "default": "text", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera push (0-0.2)", "default": 0.03, "min": 0, "max": 0.2}]'>
+    <div id="hook-stage" class="clip" data-start="0" data-duration="4.2" data-track-index="0">
+      <div id="hook-cam"></div>
+      <span id="hook-src-stats" class="hook-src" data-var-text="stats">1.3K:Views|37%:Click rate|74%:Watched to the end</span>
+      <span id="hook-src-size" class="hook-src" data-var-text="size">figure</span>
+      <span id="hook-src-field" class="hook-src" data-var-text="field">text</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "hook";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const txt = (id) => ((stage.querySelector("#" + P + "-src-" + id) || {}).textContent || "").trim();
+      const list = (id) => txt(id).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.85)));
+      const EO = tok("mc-ease-out", "power4.out");
+      const EI = tok("mc-ease-in", "power3.in");
+      const ST = num("mc-stagger", 0.06);
+      const D = (d) => d * k;
+      const host = document.querySelector('[data-composition-id="' + P + '"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 4.2;
+      const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
+      const tall = H > W;
+      stage.dataset.tall = tall ? "yes" : "no";
+      const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+      stage.dataset.field = pick(txt("field"), ["bg", "surface", "accent", "highlight", "text"], "text");
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.03)));
+      // Numbers: "$3.63B" -> prefix "$", 3.63 (2 decimals), suffix "B"; counted with the same format.
+      const parseNum = (s) => { const m = String(s).trim().match(/^([^\d.-]*)(-?[\d,]*\.?\d+)(.*)$/); if (!m) return null;
+        const raw = m[2].replace(/,/g, ""); return { pre: m[1], v: parseFloat(raw), dec: (raw.split(".")[1] || "").length, post: m[3], comma: m[2].includes(",") }; };
+      const fmtNum = (n, v) => { const [a, b] = Math.abs(v).toFixed(n.dec).split("."); const i = n.comma ? a.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : a;
+        return n.pre + (v < 0 ? "-" : "") + i + (b ? "." + b : "") + n.post; };
+      const tl = gsap.timeline({ paused: true });
+      // Count a number up in its own format (the text follows the tween, so every seek draws the same frame).
+      const count = (el, str, at, dur, from) => { const n = parseNum(str); if (!n) { el.textContent = str; return; }
+        const o = { v: from == null ? 0 : from }; el.textContent = fmtNum(n, o.v);
+        tl.to(o, { v: n.v, duration: dur, ease: "power3.out", onUpdate: () => { el.textContent = fmtNum(n, o.v); } }, at); };
+      stage.dataset.size = pick(txt("size"), ["figure", "display"], "figure");
+      const cam = $("#" + P + "-cam");
+      const slots = (text, cls) => {
+        const row = document.createElement("div"); row.className = cls;
+        return { row, inner: Array.from(text).map((ch) => { const m = document.createElement("span"); m.className = P + "-m"; const s = document.createElement("span"); s.textContent = ch; m.appendChild(s); row.appendChild(m); return s; }) };
+      };
+      const stats = list("stats").slice(0, 4).map(pair).map(([v, l]) => {
+        const el = document.createElement("div"); el.className = P + "-stat"; el.setAttribute("data-layout-allow-occlusion", ""); el.setAttribute("data-layout-allow-overlap", "");
+        const a = slots(v, P + "-num " + P + "-fig " + P + "-cond"), b = slots(l, P + "-lab " + P + "-fig " + P + "-cond");
+        el.appendChild(a.row); if (l) el.appendChild(b.row); cam.appendChild(el);
+        gsap.set(el, { xPercent: -50, yPercent: -50 });
+        return { chars: a.inner, lab: b.inner };
+      });
+
+      if (drift > 0) tl.fromTo(cam, { scale: 1 }, { scale: 1 + drift, duration: DUR, ease: "sine.inOut" }, 0);
+      const n = Math.max(1, stats.length), w = DUR / n;
+      stats.forEach(({ chars, lab }, i) => {
+        // In: each character rises into its slot (the first stat is already half up at frame 0).
+        const at = i === 0 ? 0 : i * w - 0.1;
+        tl.fromTo(chars, { yPercent: i === 0 ? 45 : 110 }, { yPercent: 0, duration: D(0.5), ease: EO, stagger: 0.04 }, at);
+        tl.fromTo(lab, { yPercent: 110 }, { yPercent: 0, duration: D(0.4), ease: EO, stagger: 0.015 }, at + 0.12);
+        // Out: rolls up and away just before the next one.
+        if (i < n - 1) {
+          tl.to(chars, { yPercent: -110, duration: 0.28, ease: EI, stagger: 0.03 }, (i + 1) * w - 0.32);
+          tl.to(lab, { yPercent: -110, duration: 0.24, ease: EI, stagger: 0.01 }, (i + 1) * w - 0.3);
+        }
+      });
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

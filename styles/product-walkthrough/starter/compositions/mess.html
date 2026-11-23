@@ -1,0 +1,220 @@
+<template>
+  <!-- Motioncut block: float-cards. Scatter: a hero (a phone, a person or a word) with up to
+       six UI chips floating around it at three depths: chat bubbles, a date tile, a note, a
+       toggle that flips on, a count badge, a person with a message. Orbit: app icon tiles
+       circle a person on two thin rings, for "too many tools".
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "mess"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #mess-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
+      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      --ink: var(--mc-text); --pay: var(--mc-accent); --sub: var(--mc-muted); --base: var(--mc-bg);
+      --b1: color-mix(in srgb, var(--mc-accent) 58%, transparent); --b2: color-mix(in srgb, var(--mc-highlight) 90%, transparent);
+      --glass: color-mix(in srgb, var(--mc-surface) 80%, transparent); --edge: color-mix(in srgb, var(--mc-surface) 94%, transparent);
+      --card: var(--mc-surface); --cardink: var(--mc-text); background: var(--base); color: var(--ink); }
+    #mess-stage[data-field=bg] { --b1: transparent; --b2: transparent; }
+    #mess-stage[data-field=accent] { --ink: var(--mc-on-accent); --pay: var(--mc-highlight); --sub: color-mix(in srgb, var(--mc-on-accent) 72%, transparent);
+      --base: var(--mc-accent); --b1: color-mix(in srgb, var(--mc-on-accent) 30%, transparent); --b2: color-mix(in srgb, var(--mc-highlight) 40%, transparent);
+      --glass: color-mix(in srgb, var(--mc-on-accent) 16%, transparent); --edge: color-mix(in srgb, var(--mc-on-accent) 36%, transparent); }
+    #mess-stage[data-field=night] { --ink: var(--mc-bg); --pay: color-mix(in srgb, var(--mc-accent) 45%, white); --sub: color-mix(in srgb, var(--mc-bg) 62%, transparent);
+      --base: color-mix(in srgb, var(--mc-accent) 14%, black); --b1: color-mix(in srgb, var(--mc-accent) 72%, transparent); --b2: color-mix(in srgb, var(--mc-accent) 26%, transparent);
+      --glass: color-mix(in srgb, white 9%, transparent); --edge: color-mix(in srgb, white 20%, transparent); }
+    .mess-glow { position: absolute; inset: -12%; pointer-events: none;
+      background: radial-gradient(44% 48% at 50% 106%, var(--b1), transparent 74%),
+        radial-gradient(32% 40% at 92% 2%, var(--b2), transparent 72%), radial-gradient(28% 36% at 4% 24%, var(--b2), transparent 72%); }
+    .mess-rays { position: absolute; left: 18%; right: 18%; bottom: 8%; height: 44%; filter: blur(9px); opacity: 0.7;
+      background: repeating-linear-gradient(90deg, transparent 0 2.6%, var(--b1) 2.6% 3.6%);
+      -webkit-mask-image: radial-gradient(50% 85% at 50% 100%, black, transparent); mask-image: radial-gradient(50% 85% at 50% 100%, black, transparent); }
+    .mess-glass { background: var(--glass); border: calc(var(--mc-stroke) * 1px) solid var(--edge); border-radius: calc(var(--mc-radius) * 1px);
+      box-shadow: var(--mc-shadow); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
+    .mess-tile { display: inline-flex; align-items: center; justify-content: center; border-radius: 28%; color: var(--mc-on-accent);
+      background: linear-gradient(160deg, color-mix(in srgb, var(--mc-accent) 62%, white), var(--mc-accent) 70%);
+      box-shadow: 0 10px 30px color-mix(in srgb, var(--mc-accent) 40%, transparent), inset 0 2px 0 color-mix(in srgb, white 45%, transparent); }
+    .mess-tile svg { width: 56%; height: 56%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .mess-face { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--mc-on-accent); font-weight: 700;
+      border: 0.08em solid var(--mc-surface); box-shadow: 0 4px 14px color-mix(in srgb, var(--mc-text) 18%, transparent); }
+    .mess-src { display: none; }
+    .mess-hide { display: none !important; }
+    #mess-cam { position: absolute; inset: 0; font-size: calc(var(--mc-size-body) * 0.95px); }
+    #mess-stage[data-tall=yes] #mess-cam { font-size: calc(var(--mc-size-body) * 0.9px); }
+    #mess-hero, #mess-chips, #mess-orbit { position: absolute; inset: 0; }
+    .mess-c { position: absolute; left: 50%; top: 50%; }
+    #mess-phone { width: 7.2em; aspect-ratio: 9 / 19; padding: 0.28em; border-radius: 1.5em; background: color-mix(in srgb, var(--mc-text) 88%, black);
+      box-shadow: 0 0 0 0.08em color-mix(in srgb, var(--mc-line) 60%, var(--mc-muted)), var(--mc-shadow); }
+    #mess-screen { position: relative; height: 100%; border-radius: 1.25em; overflow: hidden; color: var(--mc-on-accent); text-align: center;
+      background: linear-gradient(170deg, color-mix(in srgb, var(--mc-accent) 45%, var(--mc-highlight)), var(--mc-accent) 55%, color-mix(in srgb, var(--mc-accent) 55%, black)); }
+    #mess-screen::before { content: ""; position: absolute; left: 36%; right: 36%; top: 3%; height: 3.2%; border-radius: 999px; background: color-mix(in srgb, var(--mc-text) 90%, black); }
+    #mess-time { margin-top: 26%; font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); font-size: 1.9em; letter-spacing: -0.03em; }
+    .mess-notif { position: absolute; left: 7%; right: 7%; height: 9%; border-radius: 0.7em; background: color-mix(in srgb, white 24%, transparent); }
+    #mess-person { width: 7em; height: 7em; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    #mess-person .mess-tile { width: 62%; height: 62%; border-radius: 50%; }
+    #mess-word { padding: 0.5em 0.9em; font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
+      font-size: calc(var(--mc-size-title) * 1.1px); white-space: nowrap; color: var(--ink); }
+    #mess-cap { position: absolute; left: 50%; top: 61%; white-space: nowrap; font-weight: 650; font-size: calc(var(--mc-size-title) * 0.62px); letter-spacing: -0.01em; color: var(--ink); }
+    .mess-k { position: absolute; display: flex; align-items: center; gap: 0.5em; white-space: nowrap; color: var(--cardink); }
+    .mess-k.mess-glass { background: color-mix(in srgb, var(--mc-surface) 86%, transparent); }
+    .mess-chat { padding: 0.6em 1em; border-radius: 1.1em 1.1em 1.1em 0.3em; font-weight: 550; }
+    .mess-chat.mess-alt { background: var(--mc-accent); color: var(--mc-on-accent); border-color: transparent; border-radius: 1.1em 1.1em 0.3em 1.1em; }
+    .mess-date { flex-direction: column; gap: 0; padding: 0.4em 0.9em 0.5em; border-radius: 0.9em; line-height: 1; }
+    .mess-date small { font-size: 0.85em; font-weight: 700; color: var(--mc-accent); text-transform: uppercase; letter-spacing: 0.06em; }
+    .mess-date b { font-family: var(--mc-font-display); font-size: 2.3em; font-weight: var(--mc-weight-display); letter-spacing: -0.03em; }
+    .mess-note { flex-direction: column; align-items: flex-start; gap: 0.45em; width: 9.5em; padding: 0.8em 1em; border-radius: 0.9em; }
+    .mess-note b { font-weight: 650; }
+    .mess-note i { display: block; height: 0.45em; border-radius: 0.3em; background: var(--mc-line); }
+    .mess-toggle { padding: 0.5em 0.6em 0.5em 1em; border-radius: 999px; font-weight: 600; }
+    .mess-sw { position: relative; width: 2.2em; height: 1.3em; border-radius: 999px; background: var(--mc-line); }
+    .mess-sw::after { content: ""; position: absolute; left: 0.15em; top: 0.15em; width: 1em; height: 1em; border-radius: 50%; background: var(--mc-surface);
+      box-shadow: 0 0.1em 0.3em color-mix(in srgb, var(--mc-text) 30%, transparent); transform: translateX(var(--on, 0em)); }
+    .mess-ping { padding: 0.4em 0.9em; border-radius: 999px; background: var(--mc-accent); color: var(--mc-on-accent); font-weight: 700; font-size: 1.05em;
+      box-shadow: 0 0.6em 1.4em color-mix(in srgb, var(--mc-accent) 40%, transparent); }
+    .mess-user { padding: 0.55em 1em 0.55em 0.55em; border-radius: 1em; }
+    .mess-user .mess-face { width: 2em; height: 2em; font-size: 0.8em; border: 0; }
+    .mess-user span { display: flex; flex-direction: column; line-height: 1.25; }
+    .mess-user small { color: var(--mc-muted); font-size: 0.9em; }
+    .mess-ring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+    .mess-orb { position: absolute; left: 0; top: 0; width: 3.6em; height: 3.6em; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    .mess-orb svg { width: 52%; height: 52%; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+  <div id="root" data-composition-id="mess" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "hero", "type": "string", "label": "Centre: phone, person or word", "default": "phone", "maxLength": 6}, {"id": "word", "type": "string", "label": "Centre word or line under the centre (optional)", "default": "9:41", "maxLength": 30}, {"id": "chips", "type": "string", "label": "Chips, | between (up to 6). Scatter: kind:text, kinds chat, date, note, toggle, ping, user. Orbit: icon names", "default": "chat:wait, what did we decide?|date:Mon 24|note:Meeting with Jamie|toggle:Remind me|ping:3 new|user:Sam:Did you finish it?", "maxLength": 400}, {"id": "layout", "type": "string", "label": "Layout: scatter or orbit", "default": "scatter", "maxLength": 7}, {"id": "field", "type": "string", "label": "Ground: glow, bg, accent or night", "default": "glow", "maxLength": 6}, {"id": "drift", "type": "number", "label": "Camera push (0-0.2)", "default": 0.06, "min": 0, "max": 0.2}]'>
+    <div id="mess-stage" class="clip" data-start="0" data-duration="2.4" data-track-index="0">
+      <div id="mess-glow" class="mess-glow"><div class="mess-rays"></div></div>
+      <div id="mess-cam">
+        <div id="mess-orbit"></div>
+        <div id="mess-hero"></div>
+        <div id="mess-chips"></div>
+      </div>
+      <span id="mess-src-hero" class="mess-src" data-var-text="hero">phone</span>
+      <span id="mess-src-word" class="mess-src" data-var-text="word">9:41</span>
+      <span id="mess-src-chips" class="mess-src" data-var-text="chips">chat:wait, what did we decide?|date:Mon 24|note:Meeting with Jamie|toggle:Remind me|ping:3 new|user:Sam:Did you finish it?</span>
+      <span id="mess-src-layout" class="mess-src" data-var-text="layout">scatter</span>
+      <span id="mess-src-field" class="mess-src" data-var-text="field">glow</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "mess";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const txt = (id) => ((stage.querySelector("#" + P + "-src-" + id) || {}).textContent || "").trim();
+      const list = (id) => txt(id).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.7)));
+      const EO = tok("mc-ease-out", "expo.out");
+      const ST = num("mc-stagger", 0.07);
+      const D = (d) => d * k;
+      const host = document.querySelector('[data-composition-id="' + P + '"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 3;
+      const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
+      stage.dataset.tall = H > W ? "yes" : "no";
+      const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+      stage.dataset.field = pick(txt("field"), ["glow", "bg", "accent", "night"], "glow");
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.06)));
+      const BLUR = (y) => ({ opacity: 0, y: y == null ? 24 : y, filter: "blur(16px)" });
+      const SHARP = { opacity: 1, y: 0, filter: "blur(0px)" };
+      const box = (el) => { let x = 0, y = 0, e = el; while (e && e !== stage) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
+      const ICONS = { chat: "M4 4h16v12H8l-4 4z", user: "M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21c0-4 4-6 8-6s8 2 8 6", chart: "M4 20V10M10 20V4M16 20v-8M2 20h20",
+        clock: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 6v6l4 2", bolt: "M13 2 4 14h7l-1 8 9-12h-7z", lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+        globe: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20", star: "M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z",
+        check: "M4 12l5 5L20 6", spark: "M12 2v6M12 16v6M2 12h6M16 12h6M5 5l4 4M15 15l4 4M19 5l-4 4M9 15l-4 4", search: "M10.5 3a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M16 16l5 5",
+        file: "M6 2h8l5 5v15H6zM14 2v5h5", calendar: "M4 5h16v16H4zM4 10h16M9 3v4M15 3v4", mail: "M3 5h18v14H3zM3 6l9 7 9-7", code: "M8 6l-6 6 6 6M16 6l6 6-6 6", heart: "M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3a4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z" };
+      const svg = (name) => '<svg viewBox="0 0 24 24"><path d="' + (ICONS[name] || ICONS.spark) + '"/></svg>';
+      const faceBg = (i) => { const s = "var(--mc-series-" + [1, 3, 5, 2][i % 4] + ")"; return "linear-gradient(150deg, color-mix(in srgb, " + s + " 82%, black), color-mix(in srgb, " + s + " 58%, black))"; };
+      const tl = gsap.timeline({ paused: true });
+      const layout = pick(txt("layout"), ["scatter", "orbit"], "scatter");
+      const tall = stage.dataset.tall === "yes";
+      const cam = $("#" + P + "-cam"), heroL = $("#" + P + "-hero"), chipL = $("#" + P + "-chips"), orbL = $("#" + P + "-orbit");
+      const el = (cls, html, parent) => { const d = document.createElement("div"); d.className = cls; if (html != null) d.innerHTML = html; (parent || chipL).appendChild(d); return d; };
+      const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+      const centre = (n) => gsap.set(n, { xPercent: -50, yPercent: -50 });
+
+      // The hero.
+      const heroKind = pick(txt("hero"), ["phone", "person", "word"], layout === "orbit" ? "person" : "phone");
+      let hero;
+      if (heroKind === "phone") {
+        hero = el(P + "-c", '<div id="' + P + '-phone"><div id="' + P + '-screen"><div id="' + P + '-time"></div>' +
+          '<div class="' + P + '-notif" style="top: 62%"></div><div class="' + P + '-notif" style="top: 74%"></div></div></div>', heroL);
+        $("#" + P + "-time").textContent = txt("word") || "9:41";
+      } else if (heroKind === "person") {
+        hero = el(P + "-c", '<div id="' + P + '-person" class="' + P + '-glass"><span class="' + P + '-tile">' + svg("user") + "</span></div>", heroL);
+      } else {
+        hero = el(P + "-c", '<div id="' + P + '-word" class="' + P + '-glass"></div>', heroL);
+        $("#" + P + "-word").textContent = txt("word");
+      }
+      centre(hero);
+      let cap = null;
+      if (heroKind !== "word" && heroKind !== "phone" && txt("word")) {
+        cap = el("", null, heroL); cap.id = P + "-cap"; cap.textContent = txt("word");
+        cap.style.top = "61%"; gsap.set(cap, { xPercent: -50 });
+      }
+
+      const items = list("chips").slice(0, layout === "orbit" ? 8 : 6);
+      const chips = [];
+      if (layout === "scatter") {
+        // Six slots at three depths: near (big, sharp), mid, far (small, soft).
+        const SL = tall
+          ? [[24, 22, 1.05, 0], [76, 18, 0.86, 1.6], [16, 46, 0.94, 0], [82, 52, 1.08, 0], [26, 76, 0.86, 1.6], [72, 82, 0.96, 0]]
+          : [[24, 22, 1.08, 0], [74, 18, 0.86, 1.6], [16, 54, 0.95, 0], [82, 50, 1.08, 0], [30, 82, 0.86, 1.6], [70, 80, 0.96, 0]];
+        items.forEach((raw, i) => {
+          const [kind0, rest] = pair(raw), kind = ["chat", "date", "note", "toggle", "ping", "user"].includes(kind0) ? kind0 : "chat", text = rest || raw;
+          let c;
+          if (kind === "chat") c = el(P + "-k " + P + "-chat " + P + "-glass" + (chips.filter((x) => x.kind === "chat").length % 2 ? " " + P + "-alt" : ""), esc(text));
+          else if (kind === "date") { const p = text.split(/\s+/); c = el(P + "-k " + P + "-date " + P + "-glass", "<small>" + esc(p.slice(0, -1).join(" ") || "Mon") + "</small><b>" + esc(p[p.length - 1]) + "</b>"); }
+          else if (kind === "note") c = el(P + "-k " + P + "-note " + P + "-glass", "<b>" + esc(text) + '</b><i style="width: 90%"></i><i style="width: 60%"></i>');
+          else if (kind === "toggle") c = el(P + "-k " + P + "-toggle " + P + "-glass", esc(text) + '<span class="' + P + '-sw"></span>');
+          else if (kind === "ping") c = el(P + "-k " + P + "-ping", esc(text));
+          else { const [who, line] = pair(text); c = el(P + "-k " + P + "-user " + P + "-glass", '<span class="' + P + '-face" style="background:' + faceBg(i) + '">' + esc(who.slice(0, 1).toUpperCase()) + "</span><span><b>" + esc(who) + "</b><small>" + esc(line) + "</small></span>"); }
+          const [x, y, s, b] = SL[i];
+          gsap.set(c, { left: x + "%", top: y + "%", xPercent: -50, yPercent: -50, scale: s, zIndex: Math.round(s * 10) });
+          chips.push({ c, kind, s, b, x, y });
+        });
+      } else {
+        // Orbit: two thin rings, icon tiles placed around the outer one.
+        const R = Math.min(W, H) * (tall ? 0.36 : 0.34);
+        [R * 0.62, R].forEach((r) => { const g = el(P + "-ring", null, orbL); gsap.set(g, { width: r * 2, height: r * 2, xPercent: -50, yPercent: -50 }); });
+        const spin = el("", null, orbL); spin.id = P + "-spin"; gsap.set(spin, { position: "absolute", left: "50%", top: "50%", width: 0, height: 0 });
+        items.forEach((raw, i) => {
+          const name = pair(raw)[0], a = (i / items.length) * Math.PI * 2 - Math.PI / 2;
+          const c = el(P + "-orb " + P + "-glass", svg(name), spin);
+          c.querySelector("svg").style.stroke = "var(--mc-series-" + ((i % 5) + 1) + ")";
+          gsap.set(c, { x: Math.cos(a) * R, y: Math.sin(a) * R, xPercent: -50, yPercent: -50 });
+          chips.push({ c, kind: "orb", s: 1, b: 0 });
+        });
+      }
+
+      // Camera push; the chip layer drifts more than the hero (parallax).
+      if (drift > 0) tl.fromTo(cam, { scale: 1 }, { scale: 1 + drift, duration: DUR, ease: "sine.inOut" }, 0);
+      tl.fromTo("#" + P + "-glow", { xPercent: -2 }, { xPercent: 2, duration: DUR, ease: "sine.inOut" }, 0);
+      tl.fromTo(chipL, { x: W * 0.012 }, { x: -W * 0.018, duration: DUR, ease: "sine.inOut" }, 0);
+      tl.fromTo(heroL, { x: 0 }, { x: -W * 0.006, duration: DUR, ease: "sine.inOut" }, 0);
+      tl.fromTo(hero, { opacity: 0, scale: 0.82, filter: "blur(16px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: D(0.6), ease: EO }, 0);
+      if (cap) tl.fromTo(cap, BLUR(16), { ...SHARP, duration: D(0.5), ease: EO }, 0.35);
+      if (layout === "orbit") {
+        orbL.querySelectorAll("." + P + "-ring").forEach((r, i) => tl.fromTo(r, { scale: 0.7, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: EO }, 0.1 + i * 0.1));
+        tl.fromTo("#" + P + "-spin", { rotation: 0 }, { rotation: 38, duration: DUR, ease: "none" }, 0);
+        chips.forEach(({ c }, i) => {
+          tl.fromTo(c, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.45, ease: "back.out(2)" }, 0.25 + i * 0.09);
+          tl.fromTo(c, { rotation: 0 }, { rotation: -38, duration: DUR, ease: "none" }, 0);
+        });
+      } else {
+        chips.forEach(({ c, kind, s, b, x, y }, i) => {
+          const fx = (50 - x) * W * 0.004, fy = (50 - y) * H * 0.004;
+          tl.fromTo(c, { opacity: 0, x: fx, y: fy, filter: "blur(16px)" }, { opacity: 1, x: 0, y: 0, filter: "blur(" + b + "px)", duration: D(0.6), ease: EO }, 0.22 + i * 0.12);
+          tl.to(c, { y: (i % 2 ? 1 : -1) * 12 * s, duration: DUR * 0.5, ease: "sine.inOut", yoyo: true, repeat: 1 }, 0.22 + i * 0.12 + D(0.6));
+          if (kind === "toggle") {
+            const sw = c.querySelector("." + P + "-sw");
+            tl.to(sw, { "--on": "0.9em", backgroundColor: tok("mc-accent", "blue"), duration: 0.25, ease: "power2.inOut" }, Math.min(DUR - 0.5, 1.3));
+          }
+          if (kind === "ping") tl.fromTo(c, { scale: s * 0.6 }, { scale: s, duration: 0.4, ease: "back.out(3)", immediateRender: false }, 0.22 + i * 0.12);
+        });
+      }
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

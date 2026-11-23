@@ -209,15 +209,15 @@ Each ships with its own sample and starter project. All are made from scratch by
 | Name | The look |
 | --- | --- |
 | Paper Collage | Torn-paper cutouts, archive photos, highlighter strokes, map zooms, typewriter captions |
-| Desk Notes | Calm creator: warm neutrals, clean type, soft pop-in note cards, bullet lists that build |
-| Product Walkthrough | SaaS explainer: app mockups, a guided cursor, feature cards, soft gradient glow |
+| Moodboard | A white canvas you pin pictures and words to: small serif lines that build word by word, picture tiles that scatter, fan, ring and swarm round them, ghost words, one lime accent (replaced Desk Notes, built from reference clips, 2026-11-23) |
+| Product Walkthrough | SaaS promo: glass app cards on a blue glow, two-tone headlines that sharpen in, a typed search bar, a cursor that dives in, a logo spark (rebuilt from reference clips, 2026-11-23) |
 | Flat Science | Bright flat shapes, rounded vector characters, everything drawn, playful motion |
 | Ledger | Finance explainer: deep navy, numbers counting up, line charts drawing in, ticker strips |
 | Clay World | Soft 3D: one scene the camera moves through, matte materials, gentle light |
-| Kinetic Type | The words are the video: big type, cuts on the beat, scale and slide hits |
+| Paper Trail | A story cut from paper: paper fields, black-and-white cut-outs, label tags, hand-drawn circles, a drifting camera (replaced Kinetic Type, 2026-11-23) |
 | Whiteboard | Hand-drawn line reveals, marker colours, sketch arrows |
 | Newsroom | Lower thirds, headline cards, red accent bars, quick wipes |
-| Data Story | One stat per scene, annotated charts, the story told through numbers |
+| Data Story | Numbers as the hero: one big figure or chart per beat on flat lilac, yellow or black fields, values counting as charts grow, letters rolling in (rebuilt from reference clips, 2026-11-23) |
 | Film Archive | Grain, light leaks, sepia stills, slow pan and zoom across stills, serif titles |
 | Neon Terminal | Developer look: dark ground, mono type, code typing out, glowing accents |
 

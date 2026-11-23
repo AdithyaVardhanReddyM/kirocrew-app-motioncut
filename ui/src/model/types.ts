@@ -27,7 +27,7 @@ export interface SetupStatus {
 }
 
 /** Key of a built-in sample still (`src/art`); a real project sends `poster` instead. */
-export type ArtKey = 'bars' | 'big' | 'type' | 'ui' | 'notes' | 'line'
+export type ArtKey = 'bars' | 'big' | 'type' | 'ui' | 'notes' | 'board' | 'line' | 'paper'
 
 export interface ProjectSummary {
   id: string

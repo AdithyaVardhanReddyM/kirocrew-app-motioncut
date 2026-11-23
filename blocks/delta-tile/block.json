@@ -1,0 +1,51 @@
+{
+  "name": "delta-tile",
+  "use": "A change as a full-frame tile: an arrow and a number that counts up in the corner, a gradient wedge sweeping across, a caption below.",
+  "prefix": "mcb-delta-tile",
+  "duration": 2.4,
+  "params": [
+    {
+      "id": "value",
+      "type": "string",
+      "label": "Number it lands on, with its unit",
+      "default": "71%",
+      "maxLength": 12
+    },
+    {
+      "id": "from",
+      "type": "string",
+      "label": "Number it counts from (optional)",
+      "default": "40",
+      "maxLength": 12
+    },
+    {
+      "id": "dir",
+      "type": "string",
+      "label": "Arrow: up, down or none",
+      "default": "up",
+      "maxLength": 4
+    },
+    {
+      "id": "caption",
+      "type": "string",
+      "label": "Caption",
+      "default": "of customers came back for a second order",
+      "maxLength": 80
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Field: bg, surface, accent, highlight or text (dark)",
+      "default": "accent",
+      "maxLength": 9
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera push (0-0.2)",
+      "default": 0.03,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

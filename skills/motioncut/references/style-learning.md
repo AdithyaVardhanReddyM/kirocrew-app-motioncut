@@ -12,7 +12,7 @@ Measured on the first 2 minutes only.
 | `events` (appear, change, flash) | Busy or calm; many appears = build-ups | `motion.stagger`, `motion.enter` |
 | `palette` (`hex`, `share` by area) | Biggest share is usually the background; small saturated shares are accents | `palette.*` |
 | `look.luma`, `contrast`, `saturation`, `warmth` | Light or dark, punchy or soft, warm or cool | `palette.bg`, `texture` |
-| `eases`, `moveSeconds`, `overshootPct` | How things move: overshoot above 5 % means `back.out` | `motion.ease_out`, `motion.enter` |
+| `eases`, `moveSeconds`, `overshootPct` | How things move: overshoot above 5 % means `back.out`; things that arrive out of focus and sharpen mean `blur` | `motion.ease_out`, `motion.enter` |
 | `bpm` | Music tempo | `sound.tempo` |
 | `loudness.lufs` | How loud the mix is | none; mention it in style.md Sound |
 | `wpm` | Narration pace (missing when no local speech model) | `sound.wpm` |

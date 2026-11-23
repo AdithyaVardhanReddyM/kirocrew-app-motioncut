@@ -1,0 +1,51 @@
+{
+  "name": "float-cards",
+  "use": "A hero object with UI chips floating around it at different depths, or app icons orbiting a person.",
+  "prefix": "mcb-float-cards",
+  "duration": 3,
+  "params": [
+    {
+      "id": "hero",
+      "type": "string",
+      "label": "Centre: phone, person or word",
+      "default": "phone",
+      "maxLength": 6
+    },
+    {
+      "id": "word",
+      "type": "string",
+      "label": "Centre word or line under the centre (optional)",
+      "default": "9:41",
+      "maxLength": 30
+    },
+    {
+      "id": "chips",
+      "type": "string",
+      "label": "Chips, | between (up to 6). Scatter: kind:text, kinds chat, date, note, toggle, ping, user. Orbit: icon names",
+      "default": "chat:wait, what did we decide?|date:Mon 24|note:Meeting with Jamie|toggle:Remind me|ping:3 new|user:Sam:Did you finish it?",
+      "maxLength": 400
+    },
+    {
+      "id": "layout",
+      "type": "string",
+      "label": "Layout: scatter or orbit",
+      "default": "scatter",
+      "maxLength": 7
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Ground: glow, bg, accent or night",
+      "default": "glow",
+      "maxLength": 6
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera push (0-0.2)",
+      "default": 0.06,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

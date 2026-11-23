@@ -27,9 +27,20 @@ Fonts
   its OFL.txt. Files are subset to Latin and converted to WOFF2 from the
   upstream variable TTFs in github.com/google/fonts (ofl/).
 
+  Caveat Brush (fonts/CaveatBrush/)
+    Copyright 2015 Google Inc. (Pablo Impallari). SIL Open Font License 1.1.
+    Subset to Latin from CaveatBrush-Regular.ttf.
+  Courier Prime (fonts/CourierPrime/)
+    Copyright 2015 The Courier Prime Project Authors
+    (https://github.com/quoteunquoteapps/CourierPrime). SIL Open Font License 1.1.
+    Subset to Latin from CourierPrime-Bold.ttf.
   Bricolage Grotesque (fonts/BricolageGrotesque/)
     Copyright 2022 The Bricolage Grotesque Project Authors
     (https://github.com/ateliertriay/bricolage). SIL Open Font License 1.1.
+  Instrument Serif (fonts/InstrumentSerif/)
+    Copyright 2022 The Instrument Serif Project Authors
+    (https://github.com/Instrument/instrument-serif). SIL Open Font License 1.1.
+    Latin subset of the regular style.
   Inter (fonts/Inter/)
     Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter).
     SIL Open Font License 1.1.

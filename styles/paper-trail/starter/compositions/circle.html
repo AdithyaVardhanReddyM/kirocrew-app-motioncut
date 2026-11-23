@@ -1,0 +1,110 @@
+<template>
+  <!-- Motioncut block: scribble-word. A key word on a paper field; a hand-drawn circle,
+       underline, arrow or box draws on around it, then a hand-written note.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "circle"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #circle-stage { position: absolute; inset: 0; overflow: hidden; color: var(--mc-text);
+      font-family: var(--mc-font-body); font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+    #circle-stage[data-field=bg] { background: var(--mc-bg); }
+    #circle-stage[data-field=surface] { background: var(--mc-surface); }
+    #circle-stage[data-field=accent] { background: var(--mc-accent); color: var(--mc-on-accent); }
+    #circle-stage[data-field=highlight] { background: var(--mc-highlight); color: var(--mc-on-highlight); }
+    #circle-stage[data-field=text] { background: var(--mc-text); color: var(--mc-bg); }
+    #circle-stage[data-field=series-2] { background: var(--mc-series-2); }
+    #circle-cam { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+    #circle-box { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center;
+      max-width: calc(var(--mc-text-max) * 1%); }
+    #circle-kicker { font-size: calc(var(--mc-size-title) * 0.85px); font-weight: 800; margin-bottom: 0.95em; }
+    #circle-word { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); text-transform: var(--mc-case);
+      letter-spacing: calc(var(--mc-tracking) * 1em); font-size: calc(var(--mc-size-display) * 1.9px); line-height: 1; white-space: nowrap; }
+    #circle-note { position: absolute; right: -0.2em; bottom: -1.05em; font-family: var(--mc-font-hand); font-weight: var(--mc-weight-hand);
+      font-size: calc(var(--mc-size-title) * 1.35px); color: var(--mc-accent); transform: rotate(-6deg); white-space: nowrap; }
+    #circle-stage[data-field=accent] #circle-note,
+    #circle-stage[data-field=text] #circle-note { color: var(--mc-highlight); }
+    #circle-ink { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+    #circle-ink path { fill: none; stroke: var(--mc-highlight); stroke-linecap: round; stroke-linejoin: round; }
+    #circle-stage[data-field=highlight] #circle-ink path,
+    #circle-stage[data-field=surface] #circle-ink path { stroke: var(--mc-accent); }
+    .circle-hide { display: none; }
+  </style>
+  <div id="root" data-composition-id="circle" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "kicker", "type": "string", "label": "Small line above", "default": "The real reason", "maxLength": 40}, {"id": "word", "type": "string", "label": "Key word", "default": "QWERTY", "maxLength": 18}, {"id": "mark", "type": "string", "label": "Mark: circle, underline, arrow or box", "default": "circle", "maxLength": 9}, {"id": "note", "type": "string", "label": "Hand-written note", "default": "on purpose", "maxLength": 24}, {"id": "field", "type": "string", "label": "Paper: bg, surface, accent, highlight, text or series-2", "default": "surface", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.06, "min": 0, "max": 0.2}]'>
+    <div id="circle-stage" class="clip" data-start="0" data-duration="2.6" data-track-index="0">
+      <div id="circle-cam">
+        <div id="circle-box">
+          <div id="circle-kicker" data-var-text="kicker">The real reason</div>
+          <div id="circle-word" data-var-text="word">QWERTY</div>
+          <div id="circle-note" data-var-text="note">on purpose</div>
+        </div>
+        <svg id="circle-ink" width="10" height="10"><path id="circle-mark" pathLength="1" /></svg>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "circle";
+      const stage = document.getElementById(P + "-stage");
+      const cam = document.getElementById(P + "-cam");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.5)));
+      const EO = tok("mc-ease-out", "power3.out");
+      const D = (d) => d * k;
+      const tl = gsap.timeline({ paused: true });
+      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 2.6;
+      const FIELDS = ["bg", "surface", "accent", "highlight", "text", "series-2"];
+      stage.dataset.field = FIELDS.includes(tok("field", "")) ? tok("field", "") : "none";
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.06)));
+      const box = (el) => { let x = 0, y = 0, e = el; while (e && e !== cam) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
+      // Deterministic wobble: hand-drawn, never random.
+      const wob = (i) => { const s = Math.sin(i * 12.9898) * 43758.5453; return s - Math.floor(s) - 0.5; };
+
+      const word = $("#" + P + "-word"), note = $("#" + P + "-note"), kicker = $("#" + P + "-kicker");
+      if (!(note.textContent || "").trim()) note.classList.add(P + "-hide");
+      if (!(kicker.textContent || "").trim()) kicker.classList.add(P + "-hide");
+      const MARK = ["circle", "underline", "arrow", "box"].includes(tok("mark", "")) ? tok("mark", "") : "circle";
+      const path = $("#" + P + "-mark");
+
+      const layout = () => {
+        const b = box(word), pad = b.h * 0.18, sw = Math.max(6, b.h * 0.075);
+        path.style.strokeWidth = sw + "px";
+        const pts = [];
+        if (MARK === "circle") {
+          const cx = b.x + b.w / 2, cy = b.y + b.h * 0.54, rx = b.w / 2 + pad * 1.5, ry = b.h / 2 + pad * 0.6;
+          for (let i = 0; i <= 64; i++) {
+            const t = -0.05 + (i / 64) * 1.12, a = t * Math.PI * 2 - Math.PI * 0.62;
+            const r = 1 + wob(i) * 0.035 + (t > 1 ? 0.06 : 0);
+            pts.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r * (1 + 0.04 * Math.sin(a * 3))]);
+          }
+        } else if (MARK === "underline") {
+          for (let i = 0; i <= 24; i++) { const t = i / 24; pts.push([b.x - pad + t * (b.w + pad * 2), b.y + b.h * 1.02 + Math.sin(t * 7) * b.h * 0.025 + wob(i) * 3]); }
+          pts.push([b.x + b.w + pad * 0.4, b.y + b.h * 1.1]);
+        } else if (MARK === "box") {
+          const x0 = b.x - pad * 1.4, y0 = b.y - pad * 0.7, x1 = b.x + b.w + pad * 1.4, y1 = b.y + b.h + pad * 0.5;
+          [[x0, y0], [x1 + 6, y0 - 4], [x1, y1 + 4], [x0 - 4, y1], [x0 + 8, y0 - 10]].forEach((p, i) => pts.push([p[0] + wob(i) * 6, p[1] + wob(i + 9) * 6]));
+        } else {
+          const x0 = b.x - b.h * 1.1, y0 = b.y + b.h * 1.5, x1 = b.x - pad * 0.4, y1 = b.y + b.h * 0.62;
+          for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * b.h * 0.35]); }
+          const L = b.h * 0.28; pts.push([x1 - L, y1 - L * 0.2], [x1, y1], [x1 - L * 0.35, y1 + L * 0.9]);
+        }
+        path.setAttribute("d", "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L"));
+      };
+      layout();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+
+      gsap.set(path, { strokeDasharray: 1, strokeDashoffset: 1 });
+      if (drift > 0) tl.fromTo(cam, { scale: 1, xPercent: 0 }, { scale: 1 + drift, xPercent: -drift * 10, duration: DUR, ease: "sine.inOut" }, 0);
+      tl.fromTo(kicker, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: D(0.35), ease: EO }, 0.02);
+      tl.fromTo(word, { scale: 0.6, rotation: -3, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: D(0.45), ease: EO }, 0.12);
+      tl.to(path, { strokeDashoffset: 0, duration: 0.55, ease: "power1.inOut" }, 0.75);
+      tl.fromTo(note, { clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.5, ease: "power1.out" }, 1.35);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

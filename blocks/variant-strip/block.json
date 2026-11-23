@@ -1,0 +1,44 @@
+{
+  "name": "variant-strip",
+  "use": "One picture that changes look step by step while a row of thumbnails marks which one is showing and a list names each look; a small label types in above",
+  "prefix": "mcb-variant-strip",
+  "duration": 4.4,
+  "params": [
+    {
+      "id": "label",
+      "type": "string",
+      "label": "Small label above the picture",
+      "default": "A horse",
+      "maxLength": 40
+    },
+    {
+      "id": "names",
+      "type": "string",
+      "label": "Name of each look, split by | (3-6)",
+      "default": "Clay|Cartoon|Etching|Collage",
+      "maxLength": 160
+    },
+    {
+      "id": "images",
+      "type": "string",
+      "label": "Picture URLs, one per look, split by | (empty: abstract art)",
+      "default": "",
+      "maxLength": 4000
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Ground: bg (the canvas), surface (white), text (night) or accent",
+      "default": "bg",
+      "maxLength": 7
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.04,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

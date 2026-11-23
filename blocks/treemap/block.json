@@ -1,0 +1,44 @@
+{
+  "name": "treemap",
+  "use": "Parts of a whole as tiles that split off one by one, sized by share, the name in each.",
+  "prefix": "mcb-treemap",
+  "duration": 2.8,
+  "params": [
+    {
+      "id": "items",
+      "type": "string",
+      "label": "Parts: Name:Value, | between (2 to 6)",
+      "default": "Search:46|Social:24|Email:14|Direct:10|Other:6",
+      "maxLength": 160
+    },
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Title (optional)",
+      "default": "",
+      "maxLength": 50
+    },
+    {
+      "id": "values",
+      "type": "string",
+      "label": "Show shares: yes or no",
+      "default": "yes",
+      "maxLength": 3
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Field: bg, surface, accent, highlight or text (dark)",
+      "default": "surface",
+      "maxLength": 9
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera push (0-0.2)",
+      "default": 0.02,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

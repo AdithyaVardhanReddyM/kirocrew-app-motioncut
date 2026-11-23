@@ -1,0 +1,51 @@
+{
+  "name": "bubble-wipe",
+  "use": "Transition: a glass bubble swells from a point and becomes a full accent ground; the line repeats faintly behind and the headline lands on it.",
+  "prefix": "mcb-bubble-wipe",
+  "duration": 2.8,
+  "params": [
+    {
+      "id": "icon",
+      "type": "string",
+      "label": "Icon tile before the first line (optional)",
+      "default": "check",
+      "maxLength": 10
+    },
+    {
+      "id": "line1",
+      "type": "string",
+      "label": "First line",
+      "default": "Check in",
+      "maxLength": 30
+    },
+    {
+      "id": "line2",
+      "type": "string",
+      "label": "Second line (highlight colour)",
+      "default": "when you arrive",
+      "maxLength": 30
+    },
+    {
+      "id": "to",
+      "type": "string",
+      "label": "Ground after the wipe: accent or night",
+      "default": "accent",
+      "maxLength": 6
+    },
+    {
+      "id": "from",
+      "type": "string",
+      "label": "Ground before: glow, bg, accent or night",
+      "default": "glow",
+      "maxLength": 6
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera push (0-0.2)",
+      "default": 0.05,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

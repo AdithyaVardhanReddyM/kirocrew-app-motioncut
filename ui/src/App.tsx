@@ -37,7 +37,7 @@ export default function App() {
 
   return (
     <div className="mc" data-theme={mode}>
-      <main className="page">
+      <main className={`page${view.name === 'home' ? ' page-home' : ''}`}>
         <header className="page-head">
           <BrandMark />
           <div>
@@ -45,7 +45,7 @@ export default function App() {
             <p>Explainer and infographic videos, made in chat, fixed by hand.</p>
           </div>
           {view.name === 'home' && (
-            <Button kind="quiet" className="head-act" onClick={() => setView({ name: 'settings' })}>Voice and music</Button>
+            <Button icon="wave" className="head-act" onClick={() => setView({ name: 'settings' })}>Voice and music</Button>
           )}
         </header>
         {saved && view.name === 'home' && <StatusLine text={`Saved “${saved}”. It is in Styles below.`} />}

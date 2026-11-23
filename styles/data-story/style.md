@@ -1,82 +1,103 @@
 # Data Story
 
-The story told through numbers: one stat per scene, charts that draw in with a single annotation, quiet type and a lot of air.
+Numbers as the hero: one big figure or chart per beat on a flat lilac, yellow or black field, values that count while their chart grows, and letters that roll in.
 
-Every value here is **chosen**: this is a built-in style made from scratch, so nothing was measured.
-The numbers live in `tokens.json`; this file explains them.
+Values marked **measured** were measured from reference clips studied for this style (patterns
+only: no frames, names, logos or numbers from them ship). Values marked **chosen** were picked
+to fit. The numbers live in `tokens.json`; this file explains them. How to tell a story in
+this style is in `playbook.md`.
 
 ## Palette roles
 
 | Role | Hex | Mark |
 | --- | --- | --- |
-| Background | `#fbfaf6` | **chosen** |
-| Surface (cards) | `#ffffff` | **chosen** |
-| Text | `#17202b` | **chosen** |
-| Muted text | `#68717d` | **chosen** |
-| Lines and tracks | `#e4e2da` | **chosen** |
-| Accent | `#1f6fd1` (text on it `#ffffff`) | **chosen** |
-| Highlight | `#f5c451` (text on it `#17202b`) | **chosen** |
-| Chart series 1-6 | `#1f6fd1`, `#f0a830`, `#3aa57a`, `#7b8a9e`, `#9fc3ee`, `#d8dde4` | **chosen** |
+| Background (lilac field) | `#a69ec5` | **measured** |
+| Surface (pale lilac-white field, cards) | `#f2f0f7` | **measured** |
+| Text (ink, and the dark field) | `#0e0e0e` | **measured** |
+| Muted text | `#3b3742` | **chosen** (darkened from the measured `#4c484d` to read on lilac) |
+| Lines and tracks | `#c3c2ce` | **measured** |
+| Accent (violet) | `#5448e3` (text on it `#ffffff`) | **measured** |
+| Highlight (yellow) | `#f3f260` (text on it `#0e0e0e`) | **measured** |
+| Series 1-6 | `#5448e3`, `#7edee6`, `#f59e4b`, `#e19ab8`, `#9a69fa`, `#f3f260` | orange **chosen**, rest **measured** |
 
-Near-white paper and ink text. One blue carries the story's main series; amber marks the one thing to look at. Every other series stays grey.
+Five flat fields to cut between, one per beat: lilac (`bg`), pale (`surface`), violet
+(`accent`), yellow (`highlight`) and ink (`text`). On the ink field numbers turn yellow.
+Gradients live only inside chart shapes: columns, wedges and treemap tiles run from a series
+colour to pale. Never the same field twice in a row.
 
 ## Type
 
-- Display: **Sora** 700, case `none`, tracking -0.025 em. **chosen**
-- Body: **Inter** 450. **chosen**
+- Display: **Bricolage Grotesque** 700, case `none`, tracking -0.04 em. **chosen** (its width
+  axis gives the heavy condensed caps seen on the big rolling numbers)
+- Body and labels: **Inter** 500. **chosen**
 - Fonts are bundled OFL files in `fonts/` (see `NOTICE`).
 
 Sizes in px per ratio (**chosen**):
 
 | Ratio | Display | Title | Body | Caption | Figure | Margin |
 | --- | --- | --- | --- | --- | --- | --- |
-| 16:9 | 108 | 58 | 34 | 40 | 270 | 132 |
-| 9:16 | 93 | 50 | 29 | 34 | 232 | 82 |
-| 1:1 | 82 | 44 | 26 | 30 | 205 | 79 |
-| 4:5 | 86 | 46 | 27 | 32 | 216 | 82 |
+| 16:9 | 116 | 60 | 34 | 40 | 300 | 104 |
+| 9:16 | 100 | 52 | 30 | 36 | 260 | 68 |
+| 1:1 | 88 | 46 | 27 | 32 | 228 | 66 |
+| 4:5 | 92 | 48 | 28 | 33 | 240 | 70 |
 
-A geometric display face for figures and titles, a neutral body face for labels and sources. Figures are big and tabular.
+Two voices: the number, huge and tight (`$3.63B`, `↑71%`, `50K`), and the label, tiny caps
+in Inter (`TOTAL SALES`, `AVG RETENTION`). Hero stats can go condensed and all caps. Numbers
+are tabular so counters never wobble.
 
 ## Layout
 
 - Grid: 12 columns; margin as above. **chosen**
 - Text may take at most 64% of the frame width. **chosen**
-- Safe area: keep copy inside the margin; captions own the bottom band. **chosen**
+- Safe area: keep copy inside the margin; captions own the top band. **chosen**
 
-One number or one chart per scene. Charts fill the frame inside a wide margin; the title sits top-left like a headline.
+Full-bleed: charts touch the frame edges (columns stand on the bottom edge, area charts
+bleed off it, treemaps fill the frame). The number sits top-left or dead centre. Widget
+cards collage and overlap. Never a chart inside a box with a title bar.
 
 ## Motion
 
-- Typical shot: 5 s (range 3.5-8 s). **chosen**
-- Enter: `rise`; exit: `fade`; stagger 0.1 s; energy 0.4. **chosen**
-- Transitions: `fade`. **chosen**
-- Eases (GSAP): in `power2.in`, out `power2.out`. **chosen**
-- Hold before a cut: 1.2 s. **chosen**
+- Typical beat: 2 s (range 0.7-4 s). **measured** (a new chart every 2.0 s; montage cuts
+  every 0.67 s; a scrub plus flip over 3.9 s)
+- Enter: `rise`; exit: `none`; stagger 0.06 s; energy 0.85. **chosen**
+- Transitions: `cut` to a new field colour on the beat. **measured**
+- Eases (GSAP): in `power3.in`, out `power4.out`. **chosen** (fast settle, no bounce)
+- Hold before a cut: 0.5 s. **chosen**
 
-Slow and plain: rise and fade on power2.out, lines draw over about 2 s, bars grow once. Holds are long so a number can be read twice.
+The number always moves: it counts while its chart grows, ticks up a few units on a widget,
+or rolls in letter by letter, each character sliding up in its own slot. Columns rise,
+areas draw left to right, treemap tiles open from their corner, a cursor scrubs a chart
+with a tooltip. The camera barely moves (a 2-3% push); the data does the moving.
 
 ## Graphics kit
 
-- Corner radius 10 px, card border 1 px, shadow `none`. **chosen**
-- Texture: `grid`. **chosen**
+- Corner radius 28 px, no border, a soft shadow `0 24px 60px rgba(14, 14, 14, 0.18)` on
+  cards. **chosen**
+- Texture: `none`. **measured** (flat fields)
 
-Thin grid lines, no chart boxes, round line caps, a dark value tag at the end of a line. Sources in small muted type under figures. Bar races for change over time.
+Flat colour fields; full-bleed columns, areas and treemap tiles with series-to-pale
+gradients; a diagonal gradient wedge behind a delta; widget cards in ink, white, yellow and
+tinted lilac with a dot label, a change pill and a mini line, bars or ring; a dark tooltip
+pill on a hover line; thin bars that darken as the cursor passes.
 
 ## Captions
 
-- On, position `top`, look `plain`. **chosen**
+- Off, position `top`, look `plain`. **measured** (none of the clips use captions)
 
-On, plain, at the top so they never cover axes.
+When on: plain, top band, so they never cover the chart's bottom edge.
 
 ## Sound
 
-- Music tempo 70-95 bpm; sound effects on hits: no; narration 145 wpm. **chosen**
+- Music tempo 110-128 bpm; sound effects on hits: yes; narration 170 wpm. **chosen**
 
-Sparse piano or ambient pads, no hit effects. Narration is measured.
+A tight, modern beat. A soft tick while numbers count, a click on each slot roll and cut,
+a whoosh on a card flip. Narration is quick and confident.
 
 ## Never
 
-- No 3D charts, no pie charts with more than five parts.
-- No more than one highlighted series.
-- No numbers without a label or a source.
-- No pink.
+- No invented numbers presented as real: example data is labelled as an example.
+- No numbers without a label.
+- No 3D charts, no pie charts; use a treemap or donut for parts of a whole.
+- No more than one chart per beat (the widget collage counts as one).
+- No still number: it counts, ticks or rolls.
+- No same field colour twice in a row.

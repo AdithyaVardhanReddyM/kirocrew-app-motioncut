@@ -1,12 +1,12 @@
 /**
  * The editor's JSON routes, answered from memory for the local harness. The
  * timeline and variables are a real `hyperframes timeline --json` read of the
- * Desk Notes starter (HyperFrames 0.9.81); the player and files are the real
+ * harness/project starter (HyperFrames 0.9.81); the player and files are the real
  * ones, served by `vite.harness.config.ts`.
  */
 
 import type { Job, Note, RenderReport, Timeline, TlRow, Variable } from '../src/model/types'
-import fixture from './desk-notes.json'
+import fixture from './project.json'
 
 const base = fixture as unknown as { duration: number; tracks: Timeline['tracks']; variables: Variable[] }
 const now = () => new Date().toISOString()
@@ -111,7 +111,7 @@ function edit(b: { op: string; ref: string; time?: number; duration?: number }):
 function read() {
   const hosts = rows().filter((r) => !r.nested && r.src)
   return {
-    project: { id: 'week', title: 'Your first week', ratio: '16:9', style: 'desk-notes', chat: { slotKey: 'harness-chat' } },
+    project: { id: 'week', title: 'Your first week', ratio: '16:9', style: 'moodboard', chat: { slotKey: 'harness-chat' } },
     duration: base.duration,
     scenes: hosts.map((h) => ({ id: h.id, src: h.src!, start: h.absStart, duration: h.duration })),
     sceneFiles: hosts.map((h) => h.src!),

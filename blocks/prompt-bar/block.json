@@ -1,0 +1,72 @@
+{
+  "name": "prompt-bar",
+  "use": "A glass search or prompt bar: the question types in, a ghost completion is accepted, the button is clicked and the bar grows into a card of answers.",
+  "prefix": "mcb-prompt-bar",
+  "duration": 3.6,
+  "params": [
+    {
+      "id": "text",
+      "type": "string",
+      "label": "Typed words",
+      "default": "is anyone",
+      "maxLength": 60
+    },
+    {
+      "id": "ghost",
+      "type": "string",
+      "label": "Ghost completion shown, then accepted (optional)",
+      "default": " in today?",
+      "maxLength": 40
+    },
+    {
+      "id": "button",
+      "type": "string",
+      "label": "Button",
+      "default": "Ask",
+      "maxLength": 14
+    },
+    {
+      "id": "tags",
+      "type": "string",
+      "label": "Small chips under the bar, | between (optional)",
+      "default": "#team-office|Today",
+      "maxLength": 60
+    },
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Card header once it grows (optional)",
+      "default": "#team-office",
+      "maxLength": 30
+    },
+    {
+      "id": "results",
+      "type": "string",
+      "label": "Answers: Name:Line, | between (up to 4, optional)",
+      "default": "Maya:In on Tuesday and Wednesday|Tom:Working from home today|Priya:Who booked the big room?",
+      "maxLength": 240
+    },
+    {
+      "id": "count",
+      "type": "string",
+      "label": "Count pill on the card (optional)",
+      "default": "46 new",
+      "maxLength": 12
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Ground: glow, bg, accent or night",
+      "default": "glow",
+      "maxLength": 6
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera push (0-0.2)",
+      "default": 0.04,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

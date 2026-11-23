@@ -32,7 +32,7 @@ def test_links_are_refused(bad: str) -> None:
 
 def test_draft_tokens_save_and_apply(tmp_path: Path) -> None:
     data = tmp_path / "data"
-    draft = styles_user.create_draft(data, "desk-notes", "Learned style")
+    draft = styles_user.create_draft(data, "moodboard", "Learned style")
     did = draft["id"]
     project = data / "projects" / did
     assert projects.list_all(data / "projects") == []  # Home hides drafts

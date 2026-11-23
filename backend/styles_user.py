@@ -23,6 +23,7 @@ APP_ROOT = Path(__file__).resolve().parent.parent
 VIDEO_EXTS = (".mp4", ".mov", ".m4v", ".webm", ".mkv")
 MAX_VIDEO = 2 * 1024**3
 MAX_STILLS = 6
+MONO_FALLBACK = 'ui-monospace, "Courier New", monospace'
 _VARS = re.compile(r"(data-composition-variables=')(\[.*?\])(')", re.S)
 _FONT_BLOCK = re.compile(r'\n?<style id="mc-draft-fonts">.*?</style>', re.S)
 _URL = re.compile(r"^[a-z][a-z0-9+.-]*://", re.I)
@@ -116,8 +117,8 @@ def check_tokens(tokens: dict[str, Any]) -> list[str]:
         if files.get(f["file"]) != f["family"]:
             errs.append(f"$.fonts: {f['family']} ({f['file']}) is not a bundled font")
     families = {f["family"] for f in tokens["fonts"]}
-    for role in ("display", "body"):
-        if tokens["type"][role]["family"] not in families:
+    for role in ("display", "body", "mono", "hand"):
+        if role in tokens["type"] and tokens["type"][role]["family"] not in families:
             errs.append(f"$.type.{role}.family: add {tokens['type'][role]['family']!r} to fonts")
     return errs
 
@@ -130,6 +131,12 @@ def flatten(tokens: dict[str, Any], ratio: str = "16:9") -> dict[str, Any]:
     for role in ("display", "body"):
         out[f"mc-font-{role}"] = f'"{t[role]["family"]}", {t[role]["fallback"]}'
         out[f"mc-weight-{role}"] = t[role]["weight"]
+    # Optional faces: a typewriter and a hand. Without them, a system monospace and the display face.
+    mono, hand = t.get("mono"), t.get("hand")
+    out["mc-font-mono"] = f'"{mono["family"]}", {mono["fallback"]}' if mono else MONO_FALLBACK
+    out["mc-weight-mono"] = mono["weight"] if mono else 700
+    out["mc-font-hand"] = f'"{hand["family"]}", {hand["fallback"]}' if hand else out["mc-font-display"]
+    out["mc-weight-hand"] = hand["weight"] if hand else t["display"]["weight"]
     out["mc-case"], out["mc-tracking"] = t["display"]["case"], t["display"]["tracking"]
     sizes = t["sizes"].get(ratio) or t["sizes"]["16:9"]
     out.update({f"mc-size-{k}": v for k, v in sizes.items() if k != "margin"})

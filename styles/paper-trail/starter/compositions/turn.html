@@ -1,0 +1,79 @@
+<template>
+  <!-- Motioncut block: panel-wipe. The turn: a colour panel sweeps across on a slight diagonal
+       and becomes the background, then a word stack lands on it: a small lead-in, then one or
+       two big payoff words, each on its own beat.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "turn"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #turn-stage { position: absolute; inset: 0; overflow: hidden; color: var(--mc-text);
+      font-family: var(--mc-font-body); font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+    #turn-stage[data-from=bg] { background: var(--mc-bg); }
+    #turn-stage[data-from=surface] { background: var(--mc-surface); }
+    #turn-stage[data-from=accent] { background: var(--mc-accent); }
+    #turn-stage[data-from=highlight] { background: var(--mc-highlight); }
+    #turn-stage[data-from=text] { background: var(--mc-text); }
+    #turn-stage[data-from=series-2] { background: var(--mc-series-2); }
+    #turn-panel { position: absolute; top: -20%; bottom: -20%; left: -12%; width: 124%; transform-origin: 50% 50%;
+      background: var(--mc-accent); color: var(--mc-on-accent); }
+    #turn-stage[data-panel=highlight] #turn-panel { background: var(--mc-highlight); color: var(--mc-on-highlight); }
+    #turn-stage[data-panel=text] #turn-panel { background: var(--mc-text); color: var(--mc-bg); }
+    #turn-stage[data-panel=series-2] #turn-panel { background: var(--mc-series-2); color: var(--mc-text); }
+    #turn-cam { position: absolute; left: 9.677%; top: 14.286%; width: 80.645%; height: 71.429%; display: flex; align-items: center; padding-left: calc(var(--mc-margin) * 1.4px); }
+    #turn-words { display: flex; flex-direction: column; align-items: flex-start; }
+    #turn-lead { font-size: calc(var(--mc-size-title) * 0.9px); font-weight: 800; margin: 0 0 0.25em 0.12em; }
+    .turn-big { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); text-transform: var(--mc-case);
+      letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 0.98; white-space: nowrap; transform-origin: 0% 80%; }
+    #turn-w1 { font-size: calc(var(--mc-size-display) * 1.45px); color: var(--mc-highlight); }
+    #turn-w2 { font-size: calc(var(--mc-size-display) * 1.7px); }
+    #turn-stage[data-panel=highlight] #turn-w1 { color: var(--mc-accent); }
+    #turn-stage[data-panel=series-2] #turn-w1 { color: var(--mc-accent); }
+    .turn-hide { display: none; }
+  </style>
+  <div id="root" data-composition-id="turn" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "lead", "type": "string", "label": "Small lead-in", "default": "So they", "maxLength": 30}, {"id": "word1", "type": "string", "label": "First big word", "default": "slowed", "maxLength": 16}, {"id": "word2", "type": "string", "label": "Second big word (optional)", "default": "you down?", "maxLength": 16}, {"id": "panel", "type": "string", "label": "Panel: accent, highlight, text or series-2", "default": "accent", "maxLength": 9}, {"id": "from", "type": "string", "label": "Paper before the wipe: bg, surface, accent, highlight, text or series-2", "default": "bg", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.05, "min": 0, "max": 0.2}]'>
+    <div id="turn-stage" class="clip" data-start="0" data-duration="2.6" data-track-index="0">
+      <div id="turn-panel">
+        <div id="turn-cam">
+          <div id="turn-words">
+            <div id="turn-lead" data-var-text="lead">So they</div>
+            <div id="turn-w1" class="turn-big" data-var-text="word1">slowed</div>
+            <div id="turn-w2" class="turn-big" data-var-text="word2">you down?</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "turn";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.5)));
+      const EO = tok("mc-ease-out", "power3.out");
+      const D = (d) => d * k;
+      const tl = gsap.timeline({ paused: true });
+      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 2.6;
+      const FIELDS = ["bg", "surface", "accent", "highlight", "text", "series-2"];
+      stage.dataset.from = FIELDS.includes(tok("from", "")) ? tok("from", "") : "bg";
+      stage.dataset.panel = ["accent", "highlight", "text", "series-2"].includes(tok("panel", "")) ? tok("panel", "") : "accent";
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.05)));
+      const panel = $("#" + P + "-panel"), cam = $("#" + P + "-cam");
+      const lead = $("#" + P + "-lead"), w1 = $("#" + P + "-w1"), w2 = $("#" + P + "-w2");
+      [lead, w2].forEach((el) => { if (!(el.textContent || "").trim()) el.classList.add(P + "-hide"); });
+
+      // The panel enters from the right, tilted, and settles flat over the frame.
+      tl.fromTo(panel, { xPercent: 105, rotation: -8 }, { xPercent: 0, rotation: 0, duration: 0.5, ease: "power2.inOut" }, 0.04);
+      if (drift > 0) tl.fromTo(cam, { scale: 1 }, { scale: 1 + drift, duration: DUR - 0.5, ease: "sine.inOut" }, 0.5);
+      tl.fromTo(lead, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: D(0.3), ease: EO }, 0.5);
+      tl.fromTo(w1, { scale: 0.55, rotation: -4, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: D(0.4), ease: EO }, 0.78);
+      tl.fromTo(w2, { scale: 0.55, rotation: 3, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: D(0.4), ease: EO }, 1.15);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

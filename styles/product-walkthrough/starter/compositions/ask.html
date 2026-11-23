@@ -1,0 +1,207 @@
+<template>
+  <!-- Motioncut block: prompt-bar. A glass search or prompt bar: the question types in with a
+       caret, a ghost completion appears in the accent and is accepted, the cursor clicks the
+       button, and the bar grows into a card of answers that sharpen in one by one.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "ask"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #ask-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
+      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      --ink: var(--mc-text); --pay: var(--mc-accent); --sub: var(--mc-muted); --base: var(--mc-bg);
+      --b1: color-mix(in srgb, var(--mc-accent) 58%, transparent); --b2: color-mix(in srgb, var(--mc-highlight) 90%, transparent);
+      --glass: color-mix(in srgb, var(--mc-surface) 80%, transparent); --edge: color-mix(in srgb, var(--mc-surface) 94%, transparent);
+      --card: var(--mc-surface); --cardink: var(--mc-text); background: var(--base); color: var(--ink); }
+    #ask-stage[data-field=bg] { --b1: transparent; --b2: transparent; }
+    #ask-stage[data-field=accent] { --ink: var(--mc-on-accent); --pay: var(--mc-highlight); --sub: color-mix(in srgb, var(--mc-on-accent) 72%, transparent);
+      --base: var(--mc-accent); --b1: color-mix(in srgb, var(--mc-on-accent) 30%, transparent); --b2: color-mix(in srgb, var(--mc-highlight) 40%, transparent);
+      --glass: color-mix(in srgb, var(--mc-on-accent) 16%, transparent); --edge: color-mix(in srgb, var(--mc-on-accent) 36%, transparent); }
+    #ask-stage[data-field=night] { --ink: var(--mc-bg); --pay: color-mix(in srgb, var(--mc-accent) 45%, white); --sub: color-mix(in srgb, var(--mc-bg) 62%, transparent);
+      --base: color-mix(in srgb, var(--mc-accent) 14%, black); --b1: color-mix(in srgb, var(--mc-accent) 72%, transparent); --b2: color-mix(in srgb, var(--mc-accent) 26%, transparent);
+      --glass: color-mix(in srgb, white 9%, transparent); --edge: color-mix(in srgb, white 20%, transparent); }
+    .ask-glow { position: absolute; inset: -12%; pointer-events: none;
+      background: radial-gradient(44% 48% at 50% 106%, var(--b1), transparent 74%),
+        radial-gradient(32% 40% at 92% 2%, var(--b2), transparent 72%), radial-gradient(28% 36% at 4% 24%, var(--b2), transparent 72%); }
+    .ask-rays { position: absolute; left: 18%; right: 18%; bottom: 8%; height: 44%; filter: blur(9px); opacity: 0.7;
+      background: repeating-linear-gradient(90deg, transparent 0 2.6%, var(--b1) 2.6% 3.6%);
+      -webkit-mask-image: radial-gradient(50% 85% at 50% 100%, black, transparent); mask-image: radial-gradient(50% 85% at 50% 100%, black, transparent); }
+    .ask-glass { background: var(--glass); border: calc(var(--mc-stroke) * 1px) solid var(--edge); border-radius: calc(var(--mc-radius) * 1px);
+      box-shadow: var(--mc-shadow); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
+    .ask-tile { display: inline-flex; align-items: center; justify-content: center; border-radius: 28%; color: var(--mc-on-accent);
+      background: linear-gradient(160deg, color-mix(in srgb, var(--mc-accent) 62%, white), var(--mc-accent) 70%);
+      box-shadow: 0 10px 30px color-mix(in srgb, var(--mc-accent) 40%, transparent), inset 0 2px 0 color-mix(in srgb, white 45%, transparent); }
+    .ask-tile svg { width: 56%; height: 56%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .ask-face { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--mc-on-accent); font-weight: 700;
+      border: 0.08em solid var(--mc-surface); box-shadow: 0 4px 14px color-mix(in srgb, var(--mc-text) 18%, transparent); }
+    .ask-src { display: none; }
+    .ask-hide { display: none !important; }
+    #ask-cam { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; }
+    #ask-wrap { position: relative; width: 64%; font-size: calc(var(--mc-size-title) * 0.8px); }
+    #ask-stage[data-tall=yes] #ask-wrap { width: 90%; font-size: calc(var(--mc-size-title) * 0.66px); }
+    #ask-card { position: relative; overflow: hidden; border-radius: 1.5em; color: var(--cardink); }
+    #ask-stage[data-field=glow] #ask-card, #ask-stage[data-field=bg] #ask-card { background: color-mix(in srgb, var(--mc-surface) 88%, transparent); }
+    #ask-stage[data-field=accent] #ask-card, #ask-stage[data-field=night] #ask-card { color: var(--ink); }
+    #ask-bar { display: flex; align-items: center; gap: 0.6em; height: 3em; padding: 0 0.5em 0 0.7em; }
+    #ask-plus { flex: none; width: 1.5em; height: 1.5em; color: var(--sub); }
+    #ask-plus svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+    #ask-q { flex: 1; min-width: 0; white-space: pre; overflow: hidden; font-weight: 500; letter-spacing: -0.01em; }
+    #ask-ghost { color: var(--mc-accent); opacity: 0; }
+    #ask-stage[data-field=accent] #ask-ghost, #ask-stage[data-field=night] #ask-ghost { color: var(--pay); }
+    #ask-caret { display: inline-block; width: 0.08em; height: 1.1em; vertical-align: -0.2em; margin-left: 0.04em; background: var(--mc-accent); }
+    #ask-btn { flex: none; padding: 0.42em 1em; border-radius: 999px; font-size: 0.72em; font-weight: 650; white-space: nowrap;
+      background: var(--mc-text); color: var(--mc-bg); }
+    #ask-stage[data-field=night] #ask-btn, #ask-stage[data-field=accent] #ask-btn { background: var(--mc-surface); color: var(--mc-text); }
+    #ask-list { height: 0; overflow: hidden; }
+    #ask-listin { padding: 0 0.7em 0.7em; }
+    #ask-head { display: flex; align-items: center; justify-content: space-between; padding: 0.55em 0.1em 0.45em; border-top: 1px solid var(--mc-line);
+      font-size: 0.7em; font-weight: 650; color: var(--sub); }
+    #ask-stage[data-field=night] #ask-head, #ask-stage[data-field=accent] #ask-head { border-top-color: var(--edge); }
+    #ask-count { padding: 0.2em 0.75em; border-radius: 999px; background: var(--mc-accent); color: var(--mc-on-accent); font-size: 0.9em; }
+    .ask-row { display: flex; align-items: center; gap: 0.6em; padding: 0.45em 0.5em; margin-top: 0.3em; border-radius: 0.6em;
+      background: color-mix(in srgb, var(--mc-bg) 70%, transparent); font-size: 0.78em; }
+    #ask-stage[data-field=night] .ask-row, #ask-stage[data-field=accent] .ask-row { background: var(--glass); }
+    .ask-row .ask-face { width: 1.7em; height: 1.7em; font-size: 0.75em; flex: none; }
+    .ask-row b { font-weight: 700; margin-right: 0.35em; }
+    .ask-row span.ask-line { color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #ask-tags { display: flex; gap: 0.5em; margin: 0.6em 0 0 1em; font-size: 0.6em; }
+    .ask-chip { display: flex; align-items: center; gap: 0.4em; padding: 0.3em 0.8em; border-radius: 999px; font-weight: 600; color: var(--sub); }
+    .ask-chip::before { content: ""; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--mc-accent); }
+    #ask-cur { position: absolute; left: 0; top: 0; width: 1.5em; height: 1.5em; z-index: 3; opacity: 0; }
+    #ask-cur svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--mc-text) 30%, transparent)); }
+    #ask-ring { position: absolute; left: -0.9em; top: -0.9em; width: 1.8em; height: 1.8em; border-radius: 50%; border: 0.12em solid var(--mc-accent); opacity: 0; }
+  </style>
+  <div id="root" data-composition-id="ask" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "text", "type": "string", "label": "Typed words", "default": "is anyone", "maxLength": 60}, {"id": "ghost", "type": "string", "label": "Ghost completion shown, then accepted (optional)", "default": " in today?", "maxLength": 40}, {"id": "button", "type": "string", "label": "Button", "default": "Ask", "maxLength": 14}, {"id": "tags", "type": "string", "label": "Small chips under the bar, | between (optional)", "default": "#team-office|Today", "maxLength": 60}, {"id": "title", "type": "string", "label": "Card header once it grows (optional)", "default": "#team-office", "maxLength": 30}, {"id": "results", "type": "string", "label": "Answers: Name:Line, | between (up to 4, optional)", "default": "Maya:In on Tuesday and Wednesday|Tom:Working from home today|Priya:Who booked the big room?", "maxLength": 240}, {"id": "count", "type": "string", "label": "Count pill on the card (optional)", "default": "46 new", "maxLength": 12}, {"id": "field", "type": "string", "label": "Ground: glow, bg, accent or night", "default": "glow", "maxLength": 6}, {"id": "drift", "type": "number", "label": "Camera push (0-0.2)", "default": 0.04, "min": 0, "max": 0.2}]'>
+    <div id="ask-stage" class="clip" data-start="0" data-duration="4.4" data-track-index="0">
+      <div id="ask-glow" class="ask-glow"><div class="ask-rays"></div></div>
+      <div id="ask-cam">
+        <div id="ask-wrap">
+          <div id="ask-card" class="ask-glass">
+            <div id="ask-bar">
+              <span id="ask-plus"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 7v10M7 12h10" /></svg></span>
+              <div id="ask-q"><span id="ask-typed"></span><span id="ask-ghost"></span><span id="ask-caret"></span></div>
+              <div id="ask-btn"></div>
+            </div>
+            <div id="ask-list"><div id="ask-listin">
+              <div id="ask-head"><span id="ask-title"></span><span id="ask-count" class="ask-hide"></span></div>
+            </div></div>
+          </div>
+          <div id="ask-tags"></div>
+          <div id="ask-cur"><div id="ask-ring"></div><svg viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="var(--mc-accent)" stroke="var(--mc-surface)" stroke-width="1.6" stroke-linejoin="round" /></svg></div>
+        </div>
+      </div>
+      <span id="ask-src-text" class="ask-src" data-var-text="text">is anyone</span>
+      <span id="ask-src-ghost" class="ask-src" data-var-text="ghost"> in today?</span>
+      <span id="ask-src-button" class="ask-src" data-var-text="button">Ask</span>
+      <span id="ask-src-tags" class="ask-src" data-var-text="tags">#team-office|Today</span>
+      <span id="ask-src-title" class="ask-src" data-var-text="title">#team-office</span>
+      <span id="ask-src-results" class="ask-src" data-var-text="results">Maya:In on Tuesday and Wednesday|Tom:Working from home today|Priya:Who booked the big room?</span>
+      <span id="ask-src-count" class="ask-src" data-var-text="count">46 new</span>
+      <span id="ask-src-field" class="ask-src" data-var-text="field">glow</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "ask";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const txt = (id) => ((stage.querySelector("#" + P + "-src-" + id) || {}).textContent || "").trim();
+      const list = (id) => txt(id).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.7)));
+      const EO = tok("mc-ease-out", "expo.out");
+      const ST = num("mc-stagger", 0.07);
+      const D = (d) => d * k;
+      const host = document.querySelector('[data-composition-id="' + P + '"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 3.6;
+      const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
+      stage.dataset.tall = H > W ? "yes" : "no";
+      const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+      stage.dataset.field = pick(txt("field"), ["glow", "bg", "accent", "night"], "glow");
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.04)));
+      const BLUR = (y) => ({ opacity: 0, y: y == null ? 24 : y, filter: "blur(16px)" });
+      const SHARP = { opacity: 1, y: 0, filter: "blur(0px)" };
+      const box = (el) => { let x = 0, y = 0, e = el; while (e && e !== stage) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
+      const ICONS = { chat: "M4 4h16v12H8l-4 4z", user: "M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21c0-4 4-6 8-6s8 2 8 6", chart: "M4 20V10M10 20V4M16 20v-8M2 20h20",
+        clock: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 6v6l4 2", bolt: "M13 2 4 14h7l-1 8 9-12h-7z", lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+        globe: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20", star: "M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z",
+        check: "M4 12l5 5L20 6", spark: "M12 2v6M12 16v6M2 12h6M16 12h6M5 5l4 4M15 15l4 4M19 5l-4 4M9 15l-4 4", search: "M10.5 3a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M16 16l5 5",
+        file: "M6 2h8l5 5v15H6zM14 2v5h5", calendar: "M4 5h16v16H4zM4 10h16M9 3v4M15 3v4", mail: "M3 5h18v14H3zM3 6l9 7 9-7", code: "M8 6l-6 6 6 6M16 6l6 6-6 6", heart: "M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3a4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z" };
+      const svg = (name) => '<svg viewBox="0 0 24 24"><path d="' + (ICONS[name] || ICONS.spark) + '"/></svg>';
+      const faceBg = (i) => { const s = "var(--mc-series-" + [1, 3, 5, 2][i % 4] + ")"; return "linear-gradient(150deg, color-mix(in srgb, " + s + " 82%, black), color-mix(in srgb, " + s + " 58%, black))"; };
+      const tl = gsap.timeline({ paused: true });
+      const cam = $("#" + P + "-cam"), card = $("#" + P + "-card"), typed = $("#" + P + "-typed"), ghost = $("#" + P + "-ghost");
+      const caret = $("#" + P + "-caret"), btn = $("#" + P + "-btn"), cur = $("#" + P + "-cur"), ring = $("#" + P + "-ring");
+      const listEl = $("#" + P + "-list"), listIn = $("#" + P + "-listin");
+      // The bar sits a little above the middle, so the card grows down into the frame.
+      cam.style.paddingTop = (H * (H > W ? 0.36 : 0.3)).toFixed(0) + "px";
+      const text = txt("text"), ghostText = ($("#" + P + "-src-ghost").textContent || "").replace(/\s+$/, "");
+      btn.textContent = txt("button");
+      if (!txt("button")) btn.classList.add(P + "-hide");
+      ghost.textContent = ghostText;
+      $("#" + P + "-title").textContent = txt("title");
+      if (txt("count")) { const c = $("#" + P + "-count"); c.textContent = txt("count"); c.classList.remove(P + "-hide"); }
+      const chars = Array.from(text).map((ch) => { const s = document.createElement("span"); s.textContent = ch; typed.appendChild(s); return s; });
+      const tagEls = list("tags").slice(0, 3).map((t) => { const c = document.createElement("span"); c.className = P + "-chip " + P + "-glass"; c.textContent = t; $("#" + P + "-tags").appendChild(c); return c; });
+      const rows = list("results").slice(0, 4).map(pair).map(([who, line], i) => {
+        const r = document.createElement("div"); r.className = P + "-row";
+        r.innerHTML = '<span class="' + P + '-face" style="background:' + faceBg(i) + '">' + who.slice(0, 1).toUpperCase() + "</span><span><b></b></span>";
+        r.querySelector("b").textContent = who;
+        const l = document.createElement("span"); l.className = P + "-line"; l.textContent = line; r.lastChild.appendChild(l);
+        listIn.appendChild(r); return r;
+      });
+
+      if (drift > 0) tl.fromTo(cam, { scale: 1 }, { scale: 1 + drift, duration: DUR, ease: "sine.inOut" }, 0);
+      tl.fromTo("#" + P + "-glow", { xPercent: 2 }, { xPercent: -2, duration: DUR, ease: "sine.inOut" }, 0);
+      tl.fromTo(card, { ...BLUR(30), scale: 0.94 }, { ...SHARP, scale: 1, duration: D(0.55), ease: EO }, 0);
+      tagEls.forEach((c, i) => tl.fromTo(c, BLUR(10), { ...SHARP, duration: D(0.4), ease: EO }, 0.25 + i * 0.1));
+
+      // Typing: about 18 letters a second, a little uneven.
+      gsap.set(chars, { display: "none" });
+      let t = 0.35;
+      chars.forEach((s, i) => { tl.set(s, { display: "inline" }, t); t += 0.052 * (1 + 0.4 * Math.sin(i * 1.9)) + (text[i] === " " ? 0.03 : 0); });
+      const typedEnd = t;
+      // The ghost completion shows in the accent, then is accepted.
+      let accept = typedEnd;
+      gsap.set(ghost, { display: "none" });
+      if (ghostText) {
+        tl.set(ghost, { display: "inline" }, typedEnd + 0.08);
+        tl.fromTo(ghost, { opacity: 0, filter: "blur(6px)" }, { opacity: 0.7, filter: "blur(0px)", duration: 0.25, ease: "power1.out" }, typedEnd + 0.08);
+        accept = typedEnd + 0.5;
+        tl.to(ghost, { opacity: 1, color: getComputedStyle(card).color, duration: 0.15, ease: "power1.out" }, accept);
+      }
+      for (let b = typedEnd, on = false; b < accept + 0.3; b += 0.3, on = !on) tl.set(caret, { opacity: on ? 1 : 0 }, b);
+
+      // The cursor glides to the button and clicks it.
+      const click = accept + 0.35;
+      const place = () => {
+        const wb = box($("#" + P + "-wrap")), bb = box(btn);
+        const bx = bb.x - wb.x + bb.w * 0.55, by = bb.y - wb.y + bb.h * 0.6;
+        return { bx, by, sx: bx + W * 0.12, sy: by + H * 0.22 };
+      };
+      let pos = place();
+      if (txt("button")) {
+        tl.fromTo(cur, { x: pos.sx, y: pos.sy, opacity: 0 }, { x: pos.bx, y: pos.by, opacity: 1, duration: 0.55, ease: "power2.inOut" }, click - 0.6);
+        tl.fromTo(btn, { scale: 1 }, { scale: 0.9, duration: 0.09, yoyo: true, repeat: 1, ease: "power1.inOut" }, click);
+        tl.to(btn, { backgroundColor: tok("mc-accent", "blue"), color: tok("mc-on-accent", "white"), duration: 0.12 }, click);
+        tl.fromTo(ring, { scale: 0.3, opacity: 0.9 }, { scale: 1.8, opacity: 0, duration: 0.45, ease: "power2.out" }, click);
+        tl.to(cur, { opacity: 0, x: "+=" + W * 0.03, y: "+=" + H * 0.05, duration: 0.35, ease: "power1.in" }, click + 0.35);
+      }
+      tl.set(caret, { opacity: 0 }, click);
+      // The bar grows into a card of answers.
+      if (rows.length) {
+        tl.fromTo(listEl, { height: 0 }, { height: "auto", duration: 0.5, ease: "power3.inOut" }, click + 0.2);
+        tl.fromTo(card, { borderRadius: "1.5em" }, { borderRadius: "0.9em", duration: 0.4, ease: "power2.inOut" }, click + 0.2);
+        tl.fromTo("#" + P + "-head", { opacity: 0 }, { opacity: 1, duration: 0.3 }, click + 0.35);
+        rows.forEach((r, i) => tl.fromTo(r, BLUR(16), { ...SHARP, duration: D(0.45), ease: EO }, click + 0.45 + i * 0.16));
+        if (txt("count")) tl.fromTo("#" + P + "-count", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(2.4)" }, click + 0.5 + rows.length * 0.16);
+      }
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

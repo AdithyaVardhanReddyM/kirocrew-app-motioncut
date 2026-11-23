@@ -1,0 +1,120 @@
+<template>
+  <!-- Motioncut block: treemap. Parts of a whole as full-frame tiles: the biggest part takes its
+       share of the frame, the rest split what is left, turn by turn. Tiles open from their
+       corner one after another, each with its name (and share) in the bottom-left.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "split"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #split-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
+      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      --ground: var(--mc-bg); --ink: var(--mc-text); --pop: var(--mc-text); --sub: color-mix(in srgb, var(--mc-text) 72%, var(--mc-bg));
+      --soft: color-mix(in srgb, var(--mc-text) 16%, transparent); background: var(--ground); color: var(--ink); }
+    #split-stage[data-field=surface] { --ground: var(--mc-surface); --sub: var(--mc-muted); }
+    #split-stage[data-field=accent] { --ground: var(--mc-accent); --ink: var(--mc-on-accent); --pop: var(--mc-on-accent);
+      --sub: color-mix(in srgb, var(--mc-on-accent) 78%, var(--mc-accent)); --soft: color-mix(in srgb, var(--mc-on-accent) 22%, transparent); }
+    #split-stage[data-field=highlight] { --ground: var(--mc-highlight); --ink: var(--mc-on-highlight); --pop: var(--mc-on-highlight);
+      --sub: color-mix(in srgb, var(--mc-on-highlight) 72%, var(--mc-highlight)); }
+    #split-stage[data-field=text] { --ground: var(--mc-text); --ink: var(--mc-surface); --pop: var(--mc-highlight);
+      --sub: color-mix(in srgb, var(--mc-surface) 66%, var(--mc-text)); --soft: color-mix(in srgb, var(--mc-surface) 18%, transparent); }
+    .split-fig { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
+      font-variant-numeric: tabular-nums; line-height: 0.92; white-space: nowrap; }
+    .split-cond { font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
+    .split-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: calc(var(--mc-size-caption) * 0.72px); }
+    .split-src { display: none; }
+    .split-hide { display: none !important; }
+    #split-cam { position: absolute; inset: 0; }
+    .split-t { position: absolute; overflow: hidden; color: var(--mc-text); }
+    .split-t.split-dark { color: var(--mc-on-accent); }
+    .split-in { position: absolute; left: 0.5em; bottom: 0.32em; right: 0.3em; line-height: 0.95; }
+    .split-share { display: block; font-size: max(0.44em, calc(var(--mc-size-caption) * 0.72px)); font-family: var(--mc-font-body); font-weight: 650; letter-spacing: 0.02em; margin-bottom: 0.25em; opacity: 0.85; }
+    #split-title { position: absolute; left: calc(var(--mc-margin) * 0.3px); top: calc(var(--mc-margin) * 0.3px); padding: 0.35em 0.8em; border-radius: 999px;
+      background: var(--mc-text); color: var(--mc-surface); font-weight: 650; font-size: calc(var(--mc-size-caption) * 0.7px); white-space: nowrap; }
+  </style>
+  <div id="root" data-composition-id="split" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "items", "type": "string", "label": "Parts: Name:Value, | between (2 to 6)", "default": "Search:46|Social:24|Email:14|Direct:10|Other:6", "maxLength": 160}, {"id": "title", "type": "string", "label": "Title (optional)", "default": "", "maxLength": 50}, {"id": "values", "type": "string", "label": "Show shares: yes or no", "default": "yes", "maxLength": 3}, {"id": "field", "type": "string", "label": "Field: bg, surface, accent, highlight or text (dark)", "default": "surface", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera push (0-0.2)", "default": 0.02, "min": 0, "max": 0.2}]'>
+    <div id="split-stage" class="clip" data-start="0" data-duration="2.8" data-track-index="0">
+      <div id="split-cam"></div>
+      <div id="split-title"></div>
+      <span id="split-src-items" class="split-src" data-var-text="items">Search:46|Social:24|Email:14|Direct:10|Other:6</span>
+      <span id="split-src-title" class="split-src" data-var-text="title"></span>
+      <span id="split-src-values" class="split-src" data-var-text="values">yes</span>
+      <span id="split-src-field" class="split-src" data-var-text="field">surface</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "split";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const txt = (id) => ((stage.querySelector("#" + P + "-src-" + id) || {}).textContent || "").trim();
+      const list = (id) => txt(id).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.85)));
+      const EO = tok("mc-ease-out", "power4.out");
+      const EI = tok("mc-ease-in", "power3.in");
+      const ST = num("mc-stagger", 0.06);
+      const D = (d) => d * k;
+      const host = document.querySelector('[data-composition-id="' + P + '"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 2.8;
+      const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
+      const tall = H > W;
+      stage.dataset.tall = tall ? "yes" : "no";
+      const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+      stage.dataset.field = pick(txt("field"), ["bg", "surface", "accent", "highlight", "text"], "surface");
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.02)));
+      // Numbers: "$3.63B" -> prefix "$", 3.63 (2 decimals), suffix "B"; counted with the same format.
+      const parseNum = (s) => { const m = String(s).trim().match(/^([^\d.-]*)(-?[\d,]*\.?\d+)(.*)$/); if (!m) return null;
+        const raw = m[2].replace(/,/g, ""); return { pre: m[1], v: parseFloat(raw), dec: (raw.split(".")[1] || "").length, post: m[3], comma: m[2].includes(",") }; };
+      const fmtNum = (n, v) => { const [a, b] = Math.abs(v).toFixed(n.dec).split("."); const i = n.comma ? a.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : a;
+        return n.pre + (v < 0 ? "-" : "") + i + (b ? "." + b : "") + n.post; };
+      const tl = gsap.timeline({ paused: true });
+      // Count a number up in its own format (the text follows the tween, so every seek draws the same frame).
+      const count = (el, str, at, dur, from) => { const n = parseNum(str); if (!n) { el.textContent = str; return; }
+        const o = { v: from == null ? 0 : from }; el.textContent = fmtNum(n, o.v);
+        tl.to(o, { v: n.v, duration: dur, ease: "power3.out", onUpdate: () => { el.textContent = fmtNum(n, o.v); } }, at); };
+      const cam = $("#" + P + "-cam"), title = $("#" + P + "-title");
+      title.textContent = txt("title"); if (!txt("title")) title.classList.add(P + "-hide");
+      const items = list("items").slice(0, 6).map(pair).map(([l, v]) => ({ l, v: Math.max(0, parseFloat(String(v).replace(/[^\d.]/g, "")) || 0) }))
+        .filter((it) => it.v > 0).sort((p, q) => q.v - p.v);
+      const total = items.reduce((s, it) => s + it.v, 0) || 1;
+      const SER = [2, 1, 3, 6, 5, 4], DARK = [1, 5];
+      // Slice and dice: each part takes its share of what is left, splitting along the longer side.
+      let r = { x: 0, y: 0, w: W, h: H }, left = total;
+      const tiles = items.map((it, i) => {
+        let t;
+        if (i === items.length - 1) t = r;
+        else {
+          const f = it.v / left;
+          if (r.w >= r.h) { t = { x: r.x, y: r.y, w: r.w * f, h: r.h }; r = { x: r.x + t.w, y: r.y, w: r.w - t.w, h: r.h }; }
+          else { t = { x: r.x, y: r.y, w: r.w, h: r.h * f }; r = { x: r.x, y: r.y + t.h, w: r.w, h: r.h - t.h }; }
+        }
+        left -= it.v;
+        const s = SER[i % 6], el = document.createElement("div");
+        el.className = P + "-t" + (DARK.includes(s) ? " " + P + "-dark" : "");
+        el.style.cssText = "left:" + (t.x / W * 100).toFixed(3) + "%;top:" + (t.y / H * 100).toFixed(3) + "%;width:" + (t.w / W * 100).toFixed(3) + "%;height:" + (t.h / H * 100).toFixed(3) + "%;" +
+          "background:linear-gradient(160deg, var(--mc-series-" + s + "), color-mix(in srgb, var(--mc-series-" + s + ") 62%, white));";
+        const fs = Math.max(num("mc-size-caption", 40) * 1.0, Math.min(num("mc-size-figure", 300) * 0.5, Math.sqrt(t.w * t.h) * 0.16));
+        const inn = document.createElement("div"); inn.className = P + "-in " + P + "-fig"; inn.style.fontSize = fs.toFixed(0) + "px";
+        if (txt("values") !== "no") { const sh = document.createElement("span"); sh.className = P + "-share"; sh.textContent = Math.round((it.v / total) * 100) + "%"; inn.appendChild(sh); }
+        inn.appendChild(document.createTextNode(it.l));
+        el.appendChild(inn); cam.appendChild(el);
+        return { el, inn };
+      });
+
+      if (drift > 0) tl.fromTo(cam, { scale: 1 }, { scale: 1 + drift, duration: DUR, ease: "sine.inOut" }, 0);
+      const gap = Math.min(0.22, (DUR * 0.45) / Math.max(1, tiles.length));
+      tiles.forEach(({ el, inn }, i) => {
+        tl.fromTo(el, { clipPath: "inset(0% 100% 100% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: D(0.6), ease: EO }, i * gap);
+        tl.fromTo(inn, { yPercent: 60, opacity: 0 }, { yPercent: 0, opacity: 1, duration: D(0.45), ease: EO }, i * gap + 0.18);
+      });
+      if (txt("title")) tl.fromTo(title, { y: -20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: EO }, 0.3);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

@@ -73,21 +73,22 @@ export function Home({ onOpen, onSettings, onLearn }: {
     <>
       <SetupCard onSettings={onSettings} />
 
-      <div className="hero">
+      <section className="hero" aria-labelledby="mc-start-title">
         <Px mode="hero" anim />
         <div className="hero-txt">
-          <h2 className="hero-t">Start a video</h2>
-          <p className="hero-d">Describe it in chat. Watch it build here.</p>
+          <h2 className="hero-t" id="mc-start-title">Start a video</h2>
+          <p className="hero-d">Pick a way in. A chat opens, and the video builds here as you talk.</p>
         </div>
-      </div>
-      <div className="start">
-        {STARTS.map((s) => (
-          <button key={s.mode} type="button" onClick={() => go(s.mode, s.k)}>
-            <span className="ic"><Icon name={s.icon} /></span>
-            <span className="txt"><span className="k">{s.k}</span><span className="d">{s.d}</span></span>
-          </button>
-        ))}
-      </div>
+        <div className="start">
+          {STARTS.map((s) => (
+            <button key={s.mode} type="button" onClick={() => go(s.mode, s.k)}>
+              <span className="ic"><Icon name={s.icon} /></span>
+              <span className="txt"><span className="k">{s.k}</span><span className="d">{s.d}</span></span>
+              <span className="go" aria-hidden="true"><Icon name="fwd" /></span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       <StatusLine text={error} problem />
 
@@ -100,7 +101,7 @@ export function Home({ onOpen, onSettings, onLearn }: {
         <div className="skel-grid" aria-label="Loading projects" aria-busy="true"><SkeletonCard /><SkeletonCard /><SkeletonCard /></div>
       ) : list.length === 0 ? (
         <div className="states">
-          <EmptyState title="No videos yet" text="Start with Guided. Your first project shows up here."
+          <EmptyState title="No videos yet" text="Your projects show up here. Guided is the easiest way to make the first one."
             action={<Button kind="primary" icon="route" onClick={() => go('guided', 'Guided')}>Start with Guided</Button>} />
         </div>
       ) : (
@@ -115,7 +116,7 @@ export function Home({ onOpen, onSettings, onLearn }: {
 
       <div className="sec-head">
         <h2 className="h2">Styles</h2>
-        <span className="faint small">Hover to play</span>
+        <span className="faint small">Hover one to preview it</span>
         <Button icon="plus" onClick={() => draft()}>New style</Button>
       </div>
       <div className="grid-style">

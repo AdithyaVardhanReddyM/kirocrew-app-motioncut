@@ -14,7 +14,8 @@ declare module '@kirocrew/app-sdk' {
   }
 
   export interface AppTheme {
-    mode: 'dark' | 'light'
+    /** Typed 'dark' | 'light' by the host, but really `<html data-theme>`, e.g. `kiro-dark`. Read through `modeOf`. */
+    mode: string
     accent: string
     colorTheme: string
   }

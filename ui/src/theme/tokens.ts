@@ -7,6 +7,16 @@
 
 export type Mode = 'light' | 'dark'
 
+/**
+ * Light or dark from whatever the host reports. The host writes
+ * `<html data-theme="{colorTheme}-{mode}" data-mode="{mode}">` (for example
+ * `kiro-dark`), and its `useTheme().mode` passes `data-theme` through as is,
+ * so `mode` is often `kiro-dark`, not `dark`. Plain `dark` and `light` still work.
+ */
+export function modeOf(raw: string | null | undefined): Mode {
+  return /(^|-)dark$/.test((raw ?? '').trim().toLowerCase()) ? 'dark' : 'light'
+}
+
 /** Colour roles, per theme. D's host colours plus what D2 adds. */
 export const COLORS: Record<Mode, Record<string, string>> = {
   light: {
@@ -54,7 +64,7 @@ export const SIZES: Record<string, string> = {
 /** The dither pattern's numbers (CHOICES.md, "Pattern rules"). */
 export const PIXELS = {
   fpsIntervalMs: 33,
-  hero: { pitch: 10, square: 7, quietW: 620, quietH: 190, paleMax: 0.72, deepMax: 0.55 },
+  hero: { pitch: 10, square: 7, quietW: 760, quietH: 190, paleMax: 0.72, deepMax: 0.55 },
   prog: { pitch: 5, square: 3.5, edge: 0.07 },
   build: { pitch: 3, square: 2.3, cycle: 12, fill: 8, still: 0.6 },
   ready: { pitch: 6, square: 4 },

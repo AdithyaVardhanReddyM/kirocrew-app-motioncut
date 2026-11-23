@@ -1,0 +1,51 @@
+{
+  "name": "scribble-word",
+  "use": "A key word with a hand-drawn circle, underline, arrow or box drawing on, and a hand-written note.",
+  "prefix": "mcb-scribble-word",
+  "duration": 2.6,
+  "params": [
+    {
+      "id": "kicker",
+      "type": "string",
+      "label": "Small line above",
+      "default": "The real reason",
+      "maxLength": 40
+    },
+    {
+      "id": "word",
+      "type": "string",
+      "label": "Key word",
+      "default": "QWERTY",
+      "maxLength": 18
+    },
+    {
+      "id": "mark",
+      "type": "string",
+      "label": "Mark: circle, underline, arrow or box",
+      "default": "circle",
+      "maxLength": 9
+    },
+    {
+      "id": "note",
+      "type": "string",
+      "label": "Hand-written note",
+      "default": "on purpose",
+      "maxLength": 24
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Paper: bg, surface, accent, highlight, text or series-2",
+      "default": "surface",
+      "maxLength": 9
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.06,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

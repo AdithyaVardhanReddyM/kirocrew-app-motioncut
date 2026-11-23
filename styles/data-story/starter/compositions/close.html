@@ -1,33 +1,46 @@
 <template>
-  <!-- Motioncut block: stat-counter. One number that counts up, with a label.
+  <!-- Motioncut block: slot-stat. Huge condensed numbers: each character slides up into its own
+       slot, staggered, with a small label rolling in under the right edge. With several stats,
+       the old number rolls up and out as the next one rolls in. On the dark field the number
+       turns to the highlight colour.
        Reads the style only through --mc-* variables set by the project's index.html.
        Every id and class starts with "close"; block_add renames that prefix. -->
   <style>
     #root { position: absolute; inset: 0; }
-    #close-stage { position: absolute; inset: 0; color: var(--mc-text); font-family: var(--mc-font-body);
-      font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
-    .close-display { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display);
-      text-transform: var(--mc-case); letter-spacing: calc(var(--mc-tracking) * 1em); line-height: 1.02; }
-    .close-card { background: var(--mc-surface); border-radius: calc(var(--mc-radius) * 1px);
-      box-shadow: var(--mc-shadow); border: calc(var(--mc-stroke) * 1px) solid var(--mc-line); }
-    .close-heading { font-size: calc(var(--mc-size-title) * 1px); margin: 0 0 calc(var(--mc-margin) * 0.4px); }
-    .close-muted { color: var(--mc-muted); }
-    .close-frame { position: absolute; inset: calc(var(--mc-margin) * 1px); display: flex; flex-direction: column; }
-
-    #close-body { position: absolute; inset: calc(var(--mc-margin) * 1px); display: flex; flex-direction: column;
-      justify-content: center; align-items: flex-start; }
-    #close-fig { font-size: calc(var(--mc-size-figure) * 1px); color: var(--mc-accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    #close-label { font-size: calc(var(--mc-size-title) * 1px); max-width: 18em; margin-top: 0.3em; line-height: 1.15; }
-    #close-line { height: 6px; width: 40%; background: var(--mc-highlight); border-radius: 999px; margin-top: 0.8em; transform-origin: left center; }
+    #close-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
+      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      --ground: var(--mc-bg); --ink: var(--mc-text); --pop: var(--mc-text); --sub: color-mix(in srgb, var(--mc-text) 72%, var(--mc-bg));
+      --soft: color-mix(in srgb, var(--mc-text) 16%, transparent); background: var(--ground); color: var(--ink); }
+    #close-stage[data-field=surface] { --ground: var(--mc-surface); --sub: var(--mc-muted); }
+    #close-stage[data-field=accent] { --ground: var(--mc-accent); --ink: var(--mc-on-accent); --pop: var(--mc-on-accent);
+      --sub: color-mix(in srgb, var(--mc-on-accent) 78%, var(--mc-accent)); --soft: color-mix(in srgb, var(--mc-on-accent) 22%, transparent); }
+    #close-stage[data-field=highlight] { --ground: var(--mc-highlight); --ink: var(--mc-on-highlight); --pop: var(--mc-on-highlight);
+      --sub: color-mix(in srgb, var(--mc-on-highlight) 72%, var(--mc-highlight)); }
+    #close-stage[data-field=text] { --ground: var(--mc-text); --ink: var(--mc-surface); --pop: var(--mc-highlight);
+      --sub: color-mix(in srgb, var(--mc-surface) 66%, var(--mc-text)); --soft: color-mix(in srgb, var(--mc-surface) 18%, transparent); }
+    .close-fig { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
+      font-variant-numeric: tabular-nums; line-height: 0.92; white-space: nowrap; }
+    .close-cond { font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
+    .close-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: calc(var(--mc-size-caption) * 0.72px); }
+    .close-src { display: none; }
+    .close-hide { display: none !important; }
+    #close-cam { position: absolute; inset: 0; }
+    .close-stat { position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; align-items: flex-end; }
+    .close-num { color: var(--pop); font-size: calc(var(--mc-size-figure) * 1.75px); line-height: 1; }
+    #close-stage[data-size=display] .close-num { font-size: calc(var(--mc-size-display) * 2.6px); }
+    #close-stage[data-tall=yes] .close-num { font-size: calc(var(--mc-size-figure) * 1.2px); }
+    .close-m { display: inline-block; overflow: hidden; vertical-align: top; }
+    .close-m > span { display: inline-block; white-space: pre; }
+    .close-lab { margin-top: -0.1em; font-size: calc(var(--mc-size-title) * 0.92px); line-height: 1; color: var(--ink); }
+    #close-stage[data-tall=yes] .close-lab { font-size: calc(var(--mc-size-title) * 0.8px); }
   </style>
   <div id="root" data-composition-id="close" data-width="1920" data-height="1080"
-    data-composition-variables='[{"id": "value", "type": "number", "label": "Value", "default": 12480, "min": 0}, {"id": "decimals", "type": "number", "label": "Decimals", "default": 0, "min": 0, "max": 3, "step": 1}, {"id": "prefix", "type": "string", "label": "Before", "default": "", "maxLength": 4}, {"id": "suffix", "type": "string", "label": "After", "default": "+", "maxLength": 6}, {"id": "label", "type": "string", "label": "Label", "default": "teams signed up in the first month", "maxLength": 60}]'>
-    <div id="close-stage" class="clip" data-start="0" data-duration="4" data-track-index="0">
-      <div id="close-body">
-        <div id="close-fig" class="close-display"><span id="close-pre" data-var-text="prefix"></span><span id="close-val">0</span><span id="close-suf" data-var-text="suffix">+</span></div>
-        <div id="close-label" class="close-display" data-var-text="label">teams signed up in the first month</div>
-        <div id="close-line"></div>
-      </div>
+    data-composition-variables='[{"id": "stats", "type": "string", "label": "Stats: Value:Label, | between (up to 4)", "default": "1.3K:Views|37%:Click rate|74%:Watched to the end", "maxLength": 160}, {"id": "size", "type": "string", "label": "Size: figure (huge) or display", "default": "figure", "maxLength": 7}, {"id": "field", "type": "string", "label": "Field: bg, surface, accent, highlight or text (dark)", "default": "text", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera push (0-0.2)", "default": 0.03, "min": 0, "max": 0.2}]'>
+    <div id="close-stage" class="clip" data-start="0" data-duration="2.8" data-track-index="0">
+      <div id="close-cam"></div>
+      <span id="close-src-stats" class="close-src" data-var-text="stats">1.3K:Views|37%:Click rate|74%:Watched to the end</span>
+      <span id="close-src-size" class="close-src" data-var-text="size">figure</span>
+      <span id="close-src-field" class="close-src" data-var-text="field">text</span>
     </div>
   </div>
   <script>
@@ -37,47 +50,60 @@
       const css = getComputedStyle(stage);
       const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
       const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
-      const list = (n, d) => tok(n, d).split("|").map((s) => s.trim()).filter(Boolean);
-      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
       const $ = (s) => stage.querySelector(s);
-      const $$ = (s) => Array.from(stage.querySelectorAll(s));
-      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.5)));
-      const EO = tok("mc-ease-out", "power3.out");
-      const EI = tok("mc-ease-in", "power2.in");
-      const ST = num("mc-stagger", 0.08);
-      const MODE = tok("mc-enter", "rise");
-      const FROM = {
-        rise: [{ opacity: 0, y: 60 }, { opacity: 1, y: 0 }],
-        pop: [{ opacity: 0, scale: 0.72 }, { opacity: 1, scale: 1 }],
-        slide: [{ opacity: 0, x: -120 }, { opacity: 1, x: 0 }],
-        fade: [{ opacity: 0 }, { opacity: 1 }],
-        scale: [{ opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1 }],
-        wipe: [{ clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)" }],
-      };
+      const txt = (id) => ((stage.querySelector("#" + P + "-src-" + id) || {}).textContent || "").trim();
+      const list = (id) => txt(id).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.85)));
+      const EO = tok("mc-ease-out", "power4.out");
+      const EI = tok("mc-ease-in", "power3.in");
+      const ST = num("mc-stagger", 0.06);
       const D = (d) => d * k;
-      const enter = (tl, t, at, dur, mode) => {
-        const [a, b] = FROM[mode || MODE] || FROM.rise;
-        return tl.fromTo(t, { ...a }, { ...b, duration: D(dur || 0.6), ease: EO, stagger: ST }, at);
-      };
-      const EXIT = tok("mc-exit", "fade");
-      const exit = (tl, t, end) => {
-        if (EXIT === "none") return tl;
-        const to = EXIT === "drop" ? { opacity: 0, y: 40 } : EXIT === "slide" ? { opacity: 0, x: 120 } : { opacity: 0 };
-        return tl.fromTo(t, { opacity: 1, x: 0, y: 0 }, { ...to, duration: 0.3, ease: EI }, end - 0.34);
-      };
+      const host = document.querySelector('[data-composition-id="' + P + '"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 4.2;
+      const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
+      const tall = H > W;
+      stage.dataset.tall = tall ? "yes" : "no";
+      const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+      stage.dataset.field = pick(txt("field"), ["bg", "surface", "accent", "highlight", "text"], "text");
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.03)));
+      // Numbers: "$3.63B" -> prefix "$", 3.63 (2 decimals), suffix "B"; counted with the same format.
+      const parseNum = (s) => { const m = String(s).trim().match(/^([^\d.-]*)(-?[\d,]*\.?\d+)(.*)$/); if (!m) return null;
+        const raw = m[2].replace(/,/g, ""); return { pre: m[1], v: parseFloat(raw), dec: (raw.split(".")[1] || "").length, post: m[3], comma: m[2].includes(",") }; };
+      const fmtNum = (n, v) => { const [a, b] = Math.abs(v).toFixed(n.dec).split("."); const i = n.comma ? a.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : a;
+        return n.pre + (v < 0 ? "-" : "") + i + (b ? "." + b : "") + n.post; };
       const tl = gsap.timeline({ paused: true });
-      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 3.5;
+      // Count a number up in its own format (the text follows the tween, so every seek draws the same frame).
+      const count = (el, str, at, dur, from) => { const n = parseNum(str); if (!n) { el.textContent = str; return; }
+        const o = { v: from == null ? 0 : from }; el.textContent = fmtNum(n, o.v);
+        tl.to(o, { v: n.v, duration: dur, ease: "power3.out", onUpdate: () => { el.textContent = fmtNum(n, o.v); } }, at); };
+      stage.dataset.size = pick(txt("size"), ["figure", "display"], "figure");
+      const cam = $("#" + P + "-cam");
+      const slots = (text, cls) => {
+        const row = document.createElement("div"); row.className = cls;
+        return { row, inner: Array.from(text).map((ch) => { const m = document.createElement("span"); m.className = P + "-m"; const s = document.createElement("span"); s.textContent = ch; m.appendChild(s); row.appendChild(m); return s; }) };
+      };
+      const stats = list("stats").slice(0, 4).map(pair).map(([v, l]) => {
+        const el = document.createElement("div"); el.className = P + "-stat"; el.setAttribute("data-layout-allow-occlusion", ""); el.setAttribute("data-layout-allow-overlap", "");
+        const a = slots(v, P + "-num " + P + "-fig " + P + "-cond"), b = slots(l, P + "-lab " + P + "-fig " + P + "-cond");
+        el.appendChild(a.row); if (l) el.appendChild(b.row); cam.appendChild(el);
+        gsap.set(el, { xPercent: -50, yPercent: -50 });
+        return { chars: a.inner, lab: b.inner };
+      });
 
-      const value = num("value", 12480), dec = num("decimals", 0);
-      const out = $("#close-val");
-      const fmt = (v) => v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
-      out.textContent = fmt(0);
-      const c = { v: 0 };
-      enter(tl, "#close-fig", 0.05, 0.5);
-      tl.fromTo(c, { v: 0 }, { v: value, duration: D(1.6), ease: "power2.out", onUpdate: () => { out.textContent = fmt(c.v); } }, 0.15);
-      enter(tl, "#close-label", 0.4, 0.6);
-      tl.fromTo("#close-line", { scaleX: 0 }, { scaleX: 1, duration: D(0.8), ease: EO }, 0.7);
-      exit(tl, "#close-body", DUR);
+      if (drift > 0) tl.fromTo(cam, { scale: 1 }, { scale: 1 + drift, duration: DUR, ease: "sine.inOut" }, 0);
+      const n = Math.max(1, stats.length), w = DUR / n;
+      stats.forEach(({ chars, lab }, i) => {
+        // In: each character rises into its slot (the first stat is already half up at frame 0).
+        const at = i === 0 ? 0 : i * w - 0.1;
+        tl.fromTo(chars, { yPercent: i === 0 ? 45 : 110 }, { yPercent: 0, duration: D(0.5), ease: EO, stagger: 0.04 }, at);
+        tl.fromTo(lab, { yPercent: 110 }, { yPercent: 0, duration: D(0.4), ease: EO, stagger: 0.015 }, at + 0.12);
+        // Out: rolls up and away just before the next one.
+        if (i < n - 1) {
+          tl.to(chars, { yPercent: -110, duration: 0.28, ease: EI, stagger: 0.03 }, (i + 1) * w - 0.32);
+          tl.to(lab, { yPercent: -110, duration: 0.24, ease: EI, stagger: 0.01 }, (i + 1) * w - 0.3);
+        }
+      });
 
       tl.set({}, {}, DUR);
       window.__timelines[P] = tl;

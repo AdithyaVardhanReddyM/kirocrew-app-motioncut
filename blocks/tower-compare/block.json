@@ -1,0 +1,37 @@
+{
+  "name": "tower-compare",
+  "use": "Two to four full-height columns that rise side by side to their values while the numbers count up, labels on top.",
+  "prefix": "mcb-tower-compare",
+  "duration": 2.6,
+  "params": [
+    {
+      "id": "items",
+      "type": "string",
+      "label": "Columns: Label:Value, | between (2 to 4)",
+      "default": "2024 revenue:$42K|2025 revenue:$68K",
+      "maxLength": 160
+    },
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Title above (optional)",
+      "default": "",
+      "maxLength": 50
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Field: bg, surface, accent, highlight or text (dark)",
+      "default": "surface",
+      "maxLength": 9
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera push (0-0.2)",
+      "default": 0.02,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

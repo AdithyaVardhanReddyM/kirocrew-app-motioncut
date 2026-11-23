@@ -35,7 +35,7 @@ CHROME = os.environ.get("MC_CHROME", "/Applications/Google Chrome.app/Contents/M
 
 MAX_BYTES = 600 * 1024
 # Poster frame time (s) per style: the moment that shows the style best.
-THUMB_AT = {"desk-notes": 4.2, "product-walkthrough": 4.55, "data-story": 4.3, "kinetic-type": 2.2}
+THUMB_AT = {"moodboard": 1.9, "product-walkthrough": 3.05, "data-story": 4.1, "paper-trail": 2.4}
 
 
 def env(tmp: Path) -> dict[str, str]:

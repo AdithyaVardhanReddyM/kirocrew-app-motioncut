@@ -1,0 +1,75 @@
+{
+  "name": "proof-count",
+  "use": "Social proof: a count that ticks up to the number of customers, a rating that counts up, and a strip of plain wordmarks.",
+  "prefix": "mcb-proof-count",
+  "duration": 3.2,
+  "params": [
+    {
+      "id": "lead",
+      "type": "string",
+      "label": "Lead words",
+      "default": "Trusted by",
+      "maxLength": 30
+    },
+    {
+      "id": "value",
+      "type": "number",
+      "label": "Number it lands on",
+      "default": 500,
+      "min": 0,
+      "max": 100000000
+    },
+    {
+      "id": "from",
+      "type": "number",
+      "label": "Number it starts from",
+      "default": 420,
+      "min": 0,
+      "max": 100000000
+    },
+    {
+      "id": "suffix",
+      "type": "string",
+      "label": "After the number",
+      "default": "+",
+      "maxLength": 4
+    },
+    {
+      "id": "unit",
+      "type": "string",
+      "label": "Unit (accent)",
+      "default": "teams",
+      "maxLength": 24
+    },
+    {
+      "id": "names",
+      "type": "string",
+      "label": "Wordmarks, | between (up to 7, made-up, or real customers the user gave)",
+      "default": "Brightwell|Lumora|Fable & Co|Halcyon|Parcelo|Quarry Lane|Tidewater",
+      "maxLength": 200
+    },
+    {
+      "id": "rating",
+      "type": "number",
+      "label": "Rating out of 5 (0 hides it)",
+      "default": 4.8,
+      "min": 0,
+      "max": 5
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Ground: glow, bg, accent or night",
+      "default": "glow",
+      "maxLength": 6
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera push (0-0.2)",
+      "default": 0.04,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

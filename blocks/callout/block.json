@@ -1,0 +1,51 @@
+{
+  "name": "callout",
+  "use": "An object or a user photo with up to three tags on leader lines that draw out to it.",
+  "prefix": "mcb-callout",
+  "duration": 3.2,
+  "params": [
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Headline (optional)",
+      "default": "Why they jammed",
+      "maxLength": 40
+    },
+    {
+      "id": "object",
+      "type": "string",
+      "label": "Object word, when there is no photo",
+      "default": "T H",
+      "maxLength": 10
+    },
+    {
+      "id": "image",
+      "type": "string",
+      "label": "Photo URL (optional)",
+      "default": "",
+      "maxLength": 400
+    },
+    {
+      "id": "tags",
+      "type": "string",
+      "label": "Tags, | between (up to 3)",
+      "default": "typed together|arms crash|jam",
+      "maxLength": 90
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Paper: bg, surface, accent, highlight, text or series-2",
+      "default": "bg",
+      "maxLength": 9
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.07,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

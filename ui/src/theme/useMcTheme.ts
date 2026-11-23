@@ -1,6 +1,6 @@
 import { useTheme } from '@kirocrew/app-sdk'
 import css from './app.css?inline'
-import { tokenCss, type Mode } from './tokens'
+import { modeOf, tokenCss, type Mode } from './tokens'
 
 const STYLE_ID = 'motioncut-css'
 
@@ -15,6 +15,8 @@ export function ensureStyles(): void {
 
 /** The host's light or dark mode; the root writes it as `data-theme`. */
 export function useMcTheme(): Mode {
+  // useTheme() re-renders on every <html> attribute change, so data-mode stays current too.
   const theme = useTheme()
-  return theme?.mode === 'dark' ? 'dark' : 'light'
+  const dataMode = typeof document !== 'undefined' ? document.documentElement.dataset.mode : undefined
+  return modeOf(dataMode || theme?.mode)
 }

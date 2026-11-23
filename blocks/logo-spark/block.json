@@ -1,0 +1,50 @@
+{
+  "name": "logo-spark",
+  "use": "Logo reveal: a spark sweeps a glowing ring on a night ground, the ring becomes the app icon, a flash to light, the name types beside it, then tagline, buttons and link.",
+  "prefix": "mcb-logo-spark",
+  "duration": 4.2,
+  "params": [
+    {
+      "id": "brand",
+      "type": "string",
+      "label": "Product name",
+      "default": "Your product",
+      "maxLength": 24
+    },
+    {
+      "id": "mark",
+      "type": "string",
+      "label": "One or two letters for the app icon",
+      "default": "Y",
+      "maxLength": 2
+    },
+    {
+      "id": "tagline",
+      "type": "string",
+      "label": "Tagline (optional)",
+      "default": "Bring your team together",
+      "maxLength": 60
+    },
+    {
+      "id": "buttons",
+      "type": "string",
+      "label": "Buttons, | between (up to 2, optional)",
+      "default": "Start free|Book a demo",
+      "maxLength": 50
+    },
+    {
+      "id": "link",
+      "type": "string",
+      "label": "Link (optional)",
+      "default": "example.com",
+      "maxLength": 40
+    },
+    {
+      "id": "end",
+      "type": "string",
+      "label": "End on light (flash) or night",
+      "default": "light",
+      "maxLength": 5
+    }
+  ]
+}

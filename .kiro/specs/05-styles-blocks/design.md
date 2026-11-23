@@ -25,7 +25,7 @@ Checked 2026-11-23 on HyperFrames 0.9.81 (the spike's pinned engine):
 - Fonts other than HyperFrames' bundled set need `@font-face` in the file that names them; blocks name fonts only through `var(--mc-font-*)`, and `index.html` holds the faces pointing at `assets/fonts/`.
 - `hyperframes add` and registry blocks: not used yet.
 - Token list, flatten rule and starter contract: `styles/README.md`. Block copy rule: `blocks/README.md`.
-- Owner, 2026-11-23: 4 built-ins now (Desk Notes, Product Walkthrough, Data Story, Kinetic Type); the other 8 later.
+- Owner, 2026-11-23: 4 built-ins now (Moodboard, Product Walkthrough, Data Story, Paper Trail); the other presets later. Owner, 2026-11-23: Paper Trail replaces Kinetic Type, built from reference clips studied for patterns only. Owner, 2026-11-23: Product Walkthrough rebuilt the same way, with seven new blocks and a `blur` enter mode. Owner, 2026-11-23: Data Story rebuilt the same way, with six new blocks; its display face is now Bricolage Grotesque (Sora stays bundled, unused). Owner, 2026-11-23: Moodboard replaces Desk Notes, built the same way from five reference clips, with six new blocks (`tile-scatter`, `word-build`, `card-fan`, `node-link`, `variant-strip`, `tile-swarm`) and Instrument Serif added to `fonts/` (Urbanist stays bundled for the UI, unused by styles). The editor harness keeps its own copy of the old starter in `ui/harness/project/`.
 
 ## Layout
 

@@ -11,10 +11,17 @@ let mode: 'light' | 'dark' = new URLSearchParams(location.search).get('t') === '
 const subs = new Set<() => void>()
 export function setHarnessTheme(next: 'light' | 'dark'): void {
   mode = next
+  writeHtml()
   subs.forEach((f) => f())
 }
 
-const theme = { light: { mode: 'light', accent: '#8E48FF', colorTheme: 'default' }, dark: { mode: 'dark', accent: '#9F63FF', colorTheme: 'default' } } as const
+// The real host passes <html data-theme> through as `mode`, so it reads `kiro-dark`, not `dark`.
+const theme = { light: { mode: 'kiro-light', accent: '#8E48FF', colorTheme: 'kiro' }, dark: { mode: 'kiro-dark', accent: '#9F63FF', colorTheme: 'kiro' } } as const
+function writeHtml(): void {
+  document.documentElement.dataset.theme = theme[mode].mode
+  document.documentElement.dataset.mode = mode
+}
+writeHtml()
 
 export function useTheme() {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => theme[mode])

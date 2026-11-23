@@ -1,0 +1,126 @@
+<template>
+  <!-- Motioncut block: typewriter-line. A statement typed letter by letter with a caret; a
+       hand-drawn underline strikes under the key word once it is typed; a credit line follows.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "typed"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #typed-stage { position: absolute; inset: 0; overflow: hidden; color: var(--mc-text);
+      font-family: var(--mc-font-body); font-weight: var(--mc-weight-body); font-size: calc(var(--mc-size-body) * 1px); }
+    #typed-stage[data-field=bg] { background: var(--mc-bg); }
+    #typed-stage[data-field=surface] { background: var(--mc-surface); }
+    #typed-stage[data-field=accent] { background: var(--mc-accent); color: var(--mc-on-accent); }
+    #typed-stage[data-field=highlight] { background: var(--mc-highlight); color: var(--mc-on-highlight); }
+    #typed-stage[data-field=text] { background: var(--mc-text); color: var(--mc-bg); }
+    #typed-stage[data-field=series-2] { background: var(--mc-series-2); }
+    #typed-cam { position: absolute; inset: 0; display: flex; align-items: center;
+      padding: 0 calc(var(--mc-margin) * 1.2px); }
+    #typed-box { position: relative; max-width: calc(var(--mc-text-max) * 1.2%); }
+    #typed-kicker { font-size: calc(var(--mc-size-title) * 0.8px); font-weight: 800; opacity: 0.85; margin-bottom: 0.5em; }
+    .typed-text { font-family: var(--mc-font-mono); font-weight: var(--mc-weight-mono); font-size: calc(var(--mc-size-title) * 1.6px);
+      line-height: 1.2; letter-spacing: -0.01em; }
+    #typed-ghost { visibility: hidden; }
+    #typed-typed { position: absolute; left: 0; top: 0; right: 0; }
+    .typed-caret { display: inline-block; width: 0.55em; height: 0.95em; margin-left: 0.04em; vertical-align: -0.12em;
+      background: var(--mc-accent); }
+    #typed-stage[data-field=accent] .typed-caret { background: var(--mc-highlight); }
+    #typed-ink { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+    #typed-ink path { fill: none; stroke: var(--mc-accent); stroke-linecap: round; }
+    #typed-stage[data-field=accent] #typed-ink path,
+    #typed-stage[data-field=text] #typed-ink path { stroke: var(--mc-highlight); }
+    #typed-by { margin-top: 0.9em; font-family: var(--mc-font-hand); font-weight: var(--mc-weight-hand);
+      font-size: calc(var(--mc-size-title) * 0.8px); opacity: 0.9; }
+    .typed-src, .typed-hide { display: none; }
+  </style>
+  <div id="root" data-composition-id="typed" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "kicker", "type": "string", "label": "Small line above (optional)", "default": "Today", "maxLength": 40}, {"id": "line", "type": "string", "label": "Statement to type", "default": "A fix for a machine nobody uses.", "maxLength": 90}, {"id": "key", "type": "string", "label": "Word to underline (optional)", "default": "nobody", "maxLength": 24}, {"id": "by", "type": "string", "label": "Credit or note after (optional)", "default": "", "maxLength": 40}, {"id": "field", "type": "string", "label": "Paper: bg, surface, accent, highlight, text or series-2", "default": "surface", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.04, "min": 0, "max": 0.2}]'>
+    <div id="typed-stage" class="clip" data-start="0" data-duration="3.8" data-track-index="0">
+      <div id="typed-cam">
+        <div id="typed-box">
+          <div id="typed-kicker" data-var-text="kicker">Today</div>
+          <div id="typed-wrap" style="position: relative;">
+            <div id="typed-ghost" class="typed-text"></div>
+            <div id="typed-typed" class="typed-text"></div>
+            <svg id="typed-ink" width="10" height="10"><path id="typed-under" pathLength="1" /></svg>
+          </div>
+          <div id="typed-by" data-var-text="by"></div>
+        </div>
+      </div>
+      <span id="typed-line" class="typed-src" data-var-text="line">A fix for a machine nobody uses.</span>
+      <span id="typed-key" class="typed-src" data-var-text="key">nobody</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "typed";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const tl = gsap.timeline({ paused: true });
+      const DUR = parseFloat(document.querySelector('[data-composition-id="' + P + '"]').getAttribute("data-duration")) || 3.6;
+      const FIELDS = ["bg", "surface", "accent", "highlight", "text", "series-2"];
+      stage.dataset.field = FIELDS.includes(tok("field", "")) ? tok("field", "") : "none";
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.04)));
+      const cam = $("#" + P + "-cam"), wrap = $("#" + P + "-wrap");
+
+      const line = ($("#" + P + "-line").textContent || "").trim();
+      const key = ($("#" + P + "-key").textContent || "").trim();
+      const kicker = $("#" + P + "-kicker"), by = $("#" + P + "-by");
+      if (!(kicker.textContent || "").trim()) kicker.classList.add(P + "-hide");
+      if (!(by.textContent || "").trim()) by.classList.add(P + "-hide");
+      const at = key ? line.toLowerCase().indexOf(key.toLowerCase()) : -1;
+
+      // The ghost holds the finished text (for measuring); the typed copy reveals letter by letter.
+      const ghost = $("#" + P + "-ghost"), typed = $("#" + P + "-typed");
+      const fill = (host, withCaret) => {
+        const spans = [];
+        Array.from(line).forEach((ch, i) => {
+          if (i === at) { const k = document.createElement("span"); k.className = P + "-keyword"; host.appendChild(k); }
+          const s = document.createElement("span"); s.textContent = ch;
+          (i >= at && at >= 0 && i < at + key.length ? host.lastChild : host).appendChild(s);
+          spans.push(s);
+        });
+        const c = document.createElement("span"); c.className = P + "-caret"; if (withCaret) c.id = P + "-caret"; host.appendChild(c);
+        return spans;
+      };
+      fill(ghost, false);
+      const chars = fill(typed, true);
+      const caret = $("#" + P + "-caret");
+
+      const under = $("#" + P + "-under");
+      const layout = () => {
+        const kw = ghost.querySelector("." + P + "-keyword");
+        if (!kw) { under.setAttribute("d", ""); return; }
+        const x = kw.offsetLeft, y = kw.offsetTop + kw.offsetHeight * 0.98, w = kw.offsetWidth, h = kw.offsetHeight;
+        under.style.strokeWidth = Math.max(5, h * 0.09) + "px";
+        const pts = [];
+        for (let i = 0; i <= 18; i++) { const t = i / 18; pts.push([x - w * 0.04 + t * w * 1.1, y + Math.sin(t * 6.2) * h * 0.035 + t * h * 0.04]); }
+        under.setAttribute("d", "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L"));
+      };
+      layout();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+
+      // Typing rhythm: about 18 letters a second, a little uneven, a beat on spaces and stops.
+      gsap.set(chars, { display: "none" });
+      gsap.set(under, { strokeDasharray: 1, strokeDashoffset: 1 });
+      if (drift > 0) tl.fromTo(cam, { scale: 1, xPercent: 0 }, { scale: 1 + drift, xPercent: -drift * 8, duration: DUR, ease: "sine.inOut" }, 0);
+      tl.fromTo(kicker, { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power1.out" }, 0.02);
+      let t = 0.25, keyEnd = -1;
+      chars.forEach((s, i) => {
+        tl.set(s, { display: "inline" }, t);
+        const ch = line[i];
+        t += 0.055 * (1 + 0.35 * Math.sin(i * 1.7)) + (ch === " " ? 0.03 : 0) + (/[.,!?;:]/.test(ch) ? 0.12 : 0);
+        if (at >= 0 && i === at + key.length - 1) keyEnd = t;
+      });
+      if (keyEnd > 0) tl.to(under, { strokeDashoffset: 0, duration: 0.35, ease: "power2.out" }, keyEnd + 0.05);
+      tl.fromTo(by, { clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.45, ease: "power1.out" }, t + 0.25);
+      // The caret blinks once the line is done.
+      for (let b = t + 0.3, on = false; b < DUR - 0.05; b += 0.42, on = !on) tl.set(caret, { opacity: on ? 1 : 0 }, b);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

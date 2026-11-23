@@ -1,7 +1,7 @@
 // Spec 03 UI, kept light: track layout from the timeline rows, file-local edit
 // times, scene lines from index.html, and the render report line.
 import { describe, expect, it } from 'vitest'
-import fixture from '../harness/desk-notes.json'
+import fixture from '../harness/project.json'
 import { lanes, localTime, sceneCards, sceneInfo } from '../src/editor/layout'
 import { textSpots } from '../src/editor/Inspector'
 import { checkLine } from '../src/editor/RenderQueue'

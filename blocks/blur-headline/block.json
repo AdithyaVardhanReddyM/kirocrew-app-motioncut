@@ -1,0 +1,79 @@
+{
+  "name": "blur-headline",
+  "use": "A two-tone headline that sharpens in from a blur word by word, with optional face chips, floating tags and a badge.",
+  "prefix": "mcb-blur-headline",
+  "duration": 2.2,
+  "params": [
+    {
+      "id": "lead",
+      "type": "string",
+      "label": "Lead words (ink)",
+      "default": "Who is actually",
+      "maxLength": 40
+    },
+    {
+      "id": "payoff",
+      "type": "string",
+      "label": "Payoff words (accent)",
+      "default": "in today?",
+      "maxLength": 40
+    },
+    {
+      "id": "faces",
+      "type": "string",
+      "label": "Initials of face chips after the first word, | between (optional)",
+      "default": "",
+      "maxLength": 20
+    },
+    {
+      "id": "icon",
+      "type": "string",
+      "label": "Icon tile above (optional): chat, user, chart, clock, bolt, lock, globe, star, check, spark, search, file, calendar, mail",
+      "default": "",
+      "maxLength": 10
+    },
+    {
+      "id": "tags",
+      "type": "string",
+      "label": "Floating tags around it, | between (up to 4, optional)",
+      "default": "Engineering|Design|Office manager|Sales",
+      "maxLength": 120
+    },
+    {
+      "id": "badge",
+      "type": "string",
+      "label": "Small badge that pops on at the end (optional)",
+      "default": "",
+      "maxLength": 20
+    },
+    {
+      "id": "size",
+      "type": "string",
+      "label": "Type size: title, display or figure",
+      "default": "display",
+      "maxLength": 7
+    },
+    {
+      "id": "out",
+      "type": "string",
+      "label": "Ending: blur (pushes into the next scene) or none",
+      "default": "blur",
+      "maxLength": 4
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Ground: glow, bg, accent or night",
+      "default": "glow",
+      "maxLength": 6
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera push (0-0.2)",
+      "default": 0.05,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

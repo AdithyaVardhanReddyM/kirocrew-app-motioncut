@@ -1,0 +1,155 @@
+<template>
+  <!-- Paper Trail scene: the hook. A paper-cut city springs up from the ground line in front of
+       a sun disc, a car drives through, the year rolls in digit by digit and a tag on a leader
+       line names the place. Three depth layers drift at different speeds. Style-owned; reads
+       --mc-* only. Params: kicker, headline, year, place. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #hook-stage { position: absolute; inset: 0; overflow: hidden; background: var(--mc-bg); color: var(--mc-text);
+      font-family: var(--mc-font-body); font-weight: var(--mc-weight-body); }
+    .hook-layer { position: absolute; inset: 0; transform-origin: 62% 80%; }
+    #hook-sun { position: absolute; width: 34%; aspect-ratio: 1; right: 14%; bottom: 10%; border-radius: 50%; background: var(--mc-series-2); }
+    #hook-tri { position: absolute; width: 7%; aspect-ratio: 1 / 0.86; left: 30%; bottom: 13.5%; background: var(--mc-series-2);
+      clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+    #hook-city { position: absolute; left: 36%; right: 5%; bottom: 14%; height: 52%; }
+    /* Paper-cut city: a cream cut-out edge around the whole skyline, then the paper shadow. */
+    #hook-city { filter: drop-shadow(3px 0 0 var(--mc-surface)) drop-shadow(-3px 0 0 var(--mc-surface)) drop-shadow(0 -3px 0 var(--mc-surface)) drop-shadow(var(--mc-shadow)); }
+    /* Windows: floors of wall (top layer) over columns of lit glass (bottom layer). */
+    .hook-b { --b: color-mix(in srgb, var(--mc-text) 80%, var(--mc-bg)); --w: color-mix(in srgb, var(--mc-bg) 72%, var(--mc-surface));
+      position: absolute; bottom: 0; transform-origin: 50% 100%; background-color: var(--b);
+      background-image: repeating-linear-gradient(180deg, var(--b) 0 20px, transparent 20px 34px),
+        repeating-linear-gradient(90deg, var(--b) 0 13px, var(--w) 13px 24px);
+      background-position: 0 14px, 7px 0; }
+    .hook-b.hook-light { --b: color-mix(in srgb, var(--mc-text) 55%, var(--mc-bg)); }
+    .hook-b.hook-pale { --b: color-mix(in srgb, var(--mc-text) 36%, var(--mc-bg)); }
+    #hook-b0 { left: 0; width: 13%; height: 46%; }
+    #hook-b1 { left: 10%; width: 12%; height: 100%; clip-path: polygon(44% 0, 56% 0, 56% 10%, 70% 10%, 70% 20%, 86% 20%, 86% 30%, 100% 30%, 100% 100%, 0 100%, 0 30%, 14% 30%, 14% 20%, 30% 20%, 30% 10%, 44% 10%); }
+    #hook-b2 { left: 21%; width: 15%; height: 66%; clip-path: polygon(0 8%, 50% 0, 100% 8%, 100% 100%, 0 100%); }
+    #hook-b3 { left: 36%; width: 11%; height: 82%; clip-path: polygon(20% 6%, 80% 6%, 80% 0, 100% 0, 100% 100%, 0 100%, 0 0, 20% 0); }
+    #hook-b4 { left: 50%; width: 16%; height: 54%; }
+    #hook-b5 { left: 66%; width: 12%; height: 74%; clip-path: polygon(30% 0, 70% 0, 100% 12%, 100% 100%, 0 100%, 0 12%); }
+    #hook-b6 { left: 80%; width: 17%; height: 40%; }
+    #hook-ground { position: absolute; left: -5%; right: -5%; bottom: 0; height: 14.2%; background: color-mix(in srgb, var(--mc-muted) 55%, var(--mc-bg)); }
+    #hook-road { position: absolute; left: -5%; right: -5%; bottom: 12.6%; height: 1.6%; background: var(--mc-text); }
+    #hook-car { position: absolute; left: 0; bottom: 13.8%; width: 21%; aspect-ratio: 3.4; filter: drop-shadow(var(--mc-shadow)); }
+    #hook-car-body { position: absolute; left: 0; right: 0; bottom: 18%; height: 46%; background: var(--mc-accent); border-radius: 30% 34% 10% 10% / 60% 60% 20% 20%; }
+    #hook-car-top { position: absolute; left: 24%; width: 44%; bottom: 58%; height: 38%; background: var(--mc-accent); border-radius: 45% 50% 0 0 / 90% 90% 0 0; }
+    #hook-car-win { position: absolute; left: 31%; width: 30%; bottom: 62%; height: 24%; background: var(--mc-surface); border-radius: 45% 50% 0 0 / 90% 90% 0 0; }
+    .hook-wheel { position: absolute; bottom: 0; width: 17%; aspect-ratio: 1; border-radius: 50%; background: var(--mc-text);
+      box-shadow: inset 0 0 0 calc(var(--mc-margin) * 0.035px) color-mix(in srgb, var(--mc-text) 60%, var(--mc-surface)); }
+    #hook-w0 { left: 12%; } #hook-w1 { right: 12%; }
+    #hook-words { position: absolute; left: calc(var(--mc-margin) * 1px); top: calc(var(--mc-margin) * 0.8px); max-width: 46%; }
+    #hook-kicker { font-size: calc(var(--mc-size-title) * 0.85px); font-weight: 800; margin-bottom: 0.05em; }
+    #hook-headline { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); text-transform: var(--mc-case);
+      letter-spacing: calc(var(--mc-tracking) * 1em); font-size: calc(var(--mc-size-display) * 1.35px); line-height: 0.95; color: var(--mc-accent); }
+    #hook-year { position: absolute; right: calc(var(--mc-margin) * 1px); top: calc(var(--mc-margin) * 0.7px); display: flex;
+      font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); font-size: calc(var(--mc-size-figure) * 0.62px); line-height: 1; }
+    .hook-cell { display: inline-block; overflow: hidden; }
+    .hook-cell span { display: inline-block; }
+    #hook-lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+    #hook-lines path { fill: none; stroke: var(--mc-text); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    #hook-lines circle { fill: var(--mc-text); }
+    #hook-tag { position: absolute; left: 0; top: 0; background: var(--mc-highlight); color: var(--mc-on-highlight); font-weight: 800;
+      font-size: calc(var(--mc-size-body) * 1.3px); padding: 0.22em 0.6em 0.26em; border-radius: 2px; box-shadow: var(--mc-shadow); white-space: nowrap; }
+    #hook-tag span { display: inline-block; }
+    .hook-src { display: none; }
+    /* Portrait frames (9:16, 4:5): a wider, lower skyline and a bigger sun and car. */
+    #hook-stage[data-tall=yes] #hook-city { left: 6%; right: 4%; height: 40%; }
+    #hook-stage[data-tall=yes] #hook-sun { width: 66%; right: 2%; bottom: 13%; }
+    #hook-stage[data-tall=yes] #hook-tri { left: 2%; width: 13%; }
+    #hook-stage[data-tall=yes] #hook-car { width: 40%; }
+    #hook-stage[data-tall=yes] #hook-words { max-width: 72%; }
+  </style>
+  <div id="root" data-composition-id="hook" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "kicker", "type": "string", "label": "Small line above", "default": "It all started", "maxLength": 30}, {"id": "headline", "type": "string", "label": "Headline", "default": "with a jam", "maxLength": 24}, {"id": "year", "type": "string", "label": "Year or number", "default": "1873", "maxLength": 6}, {"id": "place", "type": "string", "label": "Tag on the city", "default": "a typewriter shop", "maxLength": 30}]'>
+    <div id="hook-stage" class="clip" data-start="0" data-duration="3.4" data-track-index="0">
+      <div id="hook-far" class="hook-layer"><div id="hook-sun"></div></div>
+      <div id="hook-mid" class="hook-layer">
+        <div id="hook-tri"></div>
+        <div id="hook-city">
+          <div id="hook-b0" class="hook-b hook-pale"></div>
+          <div id="hook-b1" class="hook-b"></div>
+          <div id="hook-b2" class="hook-b hook-light"></div>
+          <div id="hook-b3" class="hook-b"></div>
+          <div id="hook-b4" class="hook-b hook-pale"></div>
+          <div id="hook-b5" class="hook-b hook-light"></div>
+          <div id="hook-b6" class="hook-b"></div>
+        </div>
+        <svg id="hook-lines" width="10" height="10"><path id="hook-lead" pathLength="1" /><circle id="hook-dot" r="7" /></svg>
+        <div id="hook-tag"><span id="hook-tagtext" data-var-text="place">a typewriter shop</span></div>
+      </div>
+      <div id="hook-near" class="hook-layer">
+        <div id="hook-ground"></div>
+        <div id="hook-road"></div>
+        <div id="hook-car"><div id="hook-car-top"></div><div id="hook-car-win"></div><div id="hook-car-body"></div>
+          <div id="hook-w0" class="hook-wheel"></div><div id="hook-w1" class="hook-wheel"></div></div>
+      </div>
+      <div id="hook-words">
+        <div id="hook-kicker" data-var-text="kicker">It all started</div>
+        <div id="hook-headline" data-var-text="headline">with a jam</div>
+      </div>
+      <div id="hook-year"></div>
+      <span id="hook-yearsrc" class="hook-src" data-var-text="year">1873</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const stage = document.getElementById("hook-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const $ = (s) => stage.querySelector(s);
+      const EO = tok("mc-ease-out", "back.out(1.6)");
+      const tl = gsap.timeline({ paused: true });
+      const host = document.querySelector('[data-composition-id="hook"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 3.4;
+      stage.dataset.tall = (parseFloat(host.getAttribute("data-height")) || 1080) > (parseFloat(host.getAttribute("data-width")) || 1920) ? "yes" : "no";
+      const box = (el) => { let x = 0, y = 0, e = el; while (e && e !== stage) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
+
+      // The year, one cell per digit.
+      const year = $("#hook-year");
+      const digits = Array.from(($("#hook-yearsrc").textContent || "").trim()).map((ch) => {
+        const c = document.createElement("span"); c.className = "hook-cell";
+        const s = document.createElement("span"); s.textContent = ch; c.appendChild(s); year.appendChild(c); return s;
+      });
+
+      // Leader line from the tallest spire to the tag.
+      const lead = $("#hook-lead"), dot = $("#hook-dot"), tag = $("#hook-tag");
+      const layout = () => {
+        const city = box($("#hook-city")), b1 = $("#hook-b1");
+        const ax = city.x + b1.offsetLeft + b1.offsetWidth * 0.5, ay = city.y + city.h - b1.offsetHeight + b1.offsetHeight * 0.12;
+        const tw = tag.offsetWidth, th = tag.offsetHeight, W = stage.offsetWidth;
+        const tx = Math.min(W - tw - 40, ax + W * 0.08), ty = ay - th * 2.2;
+        tag.style.transform = "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px)";
+        lead.setAttribute("d", "M" + ax.toFixed(1) + " " + ay.toFixed(1) + " L" + (tx - 24).toFixed(1) + " " + (ty + th / 2).toFixed(1) + " L" + tx.toFixed(1) + " " + (ty + th / 2).toFixed(1));
+        dot.setAttribute("cx", ax.toFixed(1)); dot.setAttribute("cy", ay.toFixed(1));
+      };
+      layout();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+      gsap.set(lead, { strokeDasharray: 1, strokeDashoffset: 1 });
+
+      // Camera: three depths drift at three speeds; the frame is never still.
+      tl.fromTo("#hook-far", { scale: 1 }, { scale: 1.04, duration: DUR, ease: "sine.inOut" }, 0);
+      tl.fromTo("#hook-mid", { scale: 1, xPercent: 0 }, { scale: 1.09, xPercent: -1.5, duration: DUR, ease: "sine.inOut" }, 0);
+      tl.fromTo("#hook-near", { scale: 1, xPercent: 0 }, { scale: 1.13, xPercent: -2.5, duration: DUR, ease: "sine.inOut" }, 0);
+
+      // The headline is there at frame 0 (it is the thumbnail); it settles in.
+      tl.fromTo("#hook-words", { scale: 0.94, transformOrigin: "0% 0%" }, { scale: 1, duration: 0.4, ease: EO }, 0);
+      tl.fromTo("#hook-sun", { scale: 0.3, transformOrigin: "50% 100%" }, { scale: 1, duration: 0.5, ease: EO }, 0.02);
+      tl.fromTo("#hook-tri", { scale: 0, transformOrigin: "50% 100%" }, { scale: 1, duration: 0.35, ease: EO }, 0.3);
+      ["#hook-b0", "#hook-b4", "#hook-b1", "#hook-b6", "#hook-b2", "#hook-b5", "#hook-b3"].forEach((b, i) =>
+        tl.fromTo(b, { scaleY: 0 }, { scaleY: 1, duration: 0.42, ease: EO }, 0.1 + i * 0.09));
+      // The car drives across with a little bounce on its wheels.
+      tl.fromTo("#hook-car", { xPercent: -110 }, { xPercent: 470, duration: DUR * 0.95, ease: "none" }, 0);
+      [0.2, 0.55, 0.9, 1.25, 1.6, 1.95, 2.3, 2.65, 3.0].forEach((t, i) =>
+        tl.fromTo("#hook-car-body, #hook-car-top, #hook-car-win", { y: 0 }, { y: i % 2 ? 2 : -3, duration: 0.17, ease: "sine.inOut", yoyo: true, repeat: 1, immediateRender: false }, t));
+      digits.forEach((s, i) => tl.fromTo(s, { yPercent: 105 }, { yPercent: 0, duration: 0.3, ease: EO }, 0.7 + i * 0.15));
+      tl.fromTo(dot, { scale: 0, transformOrigin: "50% 50%" }, { scale: 1, duration: 0.14, ease: "back.out(3)" }, 1.45);
+      tl.to(lead, { strokeDashoffset: 0, duration: 0.3, ease: "power2.out" }, 1.5);
+      tl.fromTo(tag, { clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.28, ease: "power2.out" }, 1.75);
+      tl.fromTo("#hook-tagtext", { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.16, ease: "power1.out" }, 1.87);
+
+      tl.set({}, {}, DUR);
+      window.__timelines["hook"] = tl;
+    })();
+  </script>
+</template>

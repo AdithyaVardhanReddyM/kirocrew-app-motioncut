@@ -16,6 +16,7 @@ const PATHS: Record<string, React.ReactNode> = {
   send: <path d="M4 12l16-8-6 16-2-7z" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
   chev: <path d="M6 9l6 6 6-6" />,
+  wave: <path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2" />,
   more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
 }
 

@@ -9,7 +9,7 @@ const ABOUT: Record<string, string> = {
   ffmpeg: 'Static FFmpeg and ffprobe for this computer. Checked by SHA-256 before use.',
   browser: 'Chrome or Chromium for rendering. Installs a headless shell if none is found.',
   node: 'Node 22 or newer, which runs the video engine.',
-  voice: 'Using local voices. Connect ElevenLabs in Settings.',
+  voice: 'Narration, music and sound effects. Add your ElevenLabs key in Settings.',
   'local-voices': 'Kokoro voice model, for narration without ElevenLabs.',
   captions: 'Whisper model for word timings on your own audio.',
 }
@@ -42,7 +42,7 @@ function Row({ row, busy, onAction, onSettings }: {
         ) : (
           <>
             {row.size_mb > 0 && <span className="size">{row.size_mb} MB</span>}
-            {row.id === 'voice' && <Button kind="quiet" iconEnd="fwd" onClick={onSettings}>Open Settings</Button>}
+            {row.id === 'voice' && <Button iconEnd="fwd" onClick={onSettings}>Open Settings</Button>}
             {row.actions.map((a) => (
               <Button key={a} disabled={busy}
                 kind={a === 'cancel' ? 'quiet' : !row.optional && (a === 'install' || a === 'retry') ? 'primary' : 'secondary'}
@@ -132,25 +132,40 @@ export function SetupCard({ onSettings }: { onSettings: () => void }) {
   const s = answer.data
   if (s.ready && !open) return <ReadyLine text={s.readyLine} onDetails={() => setOpen(true)} />
 
-  const main = s.rows.filter((r) => !r.optional)
-  const extra = s.rows.filter((r) => r.optional)
+  // Optional rows with nothing to do yet (the backend's "Coming soon") stay hidden
+  // until they gain an action; Voice and music always shows, it links to Settings.
+  const shown = s.rows.filter((r) => !(r.optional && r.id !== 'voice' && r.state !== 'ready' && r.actions.length === 0))
+  const main = shown.filter((r) => !r.optional)
+  const extra = shown.filter((r) => r.optional)
+  const done = main.filter((r) => r.state === 'ready').length
   return (
     <Panel as="section" className="setup" aria-labelledby="mc-setup-title">
       <div className="setup-head">
-        <h2 className="h1" id="mc-setup-title">Set up Motioncut</h2>
-        <span className="grow" />
-        {s.ready
-          ? <Button kind="quiet" onClick={() => setOpen(false)}>Hide</Button>
-          : <span className="muted small">Nothing installs until you click.</span>}
+        <div className="grow">
+          <h2 className="h1" id="mc-setup-title">Set up Motioncut</h2>
+          <p className="muted small">
+            {s.ready ? 'Everything is ready.' : `${done} of ${main.length} ready. Nothing installs until you click.`}
+          </p>
+        </div>
+        <span className="setup-steps" aria-hidden="true">
+          {main.map((r) => <i key={r.id} className={r.state === 'ready' ? 'on' : r.state === 'installing' ? 'run' : ''} />)}
+        </span>
+        {s.ready && <Button kind="quiet" onClick={() => setOpen(false)}>Hide</Button>}
       </div>
       {(error || (answer.demo && !isHarness())) && (
         <div className="setup-note">
           <StatusLine problem={!!error} text={error || 'Sample rows. Setup controls arrive with the engine update.'} />
         </div>
       )}
-      {main.map((r) => <Row key={r.id} row={r} busy={busy} onAction={onAction} onSettings={onSettings} />)}
-      {extra.length > 0 && <div className="setup-sub"><span className="label">Optional</span></div>}
-      {extra.map((r) => <Row key={r.id} row={r} busy={busy} onAction={onAction} onSettings={onSettings} />)}
+      <div className="setup-grid">
+        {main.map((r) => <Row key={r.id} row={r} busy={busy} onAction={onAction} onSettings={onSettings} />)}
+      </div>
+      {extra.length > 0 && (
+        <div className="setup-foot">
+          <span className="label">Optional</span>
+          {extra.map((r) => <Row key={r.id} row={r} busy={busy} onAction={onAction} onSettings={onSettings} />)}
+        </div>
+      )}
     </Panel>
   )
 }

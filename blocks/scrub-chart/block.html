@@ -1,0 +1,215 @@
+<template>
+  <!-- Motioncut block: scrub-chart. A chart that draws in from the left while its big value counts
+       up, then a cursor scrubs along it: a hover line and a dark tooltip pill show the value under
+       it, and in bars mode the bars it passes turn dark. Full frame (the chart bleeds off the
+       bottom edge) or a card; the card can flip in and out on its vertical axis.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "mcb-scrub-chart"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #mcb-scrub-chart-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
+      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      --ground: var(--mc-bg); --ink: var(--mc-text); --pop: var(--mc-text); --sub: color-mix(in srgb, var(--mc-text) 72%, var(--mc-bg));
+      --soft: color-mix(in srgb, var(--mc-text) 16%, transparent); background: var(--ground); color: var(--ink); }
+    #mcb-scrub-chart-stage[data-field=surface] { --ground: var(--mc-surface); --sub: var(--mc-muted); }
+    #mcb-scrub-chart-stage[data-field=accent] { --ground: var(--mc-accent); --ink: var(--mc-on-accent); --pop: var(--mc-on-accent);
+      --sub: color-mix(in srgb, var(--mc-on-accent) 78%, var(--mc-accent)); --soft: color-mix(in srgb, var(--mc-on-accent) 22%, transparent); }
+    #mcb-scrub-chart-stage[data-field=highlight] { --ground: var(--mc-highlight); --ink: var(--mc-on-highlight); --pop: var(--mc-on-highlight);
+      --sub: color-mix(in srgb, var(--mc-on-highlight) 72%, var(--mc-highlight)); }
+    #mcb-scrub-chart-stage[data-field=text] { --ground: var(--mc-text); --ink: var(--mc-surface); --pop: var(--mc-highlight);
+      --sub: color-mix(in srgb, var(--mc-surface) 66%, var(--mc-text)); --soft: color-mix(in srgb, var(--mc-surface) 18%, transparent); }
+    .mcb-scrub-chart-fig { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
+      font-variant-numeric: tabular-nums; line-height: 0.92; white-space: nowrap; }
+    .mcb-scrub-chart-cond { font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
+    .mcb-scrub-chart-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: calc(var(--mc-size-caption) * 0.72px); }
+    .mcb-scrub-chart-src { display: none; }
+    .mcb-scrub-chart-hide { display: none !important; }
+    #mcb-scrub-chart-cam { position: absolute; inset: 0; perspective: 2400px; }
+    #mcb-scrub-chart-box { position: absolute; inset: 0; }
+    #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-box { inset: auto; left: 50%; top: 50%; width: 40%; aspect-ratio: 0.8; border-radius: calc(var(--mc-radius) * 1px);
+      background: color-mix(in srgb, var(--mc-series-4) 38%, var(--mc-surface)); color: var(--mc-text); box-shadow: var(--mc-shadow);
+      font-size: calc(var(--mc-size-body) * 1.1px); --sub: var(--mc-muted); --soft: color-mix(in srgb, var(--mc-text) 22%, transparent); }
+    #mcb-scrub-chart-stage[data-frame=card][data-tall=yes] #mcb-scrub-chart-box { width: 80%; }
+    #mcb-scrub-chart-head { position: absolute; left: calc(var(--mc-margin) * 0.6px); top: calc(var(--mc-margin) * 0.45px); right: calc(var(--mc-margin) * 0.6px); }
+    #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-head { left: 7%; right: 7%; top: 6%; }
+    #mcb-scrub-chart-title { font-size: calc(var(--mc-size-title) * 0.75px); font-weight: 600; line-height: 1.15; }
+    #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-title { font-size: 1.1em; }
+    #mcb-scrub-chart-sub { color: var(--sub); font-size: calc(var(--mc-size-title) * 0.75px); font-weight: 500; line-height: 1.15; }
+    #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-sub { font-size: 1.1em; }
+    #mcb-scrub-chart-value { margin-top: 0.12em; font-size: calc(var(--mc-size-figure) * 0.55px); color: var(--pop); }
+    #mcb-scrub-chart-stage[data-tall=yes] #mcb-scrub-chart-value { font-size: calc(var(--mc-size-figure) * 0.42px); }
+    #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-value { display: none; }
+    #mcb-scrub-chart-btn { position: absolute; right: 0; top: 0; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--mc-surface);
+      display: none; align-items: center; justify-content: center; }
+    #mcb-scrub-chart-btn svg { width: 45%; height: 45%; fill: none; stroke: var(--mc-text); stroke-width: 2.4; stroke-linecap: round; }
+    #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-btn { display: flex; }
+    #mcb-scrub-chart-plot { position: absolute; left: 0; right: 0; bottom: 0; height: 60%; }
+    #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-plot { left: 7%; right: 7%; top: 30%; bottom: 34%; height: auto; }
+    #mcb-scrub-chart-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .mcb-scrub-chart-b { fill: var(--soft); }
+    .mcb-scrub-chart-b.mcb-scrub-chart-on { fill: var(--ink); }
+    #mcb-scrub-chart-stage[data-frame=card] .mcb-scrub-chart-b.mcb-scrub-chart-on { fill: var(--mc-text); }
+    #mcb-scrub-chart-axis { position: absolute; left: calc(var(--mc-margin) * 0.3px); right: calc(var(--mc-margin) * 0.3px); bottom: calc(var(--mc-margin) * 0.22px);
+      display: flex; justify-content: space-between; font-size: calc(var(--mc-size-caption) * 0.75px); font-weight: 550; color: var(--ink); opacity: 0.75; }
+    #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-axis { left: 7%; right: 7%; bottom: 27%; font-size: 0.75em; color: var(--sub); opacity: 1; }
+    #mcb-scrub-chart-stats { position: absolute; right: calc(var(--mc-margin) * 0.6px); top: calc(var(--mc-margin) * 0.5px); display: flex; gap: 1.6em; }
+    #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-stats { left: 7%; right: 7%; top: auto; bottom: 6%; gap: 2.2em; }
+    .mcb-scrub-chart-st small { display: block; color: var(--sub); font-size: 0.75em; }
+    .mcb-scrub-chart-st b { display: block; font-size: 1.7em; margin-top: 0.1em; }
+    #mcb-scrub-chart-hover { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-left: 0.12em solid var(--ink); opacity: 0; }
+    #mcb-scrub-chart-stage[data-frame=card] #mcb-scrub-chart-hover { border-left-color: var(--mc-text); }
+    #mcb-scrub-chart-dot { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; }
+    #mcb-scrub-chart-dot::before { content: ""; position: absolute; left: -0.35em; top: -0.35em; width: 0.7em; height: 0.7em; border-radius: 50%;
+      background: var(--mc-surface); border: 0.18em solid var(--mc-text); box-sizing: border-box; }
+    #mcb-scrub-chart-tip { position: absolute; left: 0; bottom: 0.7em; transform: translateX(-50%); padding: 0.25em 0.7em; border-radius: 999px; white-space: nowrap;
+      background: var(--mc-text); color: var(--mc-surface); font-weight: 650; font-size: calc(var(--mc-size-caption) * 0.75px); font-variant-numeric: tabular-nums; }
+    #mcb-scrub-chart-stage[data-field=text]:not([data-frame=card]) #mcb-scrub-chart-tip { background: var(--mc-surface); color: var(--mc-text); }
+    #mcb-scrub-chart-cur { position: absolute; left: 0.35em; top: 0.4em; width: 1.3em; height: 1.3em; overflow: visible; }
+    #mcb-scrub-chart-cur path { fill: var(--mc-text); stroke: var(--mc-surface); stroke-width: 1.6; stroke-linejoin: round; }
+  </style>
+  <div id="root" data-composition-id="mcb-scrub-chart" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "title", "type": "string", "label": "Title", "default": "Weekly orders", "maxLength": 40}, {"id": "sub", "type": "string", "label": "Second line, muted (optional)", "default": "", "maxLength": 40}, {"id": "data", "type": "string", "label": "Values, comma between (8 to 60)", "default": "120,132,128,141,150,147,163,171,168,180,176,192,205,199,214,226,219,238,251,247,263,280,276,298,312,305,331,349,342,368,384,379,402,421,412", "maxLength": 600}, {"id": "labels", "type": "string", "label": "Axis labels, | between (optional)", "default": "Jan|Mar|May|Jul|Sep|Nov", "maxLength": 80}, {"id": "value", "type": "string", "label": "Big value (optional; counts up while it draws)", "default": "412", "maxLength": 14}, {"id": "stats", "type": "string", "label": "Stats under the chart: Label:Value, | between (up to 2, optional)", "default": "", "maxLength": 80}, {"id": "mode", "type": "string", "label": "Chart: area or bars", "default": "area", "maxLength": 5}, {"id": "frame", "type": "string", "label": "Frame: full or card", "default": "full", "maxLength": 4}, {"id": "pick", "type": "string", "label": "Where the scrub stops, 0 to 1", "default": "0.72", "maxLength": 4}, {"id": "flip", "type": "string", "label": "Card flip: none, in, out or both", "default": "none", "maxLength": 4}, {"id": "field", "type": "string", "label": "Field: bg, surface, accent, highlight or text (dark)", "default": "surface", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera push (0-0.2)", "default": 0.02, "min": 0, "max": 0.2}]'>
+    <div id="mcb-scrub-chart-stage" class="clip" data-start="0" data-duration="3.4" data-track-index="0">
+      <div id="mcb-scrub-chart-cam">
+        <div id="mcb-scrub-chart-box">
+          <div id="mcb-scrub-chart-head"><div id="mcb-scrub-chart-title"></div><div id="mcb-scrub-chart-sub"></div><div id="mcb-scrub-chart-value" class="mcb-scrub-chart-fig"></div>
+            <div id="mcb-scrub-chart-btn"><svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8" /></svg></div></div>
+          <div id="mcb-scrub-chart-stats"></div>
+          <div id="mcb-scrub-chart-plot">
+            <svg id="mcb-scrub-chart-svg" viewBox="0 0 1000 400" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="mcb-scrub-chart-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="var(--mc-series-5)" />
+                  <stop offset="1" stop-color="color-mix(in srgb, var(--mc-series-4) 40%, var(--mc-surface))" />
+                </linearGradient>
+                <clipPath id="mcb-scrub-chart-clip"><rect id="mcb-scrub-chart-reveal" x="0" y="-50" width="0" height="500" /></clipPath>
+              </defs>
+              <g id="mcb-scrub-chart-g" clip-path="url(#mcb-scrub-chart-clip)"></g>
+            </svg>
+            <div id="mcb-scrub-chart-hover"></div>
+            <div id="mcb-scrub-chart-dot"><div id="mcb-scrub-chart-tip"></div><svg id="mcb-scrub-chart-cur" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" /></svg></div>
+          </div>
+          <div id="mcb-scrub-chart-axis"></div>
+        </div>
+      </div>
+      <span id="mcb-scrub-chart-src-title" class="mcb-scrub-chart-src" data-var-text="title">Weekly orders</span>
+      <span id="mcb-scrub-chart-src-sub" class="mcb-scrub-chart-src" data-var-text="sub"></span>
+      <span id="mcb-scrub-chart-src-data" class="mcb-scrub-chart-src" data-var-text="data">120,132,128,141,150,147,163,171,168,180,176,192,205,199,214,226,219,238,251,247,263,280,276,298,312,305,331,349,342,368,384,379,402,421,412</span>
+      <span id="mcb-scrub-chart-src-labels" class="mcb-scrub-chart-src" data-var-text="labels">Jan|Mar|May|Jul|Sep|Nov</span>
+      <span id="mcb-scrub-chart-src-value" class="mcb-scrub-chart-src" data-var-text="value">412</span>
+      <span id="mcb-scrub-chart-src-stats" class="mcb-scrub-chart-src" data-var-text="stats"></span>
+      <span id="mcb-scrub-chart-src-mode" class="mcb-scrub-chart-src" data-var-text="mode">area</span>
+      <span id="mcb-scrub-chart-src-frame" class="mcb-scrub-chart-src" data-var-text="frame">full</span>
+      <span id="mcb-scrub-chart-src-pick" class="mcb-scrub-chart-src" data-var-text="pick">0.72</span>
+      <span id="mcb-scrub-chart-src-flip" class="mcb-scrub-chart-src" data-var-text="flip">none</span>
+      <span id="mcb-scrub-chart-src-field" class="mcb-scrub-chart-src" data-var-text="field">surface</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "mcb-scrub-chart";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const txt = (id) => ((stage.querySelector("#" + P + "-src-" + id) || {}).textContent || "").trim();
+      const list = (id) => txt(id).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.85)));
+      const EO = tok("mc-ease-out", "power4.out");
+      const EI = tok("mc-ease-in", "power3.in");
+      const ST = num("mc-stagger", 0.06);
+      const D = (d) => d * k;
+      const host = document.querySelector('[data-composition-id="' + P + '"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 3.4;
+      const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
+      const tall = H > W;
+      stage.dataset.tall = tall ? "yes" : "no";
+      const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+      stage.dataset.field = pick(txt("field"), ["bg", "surface", "accent", "highlight", "text"], "surface");
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.02)));
+      // Numbers: "$3.63B" -> prefix "$", 3.63 (2 decimals), suffix "B"; counted with the same format.
+      const parseNum = (s) => { const m = String(s).trim().match(/^([^\d.-]*)(-?[\d,]*\.?\d+)(.*)$/); if (!m) return null;
+        const raw = m[2].replace(/,/g, ""); return { pre: m[1], v: parseFloat(raw), dec: (raw.split(".")[1] || "").length, post: m[3], comma: m[2].includes(",") }; };
+      const fmtNum = (n, v) => { const [a, b] = Math.abs(v).toFixed(n.dec).split("."); const i = n.comma ? a.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : a;
+        return n.pre + (v < 0 ? "-" : "") + i + (b ? "." + b : "") + n.post; };
+      const tl = gsap.timeline({ paused: true });
+      // Count a number up in its own format (the text follows the tween, so every seek draws the same frame).
+      const count = (el, str, at, dur, from) => { const n = parseNum(str); if (!n) { el.textContent = str; return; }
+        const o = { v: from == null ? 0 : from }; el.textContent = fmtNum(n, o.v);
+        tl.to(o, { v: n.v, duration: dur, ease: "power3.out", onUpdate: () => { el.textContent = fmtNum(n, o.v); } }, at); };
+      const NS = "http://www.w3.org/2000/svg";
+      const frame = stage.dataset.frame = pick(txt("frame"), ["full", "card"], "full");
+      const mode = pick(txt("mode"), ["area", "bars"], "area");
+      const flip = pick(txt("flip"), ["none", "in", "out", "both"], "none");
+      const box = $("#" + P + "-box"), g = $("#" + P + "-g");
+      $("#" + P + "-title").textContent = txt("title");
+      const sub = $("#" + P + "-sub"); sub.textContent = txt("sub"); if (!txt("sub")) sub.classList.add(P + "-hide");
+      const data = txt("data").split(",").map((s) => parseFloat(s)).filter(Number.isFinite).slice(0, 60);
+      while (data.length < 2) data.push(data[0] || 0);
+      const lo = Math.min(...data), hi = Math.max(...data), span = hi - lo || 1;
+      const n = data.length;
+      // Points in a 1000 x 400 box; the lowest value keeps a little height.
+      const X = (i) => (mode === "bars" ? ((i + 0.5) / n) * 1000 : (i / (n - 1)) * 1000);
+      const Y = (v) => 400 - (0.12 + 0.82 * ((v - lo) / span)) * 400;
+      if (mode === "area") {
+        const pts = data.map((v, i) => X(i).toFixed(1) + " " + Y(v).toFixed(1));
+        const area = document.createElementNS(NS, "path");
+        area.setAttribute("d", "M0 400 L" + pts.join(" L") + " L1000 400 Z"); area.setAttribute("fill", "url(#" + P + "-grad)"); g.appendChild(area);
+        const line = document.createElementNS(NS, "path");
+        line.setAttribute("d", "M" + pts.join(" L")); line.setAttribute("fill", "none"); line.setAttribute("stroke", "var(--mc-series-5)");
+        line.setAttribute("stroke-width", "3"); line.setAttribute("vector-effect", "non-scaling-stroke"); g.appendChild(line);
+      }
+      const bars = mode === "bars" ? data.map((v, i) => {
+        const r = document.createElementNS(NS, "rect"), w = Math.max(2, (1000 / n) * 0.32);
+        r.setAttribute("x", (X(i) - w / 2).toFixed(1)); r.setAttribute("width", w.toFixed(1)); r.setAttribute("y", Y(v).toFixed(1)); r.setAttribute("height", (400 - Y(v)).toFixed(1));
+        r.setAttribute("class", P + "-b"); g.appendChild(r); return r;
+      }) : [];
+      list("labels").slice(0, 8).forEach((l) => { const s = document.createElement("span"); s.textContent = l; $("#" + P + "-axis").appendChild(s); });
+      const stats = list("stats").slice(0, 2).map(pair).map(([l, v]) => {
+        const e = document.createElement("div"); e.className = P + "-st";
+        e.innerHTML = '<small class="' + P + '-label"></small><b class="' + P + '-fig"></b>';
+        e.querySelector("small").textContent = l; $("#" + P + "-stats").appendChild(e); return { b: e.querySelector("b"), v };
+      });
+      if (frame === "card") gsap.set(box, { xPercent: -50, yPercent: -50 });
+
+      // The card flips in, the chart draws while the value counts.
+      const t0 = flip === "in" || flip === "both" ? 0.35 : 0;
+      if (t0) tl.fromTo(box, { rotationY: -90 }, { rotationY: 0, duration: 0.5, ease: "power3.out" }, 0);
+      if (drift > 0) tl.fromTo("#" + P + "-cam", { scale: 1 }, { scale: 1 + drift, duration: DUR, ease: "sine.inOut" }, 0);
+      const draw = Math.min(1.5, DUR * 0.4);
+      tl.fromTo("#" + P + "-head", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: D(0.4), ease: EO }, t0);
+      tl.fromTo("#" + P + "-reveal", { attr: { width: mode === "bars" ? 1000 : 0 } }, { attr: { width: 1000 }, duration: draw, ease: "power2.inOut" }, t0);
+      if (bars.length) tl.fromTo(bars, { scaleY: 0, transformOrigin: "50% 100%" }, { scaleY: 1, duration: 0.5, ease: EO, stagger: draw / n * 0.6 }, t0);
+      const vEl = $("#" + P + "-value"), vN = parseNum(txt("value"));
+      if (frame === "full" && txt("value")) count(vEl, txt("value"), t0, draw, vN ? vN.v * Math.max(0, data[0]) / Math.max(1e-9, data[n - 1]) : 0);
+      stats.forEach((s, i) => count(s.b, s.v, t0 + 0.2 + i * 0.1, draw));
+      tl.fromTo("#" + P + "-axis", { opacity: 0 }, { opacity: frame === "card" ? 1 : 0.75, duration: 0.4 }, t0 + 0.2);
+
+      // The scrub: hover line, dot, tooltip and cursor glide from a start point to the pick.
+      const pk = Math.max(0, Math.min(1, parseFloat(txt("pick")) || 0.72));
+      const a = Math.round((mode === "bars" ? 0.18 : 0.9) * (n - 1)), b = Math.round(pk * (n - 1));
+      const ts = t0 + draw + 0.1, sd = Math.max(0.5, Math.min(1.3, DUR - ts - 0.6));
+      const ez = gsap.parseEase("power2.inOut");
+      const at = (frac) => { let lo2 = 0, hi2 = 1; for (let j = 0; j < 24; j++) { const m = (lo2 + hi2) / 2; if (ez(m) < frac) lo2 = m; else hi2 = m; } return ts + hi2 * sd; };
+      const pos = (i) => ({ left: (X(i) / 10).toFixed(2) + "%", top: (Y(data[i]) / 4).toFixed(2) + "%" });
+      const tip = $("#" + P + "-tip"), dot = $("#" + P + "-dot"), hov = $("#" + P + "-hover");
+      const show = (i) => (vN ? fmtNum({ ...vN, dec: (String(data[i]).split(".")[1] || "").length }, data[i]) : String(data[i]));
+      gsap.set(dot, pos(a)); gsap.set(hov, { left: pos(a).left });
+      tip.textContent = show(a);
+      tl.fromTo([dot, hov], { opacity: 0 }, { opacity: 1, duration: 0.2 }, ts - 0.15);
+      const step = a <= b ? 1 : -1;
+      for (let i = a; i !== b + step; i += step) {
+        const f = a === b ? 1 : Math.abs(i - a) / Math.abs(b - a), t = i === a ? ts : at(f);
+        if (i !== a) { tl.set(dot, pos(i), t); tl.set(hov, { left: pos(i).left }, t); }
+        tl.set(tip, { textContent: show(i) }, t);
+        if (bars.length) tl.set(bars[i], { attr: { class: P + "-b " + P + "-on" } }, t);
+      }
+
+      if (flip === "out" || flip === "both") tl.to(box, { rotationY: 90, duration: 0.45, ease: "power2.in" }, DUR - 0.45);
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

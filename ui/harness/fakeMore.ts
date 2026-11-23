@@ -1,12 +1,12 @@
 /**
  * Settings, Learn a style and Video tab routes, answered from memory for the
  * local harness. Shapes follow specs 04, 06 and 07 design.md. The draft's
- * sample is the Kinetic Type starter (served by vite.harness.config.ts) and its
+ * sample is the Paper Trail starter (served by vite.harness.config.ts) and its
  * reference stills are frames of that style's sample video (harness/stills).
  */
 
 import type { DraftView, StyleTokens, VoiceSettings } from '../src/model/types'
-import kinetic from '../../styles/kinetic-type/tokens.json'
+import paperTrail from '../../styles/paper-trail/tokens.json'
 import { fakeEditorRoute } from './fakeEditor'
 
 const q = new URLSearchParams(location.search)
@@ -24,13 +24,13 @@ const FONTS = [
   { family: 'Urbanist', file: 'Urbanist/Urbanist.woff2', weights: '100 900' },
 ]
 
-let tokens: StyleTokens = { ...(kinetic as StyleTokens), id: 'learned-style', name: 'Learned style', source: 'custom', measured: ['palette.bg', 'palette.text', 'palette.accent', 'motion.shot_len', 'motion.ease_out', 'motion.energy'] }
+let tokens: StyleTokens = { ...(paperTrail as StyleTokens), id: 'learned-style', name: 'Learned style', source: 'custom', measured: ['palette.bg', 'palette.text', 'palette.accent', 'motion.shot_len', 'motion.ease_out', 'motion.energy'] }
 let changed = 1
 const measuring = q.get('measure') === 'running'
 
 function view(id: string): DraftView {
   return {
-    draft: { id, title: 'Launch teaser look', chat: null, from: 'kinetic-type', reference: 'teaser.mp4', saved: null, hasVideo: true },
+    draft: { id, title: 'Launch teaser look', chat: null, from: 'paper-trail', reference: 'teaser.mp4', saved: null, hasVideo: true },
     tokens,
     analysis: measuring ? null : {
       size: [1920, 1080], fps: 30, duration: 31.4, shots: 18,

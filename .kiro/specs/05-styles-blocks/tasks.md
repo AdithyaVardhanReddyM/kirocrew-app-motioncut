@@ -29,11 +29,11 @@ Part A (tasks 1 to 4) needs only the scaffold. Part B (tasks 5 to 7) needs `01-e
     - _Requirements: 5.1, 5.2_
 
 - [x] 4. Presets (one sub-task each: tokens, `style.md`, starter, fonts). Owner, 2026-11-23: ship 4 built-ins now, the other 8 later
-  - [x] 4.1 Desk Notes, Product Walkthrough (Paper Collage: later)
+  - [x] 4.1 Moodboard (replaced Desk Notes), Product Walkthrough (Paper Collage: later)
     - _Requirements: 2.1, 2.2_
   - [ ] 4.2 later: Flat Science, Ledger, Clay World
     - _Requirements: 2.1, 2.2_
-  - [x] 4.3 Kinetic Type (Whiteboard, Newsroom: later)
+  - [x] 4.3 Paper Trail, replacing Kinetic Type (Whiteboard, Newsroom: later)
     - _Requirements: 2.1, 2.2_
   - [x] 4.4 Data Story (Film Archive, Neon Terminal: later)
     - _Requirements: 2.1, 2.2_

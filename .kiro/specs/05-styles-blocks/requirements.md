@@ -23,7 +23,7 @@ Build phase 5 of `docs/PLAN.md`: the 12 built-in styles with samples, the style 
 
 ### 2. Built-in presets
 
-1. The app SHALL ship 12 presets, made from scratch: Paper Collage, Desk Notes, Product Walkthrough, Flat Science, Ledger, Clay World, Kinetic Type, Whiteboard, Newsroom, Data Story, Film Archive, Neon Terminal.
+1. The app SHALL ship 11 presets, made from scratch: Paper Trail, Desk Notes, Product Walkthrough, Flat Science, Ledger, Clay World, Whiteboard, Newsroom, Data Story, Film Archive, Neon Terminal. (Owner, 2026-11-23: Paper Trail replaces Paper Collage and Kinetic Type. Owner, 2026-11-23: Moodboard replaces Desk Notes.)
 2. Each preset SHALL have its own starter project (part A), then a 5-second looping sample and a thumbnail (part B).
 3. Samples SHALL be committed at 720p, about 600 KB each, and replaced rarely; or rendered on first run. No Git LFS. **(open question in the plan; the owner decides before part B)**
 4. Presets SHALL use bundled OFL fonts only, credited in `NOTICE`.

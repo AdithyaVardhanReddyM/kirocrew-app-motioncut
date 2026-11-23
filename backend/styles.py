@@ -68,9 +68,12 @@ def list_styles(app_root: Path) -> list[dict[str, Any]]:
 def read(app_root: Path, style_id: str) -> dict[str, Any]:
     path = folder(app_root, style_id)
     md = path / "style.md"
+    book = path / "playbook.md"
     return {
         "id": style_id,
         "styleMd": md.read_text(encoding="utf-8") if md.is_file() else "",
+        # How to tell a story in this style (story shape, signature moves, pace); optional.
+        "playbook": book.read_text(encoding="utf-8") if book.is_file() else "",
         "tokens": tokens(app_root, style_id),
         "starterScenes": sorted(p.stem for p in (path / "starter" / "compositions").glob("*.html")),
     }

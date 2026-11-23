@@ -1,0 +1,151 @@
+<template>
+  <!-- Motioncut block: kpi-cards. A dashboard collage: two to four widget cards in different fills
+       (ink, white, highlight, tinted) slide up and overlap on the field. Each has a small label, a
+       value that ticks up, a change pill and a mini chart: a line that draws, bars that grow or a
+       ring that sweeps. Cards drift at slightly different speeds.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "dash"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #dash-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
+      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      --ground: var(--mc-bg); --ink: var(--mc-text); --pop: var(--mc-text); --sub: color-mix(in srgb, var(--mc-text) 72%, var(--mc-bg));
+      --soft: color-mix(in srgb, var(--mc-text) 16%, transparent); background: var(--ground); color: var(--ink); }
+    #dash-stage[data-field=surface] { --ground: var(--mc-surface); --sub: var(--mc-muted); }
+    #dash-stage[data-field=accent] { --ground: var(--mc-accent); --ink: var(--mc-on-accent); --pop: var(--mc-on-accent);
+      --sub: color-mix(in srgb, var(--mc-on-accent) 78%, var(--mc-accent)); --soft: color-mix(in srgb, var(--mc-on-accent) 22%, transparent); }
+    #dash-stage[data-field=highlight] { --ground: var(--mc-highlight); --ink: var(--mc-on-highlight); --pop: var(--mc-on-highlight);
+      --sub: color-mix(in srgb, var(--mc-on-highlight) 72%, var(--mc-highlight)); }
+    #dash-stage[data-field=text] { --ground: var(--mc-text); --ink: var(--mc-surface); --pop: var(--mc-highlight);
+      --sub: color-mix(in srgb, var(--mc-surface) 66%, var(--mc-text)); --soft: color-mix(in srgb, var(--mc-surface) 18%, transparent); }
+    .dash-fig { font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
+      font-variant-numeric: tabular-nums; line-height: 0.92; white-space: nowrap; }
+    .dash-cond { font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
+    .dash-label { font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; font-size: calc(var(--mc-size-caption) * 0.72px); }
+    .dash-src { display: none; }
+    .dash-hide { display: none !important; }
+    #dash-cam { position: absolute; inset: 0; }
+    .dash-card { position: absolute; padding: 1em 1.2em 1.1em; border-radius: calc(var(--mc-radius) * 1px); box-shadow: var(--mc-shadow);
+      font-size: calc(var(--mc-size-body) * 1.3px); --c-bg: var(--mc-surface); --c-ink: var(--mc-text); --c-sub: var(--mc-muted); --c-mark: var(--mc-accent);
+      --c-pill: var(--mc-highlight); --c-pillink: var(--mc-on-highlight); --c-track: var(--mc-line); background: var(--c-bg); color: var(--c-ink); }
+    #dash-stage[data-tall=yes] .dash-card { font-size: calc(var(--mc-size-body) * 1.15px); }
+    .dash-card.dash-ink { --c-bg: var(--mc-text); --c-ink: var(--mc-surface); --c-sub: color-mix(in srgb, var(--mc-surface) 66%, var(--mc-text));
+      --c-mark: var(--mc-highlight); --c-track: color-mix(in srgb, var(--mc-surface) 18%, var(--mc-text)); }
+    .dash-card.dash-hi { --c-bg: var(--mc-highlight); --c-ink: var(--mc-on-highlight); --c-sub: color-mix(in srgb, var(--mc-on-highlight) 70%, var(--mc-highlight));
+      --c-mark: var(--mc-on-highlight); --c-pill: var(--mc-on-highlight); --c-pillink: var(--mc-highlight); --c-track: color-mix(in srgb, var(--mc-on-highlight) 18%, var(--mc-highlight)); }
+    .dash-card.dash-tint { --c-bg: color-mix(in srgb, var(--mc-bg) 45%, var(--mc-surface)); --c-pill: var(--mc-text); --c-pillink: var(--mc-surface);
+      --c-track: color-mix(in srgb, var(--mc-text) 14%, transparent); }
+    .dash-top { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; }
+    .dash-lab { display: flex; align-items: center; gap: 0.45em; color: var(--c-sub); font-size: 0.72em; }
+    .dash-lab::before { content: ""; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--c-mark); }
+    .dash-pill { padding: 0.22em 0.6em; border-radius: 999px; background: var(--c-pill); color: var(--c-pillink); font-weight: 700; font-size: 0.72em; white-space: nowrap; }
+    .dash-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.8em; margin-top: 0.45em; }
+    .dash-val { font-size: 3em; }
+    .dash-chart { flex: none; width: 38%; height: 2.6em; overflow: visible; }
+    .dash-chart .dash-ln { fill: none; stroke: var(--c-mark); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .dash-chart .dash-bar { fill: var(--c-track); }
+    .dash-chart .dash-bar.dash-last { fill: var(--c-mark); }
+    .dash-chart .dash-trk { fill: none; stroke: var(--c-track); stroke-width: 9; }
+    .dash-chart .dash-arc { fill: none; stroke: var(--c-mark); stroke-width: 9; stroke-linecap: round; }
+  </style>
+  <div id="root" data-composition-id="dash" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "cards", "type": "string", "label": "Cards: Label:Value:Change:chart (line, bars, ring or none), | between (2 to 4)", "default": "Repeat orders:4,812:+71%:line|Avg basket:$38:+9%:bars|Reviews:1,204:+33%:ring", "maxLength": 300}, {"id": "field", "type": "string", "label": "Field: bg, surface, accent, highlight or text (dark)", "default": "bg", "maxLength": 9}, {"id": "drift", "type": "number", "label": "Camera push (0-0.2)", "default": 0.03, "min": 0, "max": 0.2}]'>
+    <div id="dash-stage" class="clip" data-start="0" data-duration="3" data-track-index="0">
+      <div id="dash-cam"></div>
+      <span id="dash-src-cards" class="dash-src" data-var-text="cards">Repeat orders:4,812:+71%:line|Avg basket:$38:+9%:bars|Reviews:1,204:+33%:ring</span>
+      <span id="dash-src-field" class="dash-src" data-var-text="field">bg</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "dash";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const txt = (id) => ((stage.querySelector("#" + P + "-src-" + id) || {}).textContent || "").trim();
+      const list = (id) => txt(id).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.85)));
+      const EO = tok("mc-ease-out", "power4.out");
+      const EI = tok("mc-ease-in", "power3.in");
+      const ST = num("mc-stagger", 0.06);
+      const D = (d) => d * k;
+      const host = document.querySelector('[data-composition-id="' + P + '"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 3;
+      const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
+      const tall = H > W;
+      stage.dataset.tall = tall ? "yes" : "no";
+      const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+      stage.dataset.field = pick(txt("field"), ["bg", "surface", "accent", "highlight", "text"], "bg");
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.03)));
+      // Numbers: "$3.63B" -> prefix "$", 3.63 (2 decimals), suffix "B"; counted with the same format.
+      const parseNum = (s) => { const m = String(s).trim().match(/^([^\d.-]*)(-?[\d,]*\.?\d+)(.*)$/); if (!m) return null;
+        const raw = m[2].replace(/,/g, ""); return { pre: m[1], v: parseFloat(raw), dec: (raw.split(".")[1] || "").length, post: m[3], comma: m[2].includes(",") }; };
+      const fmtNum = (n, v) => { const [a, b] = Math.abs(v).toFixed(n.dec).split("."); const i = n.comma ? a.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : a;
+        return n.pre + (v < 0 ? "-" : "") + i + (b ? "." + b : "") + n.post; };
+      const tl = gsap.timeline({ paused: true });
+      // Count a number up in its own format (the text follows the tween, so every seek draws the same frame).
+      const count = (el, str, at, dur, from) => { const n = parseNum(str); if (!n) { el.textContent = str; return; }
+        const o = { v: from == null ? 0 : from }; el.textContent = fmtNum(n, o.v);
+        tl.to(o, { v: n.v, duration: dur, ease: "power3.out", onUpdate: () => { el.textContent = fmtNum(n, o.v); } }, at); };
+      const NS = "http://www.w3.org/2000/svg", cam = $("#" + P + "-cam");
+      const cards = list("cards").slice(0, 4).map((c) => c.split(":").map((s) => s.trim()));
+      const nC = Math.max(2, cards.length);
+      const SL = tall
+        ? [[8, 9, 78], [16, 32, 78], [6, 55, 78], [14, 77, 78]]
+        : nC === 2 ? [[8, 16, 44], [48, 44, 44]]
+        : nC === 3 ? [[5, 10, 44], [52, 6, 43], [26, 54, 44]]
+        : [[4, 8, 42], [52, 5, 40], [14, 52, 40], [58, 50, 38]];
+      let fills = ["ink", "", "hi", "tint"];
+      if (stage.dataset.field === "highlight") fills = ["ink", "", "tint", ""];
+      if (stage.dataset.field === "text") fills = ["", "hi", "tint", ""];
+      const items = cards.map(([label, value, change, chart], i) => {
+        const el = document.createElement("div"); el.className = P + "-card" + (fills[i] ? " " + P + "-" + fills[i] : "");
+        const [x, y, w] = SL[i]; el.style.left = x + "%"; el.style.top = y + "%"; el.style.width = w + "%";
+        el.innerHTML = '<div class="' + P + '-top"><span class="' + P + '-lab ' + P + '-label"></span><span class="' + P + '-pill"></span></div>' +
+          '<div class="' + P + '-row"><span class="' + P + '-val ' + P + '-fig"></span></div>';
+        el.querySelector("." + P + "-lab").textContent = label || "";
+        const pill = el.querySelector("." + P + "-pill"); pill.textContent = change || ""; if (!change) pill.classList.add(P + "-hide");
+        const kind = pick((chart || "").toLowerCase(), ["line", "bars", "ring", "none"], ["line", "bars", "ring"][i % 3]);
+        let svgEl = null;
+        if (kind !== "none") {
+          svgEl = document.createElementNS(NS, "svg"); svgEl.setAttribute("class", P + "-chart"); svgEl.setAttribute("viewBox", kind === "ring" ? "0 0 100 100" : "0 0 200 100");
+          if (kind === "ring") svgEl.setAttribute("preserveAspectRatio", "xMaxYMax meet"); else svgEl.setAttribute("preserveAspectRatio", "none");
+          if (kind === "line") {
+            const ys = [70, 62, 66, 48, 54, 36, 40, 22, 14];
+            const p = document.createElementNS(NS, "path"); p.setAttribute("class", P + "-ln");
+            p.setAttribute("d", "M" + ys.map((v, j) => (j * 25).toFixed(0) + " " + v).join(" L")); p.setAttribute("pathLength", "1"); svgEl.appendChild(p);
+          } else if (kind === "bars") {
+            [38, 52, 44, 66, 58, 84].forEach((h, j, arr) => { const r = document.createElementNS(NS, "rect"); r.setAttribute("x", 8 + j * 32); r.setAttribute("width", 20);
+              r.setAttribute("y", 100 - h); r.setAttribute("height", h); r.setAttribute("rx", 4); r.setAttribute("class", P + "-bar" + (j === arr.length - 1 ? " " + P + "-last" : "")); svgEl.appendChild(r); });
+          } else {
+            const pc = parseNum(value || ""), pct = pc && /%/.test(value) ? pc.v : (parseNum(change || "") || { v: 70 }).v;
+            const t = document.createElementNS(NS, "circle"); t.setAttribute("class", P + "-trk"); t.setAttribute("cx", 50); t.setAttribute("cy", 50); t.setAttribute("r", 40); svgEl.appendChild(t);
+            const arc = document.createElementNS(NS, "circle"); arc.setAttribute("class", P + "-arc"); arc.setAttribute("cx", 50); arc.setAttribute("cy", 50); arc.setAttribute("r", 40);
+            arc.setAttribute("pathLength", "100"); arc.setAttribute("transform", "rotate(-90 50 50)"); arc.dataset.pct = String(Math.max(4, Math.min(100, Math.abs(pct)))); svgEl.appendChild(arc);
+          }
+          el.querySelector("." + P + "-row").appendChild(svgEl);
+        }
+        cam.appendChild(el);
+        return { el, value, pill, kind, svgEl };
+      });
+
+      if (drift > 0) tl.fromTo(cam, { scale: 1 }, { scale: 1 + drift, duration: DUR, ease: "sine.inOut" }, 0);
+      items.forEach(({ el, value, pill, kind, svgEl }, i) => {
+        const t = 0.05 + i * 0.16, n = parseNum(value || "");
+        tl.fromTo(el, { y: H * 0.08, opacity: 0, scale: 0.94, rotation: i % 2 ? 2.5 : -2.5 }, { y: 0, opacity: 1, scale: 1, rotation: 0, duration: D(0.6), ease: EO }, t);
+        tl.fromTo(el, { yPercent: 0 }, { yPercent: (i % 2 ? -1 : 1) * 4, duration: DUR, ease: "sine.inOut" }, 0);
+        count(el.querySelector("." + P + "-val"), value || "", t + 0.1, Math.min(1.3, DUR * 0.5), n ? n.v * 0.7 : 0);
+        if (!pill.classList.contains(P + "-hide")) tl.fromTo(pill, { scale: 0.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.4, ease: "back.out(2.4)" }, t + 0.45);
+        if (kind === "line") tl.fromTo(svgEl.firstChild, { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.9, ease: "power2.out" }, t + 0.25);
+        if (kind === "bars") tl.fromTo(svgEl.childNodes, { scaleY: 0, transformOrigin: "50% 100%" }, { scaleY: 1, duration: 0.5, ease: EO, stagger: 0.06 }, t + 0.2);
+        if (kind === "ring") { const arc = svgEl.lastChild; tl.fromTo(arc, { strokeDasharray: "0 100" }, { strokeDasharray: arc.dataset.pct + " 100", duration: 1, ease: "power2.out" }, t + 0.25); }
+      });
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

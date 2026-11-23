@@ -31,8 +31,8 @@ describe('guard rails', () => {
   })
 
   it('shows only the four built-in styles, then learned ones', () => {
-    const list = ['ledger', 'kinetic-type', 'data-story', 'desk-notes', 'product-walkthrough'].map((id) => ({ id, name: id, builtIn: true }))
+    const list = ['ledger', 'paper-trail', 'data-story', 'moodboard', 'product-walkthrough'].map((id) => ({ id, name: id, builtIn: true }))
     const shown = shownStyles([...list, { id: 'calm-lab', name: 'Calm Lab', builtIn: false }]).map((s) => s.id)
-    expect(shown).toEqual(['desk-notes', 'product-walkthrough', 'data-story', 'kinetic-type', 'calm-lab'])
+    expect(shown).toEqual(['moodboard', 'product-walkthrough', 'data-story', 'paper-trail', 'calm-lab'])
   })
 })

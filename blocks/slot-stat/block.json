@@ -1,0 +1,37 @@
+{
+  "name": "slot-stat",
+  "use": "Huge condensed numbers that roll in letter by letter, each in its own slot, with a small label; several stats roll from one to the next.",
+  "prefix": "mcb-slot-stat",
+  "duration": 4.2,
+  "params": [
+    {
+      "id": "stats",
+      "type": "string",
+      "label": "Stats: Value:Label, | between (up to 4)",
+      "default": "1.3K:Views|37%:Click rate|74%:Watched to the end",
+      "maxLength": 160
+    },
+    {
+      "id": "size",
+      "type": "string",
+      "label": "Size: figure (huge) or display",
+      "default": "figure",
+      "maxLength": 7
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Field: bg, surface, accent, highlight or text (dark)",
+      "default": "text",
+      "maxLength": 9
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera push (0-0.2)",
+      "default": 0.03,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

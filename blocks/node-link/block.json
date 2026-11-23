@@ -1,0 +1,65 @@
+{
+  "name": "node-link",
+  "use": "A simple flow diagram: two or three circle nodes with name tags, dashed links with dots travelling along them and amount tags, an elbow tag above, then a frame draws round it and a title lands",
+  "prefix": "mcb-node-link",
+  "duration": 5,
+  "params": [
+    {
+      "id": "names",
+      "type": "string",
+      "label": "Node names, split by | (2 or 3)",
+      "default": "The trader|The bank",
+      "maxLength": 120
+    },
+    {
+      "id": "images",
+      "type": "string",
+      "label": "Node picture URLs, split by | (empty: initials)",
+      "default": "",
+      "maxLength": 2000
+    },
+    {
+      "id": "flows",
+      "type": "string",
+      "label": "Tags on the links, split by | (two on one link, or one per link)",
+      "default": "25 billion baht|$1 billion",
+      "maxLength": 120
+    },
+    {
+      "id": "tag",
+      "type": "string",
+      "label": "Tag on the elbow line above (optional)",
+      "default": "6 months",
+      "maxLength": 30
+    },
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Title that lands above the frame (optional)",
+      "default": "Fixed rate 25:1",
+      "maxLength": 50
+    },
+    {
+      "id": "footer",
+      "type": "string",
+      "label": "Small label bottom left (optional)",
+      "default": "Simplified explanation",
+      "maxLength": 40
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Ground: bg (the canvas), surface (white), text (night) or accent",
+      "default": "bg",
+      "maxLength": 7
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera drift (0-0.2)",
+      "default": 0.04,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

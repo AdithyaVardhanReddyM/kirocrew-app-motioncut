@@ -1,0 +1,65 @@
+{
+  "name": "cursor-zoom",
+  "use": "An app window or laptop tilts in, the cursor clicks a button, the camera dives in to the click and a toast confirms it.",
+  "prefix": "mcb-cursor-zoom",
+  "duration": 3.6,
+  "params": [
+    {
+      "id": "title",
+      "type": "string",
+      "label": "Screen title",
+      "default": "Book a desk",
+      "maxLength": 30
+    },
+    {
+      "id": "items",
+      "type": "string",
+      "label": "Rows: Label:Detail, | between (up to 4)",
+      "default": "Marketing:4 desks left|Sales:3 desks left|Design:2 desks left|Engineering:6 desks left",
+      "maxLength": 200
+    },
+    {
+      "id": "pick",
+      "type": "string",
+      "label": "Row number to select (1-4)",
+      "default": "2",
+      "maxLength": 1
+    },
+    {
+      "id": "button",
+      "type": "string",
+      "label": "Button the cursor clicks",
+      "default": "Book desk 14",
+      "maxLength": 20
+    },
+    {
+      "id": "toast",
+      "type": "string",
+      "label": "Toast after the click (optional)",
+      "default": "Desk 14 is yours",
+      "maxLength": 30
+    },
+    {
+      "id": "frame",
+      "type": "string",
+      "label": "Frame: window or laptop",
+      "default": "laptop",
+      "maxLength": 6
+    },
+    {
+      "id": "field",
+      "type": "string",
+      "label": "Ground: glow, bg, accent or night",
+      "default": "glow",
+      "maxLength": 6
+    },
+    {
+      "id": "drift",
+      "type": "number",
+      "label": "Camera push (0-0.2)",
+      "default": 0.04,
+      "min": 0,
+      "max": 0.2
+    }
+  ]
+}

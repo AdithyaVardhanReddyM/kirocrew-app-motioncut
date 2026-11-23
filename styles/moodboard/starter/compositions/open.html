@@ -1,0 +1,203 @@
+<template>
+  <!-- Motioncut block: tile-scatter. A short line builds word by word in the middle of the canvas
+       while picture tiles land around it a few at a time, at three depths, and drift apart slowly;
+       at the end they fly out past the frame edges. layout "ring" sets the tiles in a ring round a
+       centre circle whose picture swaps, with the line under it.
+       Pictures are the user's (images, center); without them each tile is an abstract art card
+       made from the series colours. Reads the style only through --mc-* variables.
+       Every id and class starts with "open"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #open-stage { position: absolute; inset: 0; overflow: hidden; background: var(--mc-bg); color: var(--mc-text);
+      font-family: var(--mc-font-body); font-weight: var(--mc-weight-body); }
+    #open-stage[data-field=surface] { background: var(--mc-surface); }
+    #open-stage[data-field=text] { background: var(--mc-text); color: var(--mc-bg); }
+    #open-stage[data-field=accent] { background: var(--mc-accent); color: var(--mc-on-accent); }
+    #open-cam, #open-tiles { position: absolute; inset: 0; }
+    .open-tile { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: calc(var(--mc-radius) * 1px);
+      background: var(--mc-surface); box-shadow: var(--mc-shadow); }
+    .open-tile img, .open-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+    #open-center { position: absolute; left: 0; top: 0; border-radius: 50%; overflow: hidden; background: var(--mc-surface);
+      box-shadow: var(--mc-shadow); display: none; }
+    #open-stage[data-layout=ring] #open-center { display: block; }
+    .open-layer { position: absolute; inset: 0; }
+    #open-line { position: absolute; left: 0; top: 0; z-index: 3; text-align: center; line-height: 1.16;
+      font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); text-transform: var(--mc-case);
+      letter-spacing: calc(var(--mc-tracking) * 1em); font-size: calc(var(--mc-size-title) * 1px); }
+    .open-w { display: inline-block; white-space: pre; }
+    .open-src { display: none; }
+  </style>
+  <div id="root" data-composition-id="open" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "line", "type": "string", "label": "Line in the middle (built word by word)", "default": "Taste is a fingerprint.", "maxLength": 80}, {"id": "quiet", "type": "string", "label": "Words that stay grey, split by |", "default": "", "maxLength": 120}, {"id": "images", "type": "string", "label": "Picture URLs the user gave, split by | (empty: abstract art tiles)", "default": "", "maxLength": 4000}, {"id": "count", "type": "number", "label": "Tiles (4-16)", "default": 12, "min": 4, "max": 16}, {"id": "layout", "type": "string", "label": "Layout: scatter or ring", "default": "scatter", "maxLength": 7}, {"id": "center", "type": "string", "label": "Ring only: picture URLs for the centre circle, split by | (they swap)", "default": "", "maxLength": 2000}, {"id": "out", "type": "string", "label": "Tiles fly out at the end: yes or no", "default": "yes", "maxLength": 3}, {"id": "field", "type": "string", "label": "Ground: bg (the canvas), surface (white), text (night) or accent", "default": "bg", "maxLength": 7}, {"id": "drift", "type": "number", "label": "Camera drift (0-0.2)", "default": 0.05, "min": 0, "max": 0.2}]'>
+    <div id="open-stage" class="clip" data-start="0" data-duration="3.6" data-track-index="0">
+      <div id="open-cam">
+        <div id="open-tiles"></div>
+        <div id="open-center"></div>
+        <div id="open-line"></div>
+      </div>
+      <span id="open-src-line" class="open-src" data-var-text="line">Taste is a fingerprint.</span>
+      <span id="open-src-quiet" class="open-src" data-var-text="quiet"></span>
+      <span id="open-src-images" class="open-src" data-var-text="images"></span>
+      <span id="open-src-layout" class="open-src" data-var-text="layout">scatter</span>
+      <span id="open-src-center" class="open-src" data-var-text="center"></span>
+      <span id="open-src-out" class="open-src" data-var-text="out">yes</span>
+      <span id="open-src-field" class="open-src" data-var-text="field">bg</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "open";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const txt = (id) => ((stage.querySelector("#" + P + "-src-" + id) || {}).textContent || "").trim();
+      const list = (id) => txt(id).split("|").map((s) => s.trim()).filter(Boolean);
+      const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.55)));
+      const EO = tok("mc-ease-out", "expo.out");
+      const EI = tok("mc-ease-in", "power2.in");
+      const ST = num("mc-stagger", 0.08);
+      const D = (d) => d * k;
+      const host = document.querySelector('[data-composition-id="' + P + '"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 3.6;
+      const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
+      const tall = H > W, base = Math.min(W, H);
+      stage.dataset.field = pick(txt("field"), ["bg", "surface", "text", "accent"], "bg");
+      const LAYOUT = pick(txt("layout"), ["scatter", "ring"], "scatter");
+      stage.dataset.layout = LAYOUT;
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0.05)));
+      const N = Math.round(Math.max(4, Math.min(16, num("count", 12))));
+      const OUT = txt("out") !== "no";
+      const WPM = num("mc-wpm", 150);
+      const cam = $("#" + P + "-cam"), tilesL = $("#" + P + "-tiles"), centre = $("#" + P + "-center"), line = $("#" + P + "-line");
+      const tl = gsap.timeline({ paused: true });
+
+      // Deterministic noise and the abstract art cards drawn from the series colours.
+      const rnd = (i) => { const s = Math.sin(i * 78.233 + 12.9898) * 43758.5453; return s - Math.floor(s); };
+      const S = (i) => "var(--mc-series-" + ((((i % 6) + 6) % 6) + 1) + ")";
+      const mix = (c, p, w) => "color-mix(in srgb, " + c + " " + p + "%, " + (w || "white") + ")";
+      const art = (i) => {
+        const a = S(i), b = S(i * 2 + 3), r = rnd(i + 7), ang = Math.round(110 + r * 120), kind = i % 4;
+        if (kind === 0) return "radial-gradient(circle at " + (28 + r * 44).toFixed(1) + "% 36%, " + mix(b, 40) + " 0 16%, transparent 16.6%), linear-gradient(" + ang + "deg, " + mix(a, 80, "black") + ", " + mix(a, 45) + ")";
+        if (kind === 1) return "radial-gradient(150% 70% at " + (20 + r * 60).toFixed(1) + "% 112%, " + mix(b, 85, "black") + " 0 50%, transparent 50.6%), radial-gradient(130% 60% at " + (80 - r * 50).toFixed(1) + "% 122%, " + mix(a, 70, "black") + " 0 56%, transparent 56.6%), linear-gradient(180deg, " + mix(b, 22) + ", " + mix(a, 30) + ")";
+        if (kind === 2) return "radial-gradient(ellipse 30% 7% at 50% 79%, rgba(0, 0, 0, 0.16), transparent 70%), radial-gradient(circle at 46% 42%, " + mix(a, 70) + " 0 8%, transparent 26%), radial-gradient(circle at 50% 50%, " + a + " 0 25%, transparent 25.6%), linear-gradient(180deg, " + mix(a, 8) + ", " + mix(a, 16) + ")";
+        return "linear-gradient(" + ang + "deg, " + mix(a, 78, "black") + " 0 50%, " + mix(b, 62) + " 50% 100%)";
+      };
+      const picture = (parent, url, i) => {
+        if (url) { const im = document.createElement("img"); im.src = url; im.alt = ""; parent.appendChild(im); return im; }
+        const d = document.createElement("div"); d.className = P + "-art"; d.style.background = art(i); parent.appendChild(d); return d;
+      };
+      const imgs = list("images");
+
+      // The line: every word placed from the start (layout never moves), grey copy under an ink copy.
+      const quiet = list("quiet").map((w) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
+      line.style.width = (tall ? 82 : LAYOUT === "ring" ? 40 : 44) + "%";
+      // Grey is the ink at part opacity, so it works on any ground.
+      const words = txt("line").split(/\s+/).filter(Boolean).map((w, i, all) => {
+        const s = document.createElement("span"); s.className = P + "-w";
+        s.textContent = w + (i < all.length - 1 ? " " : "");
+        line.appendChild(s);
+        return { s, quiet: quiet.includes(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")) };
+      });
+      const lw = line.offsetWidth, lh = line.offsetHeight;
+      const ringR = base * 0.11;
+      const lineY = LAYOUT === "ring" ? H / 2 + ringR + base * 0.05 + lh / 2 : H / 2;
+      gsap.set(line, { x: (W - lw) / 2, y: lineY - lh / 2 });
+
+      // Tile slots. Scatter: golden-angle spiral on an ellipse, pushed clear of the line and of
+      // each other. Ring: evenly round an ellipse, slight tilts.
+      const tiles = [];
+      const ASPECT = [1, 0.8, 1.32, 1.12, 0.74];
+      for (let i = 0; i < N; i++) {
+        const depth = [1, 0.72, 0.5][i % 3];
+        const size = base * (LAYOUT === "ring" ? 0.15 + rnd(i + 11) * 0.04 : (0.12 + rnd(i + 11) * 0.09) * (0.72 + depth * 0.4));
+        const a = ASPECT[i % ASPECT.length];
+        const w = a >= 1 ? size * a : size, h = a >= 1 ? size : size / a;
+        let ang, x, y;
+        if (LAYOUT === "ring") {
+          ang = (i / N) * Math.PI * 2 - Math.PI / 2;
+          const rx = W * (tall ? 0.36 : 0.33), ry = H * (tall ? 0.27 : 0.36);
+          x = W / 2 + Math.cos(ang) * rx; y = H / 2 + Math.sin(ang) * ry;
+        } else {
+          ang = i * 2.39996 + 0.5;
+          const ring = 0.55 + rnd(i + 3) * 0.45;
+          x = W / 2 + Math.cos(ang) * W * 0.46 * ring; y = H / 2 + Math.sin(ang) * H * 0.44 * ring;
+        }
+        tiles.push({ i, x, y, w, h, depth, ang, rot: LAYOUT === "ring" ? (rnd(i + 21) - 0.5) * 14 : 0 });
+      }
+      if (LAYOUT === "scatter") {
+        const pad = base * 0.035;
+        const keep = { x0: (W - lw) / 2 - pad, x1: (W + lw) / 2 + pad, y0: H / 2 - lh / 2 - pad * 1.6, y1: H / 2 + lh / 2 + pad * 1.6 };
+        const clear = (t) => {
+          for (let n = 0; n < 60; n++) {
+            const hit = t.x + t.w / 2 > keep.x0 && t.x - t.w / 2 < keep.x1 && t.y + t.h / 2 > keep.y0 && t.y - t.h / 2 < keep.y1;
+            if (!hit) return;
+            const dx = t.x - W / 2, dy = t.y - H / 2, l = Math.hypot(dx, dy) || 1;
+            t.x += (dx / l) * base * 0.02; t.y += (dy / l) * base * 0.02;
+          }
+        };
+        for (let it = 0; it < 40; it++) {
+          for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) {
+            const A = tiles[a], B = tiles[b];
+            const ox = (A.w + B.w) / 2 + pad * 0.6 - Math.abs(A.x - B.x), oy = (A.h + B.h) / 2 + pad * 0.6 - Math.abs(A.y - B.y);
+            if (ox > 0 && oy > 0) {
+              if (ox < oy) { const s = (A.x < B.x ? -1 : 1) * ox / 2; A.x += s; B.x -= s; }
+              else { const s = (A.y < B.y ? -1 : 1) * oy / 2; A.y += s; B.y -= s; }
+            }
+          }
+          tiles.forEach(clear);
+        }
+      }
+
+      // Build the tiles. Order of arrival: nearest first, a few at a time.
+      tiles.forEach((t) => {
+        const el = document.createElement("div"); el.className = P + "-tile";
+        el.style.width = t.w.toFixed(1) + "px"; el.style.height = t.h.toFixed(1) + "px"; el.style.zIndex = String(Math.round(t.depth * 10));
+        picture(el, imgs.length ? imgs[t.i % imgs.length] : "", t.i);
+        tilesL.appendChild(el); t.el = el;
+        gsap.set(el, { x: t.x - t.w / 2, y: t.y - t.h / 2, rotation: t.rot, transformOrigin: "50% 50%" });
+      });
+      if (LAYOUT === "ring") {
+        const c = list("center"), n = Math.max(1, c.length || 3), d = ringR * 2;
+        centre.style.width = d + "px"; centre.style.height = d + "px";
+        gsap.set(centre, { x: W / 2 - ringR, y: H / 2 - ringR });
+        const layers = [];
+        for (let j = 0; j < n; j++) { const L = document.createElement("div"); L.className = P + "-layer"; picture(L, c[j] || "", 40 + j * 5); centre.appendChild(L); layers.push(L); }
+        tl.fromTo(centre, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: D(0.5), ease: EO }, 0.05);
+        layers.forEach((L, j) => { if (j) { tl.set(L, { opacity: 0 }, 0); tl.set(L, { opacity: 1 }, 0.55 + j * Math.max(0.45, (DUR - 1.4) / n)); } });
+      }
+      const order = tiles.slice().sort((a, b) => b.depth - a.depth || a.i - b.i);
+      order.forEach((t, n) => {
+        // The first wave is already landing at frame 0, so the opening frame is never empty.
+        const first = n < 3, at = first ? 0 : 0.05 + Math.floor(n / 3) * Math.max(0.12, ST * 1.6) + (n % 3) * 0.04;
+        tl.fromTo(t.el, first ? { opacity: 0.85, scale: 0.9, filter: "blur(3px)" } : { opacity: 0, scale: 0.62, filter: "blur(10px)" },
+          { opacity: 1, scale: 1, filter: "blur(0px)", duration: D(0.55), ease: EO }, at);
+        // Parallax: nearer tiles drift further from the centre.
+        const dx = (t.x - W / 2) * 0.07 * t.depth, dy = (t.y - H / 2) * 0.07 * t.depth;
+        const outAt = OUT ? DUR - 0.62 : DUR;
+        tl.to(t.el, { x: "+=" + dx.toFixed(1), y: "+=" + dy.toFixed(1), rotation: t.rot + (rnd(t.i + 31) - 0.5) * 4, duration: Math.max(0.3, outAt - at), ease: "sine.inOut" }, at);
+        if (OUT) {
+          const far = 1.35 + t.depth * 0.5;
+          tl.to(t.el, { x: "+=" + ((t.x - W / 2) * far).toFixed(1), y: "+=" + ((t.y - H / 2) * far).toFixed(1), duration: 0.55, ease: EI }, outAt + (1 - t.depth) * 0.06);
+        }
+      });
+      if (LAYOUT === "ring") tl.to(tilesL, { rotation: 6, transformOrigin: (W / 2) + "px " + (H / 2) + "px", duration: DUR, ease: "sine.inOut" }, 0);
+
+      // Words land one per spoken word: grey first, ink a beat later.
+      const per = Math.max(0.22, Math.min(0.45, 60 / WPM));
+      words.forEach((w, i) => {
+        const at = i ? 0.15 + i * per : 0;
+        tl.fromTo(w.s, i ? { opacity: 0, y: 14, filter: "blur(10px)" } : { opacity: 0.3, y: 4, filter: "blur(3px)" }, { opacity: 0.4, y: 0, filter: "blur(0px)", duration: D(0.4), ease: EO }, at);
+        tl.to(w.s, { opacity: w.quiet ? 0.52 : 1, duration: 0.25, ease: "none" }, at + 0.2);
+      });
+      if (OUT) tl.to(line, { opacity: 0, filter: "blur(8px)", duration: 0.35, ease: EI }, DUR - 0.4);
+      if (OUT && LAYOUT === "ring") tl.to(centre, { scale: 0, opacity: 0, duration: 0.4, ease: EI }, DUR - 0.45);
+      if (drift > 0) tl.fromTo(cam, { scale: 1 }, { scale: 1 + drift, duration: DUR, ease: "sine.inOut", transformOrigin: "50% 50%" }, 0);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>

@@ -55,6 +55,7 @@
         fade: [{ opacity: 0 }, { opacity: 1 }],
         scale: [{ opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1 }],
         wipe: [{ clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)" }],
+        blur: [{ opacity: 0, y: 24, filter: "blur(16px)" }, { opacity: 1, y: 0, filter: "blur(0px)" }],
       };
       const D = (d) => d * k;
       const enter = (tl, t, at, dur, mode) => {

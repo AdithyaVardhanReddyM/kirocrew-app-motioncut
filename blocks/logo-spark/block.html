@@ -1,0 +1,178 @@
+<template>
+  <!-- Motioncut block: logo-spark. The logo reveal: on a night ground a spark sweeps a glowing
+       ring, the ring becomes the app icon, a white flash turns the ground light, the product
+       name types beside the icon, then the tagline, two buttons and the link land.
+       With end=night it stays on the night ground. Use it once as the reveal, once as the end card.
+       Reads the style only through --mc-* variables set by the project's index.html.
+       Every id and class starts with "mcb-logo-spark"; block_add renames that prefix. -->
+  <style>
+    #root { position: absolute; inset: 0; }
+    #mcb-logo-spark-stage { position: absolute; inset: 0; overflow: hidden; font-family: var(--mc-font-body); font-weight: var(--mc-weight-body);
+      font-size: calc(var(--mc-size-body) * 1px); -webkit-font-smoothing: antialiased;
+      --ink: var(--mc-text); --pay: var(--mc-accent); --sub: var(--mc-muted); --base: var(--mc-bg);
+      --b1: color-mix(in srgb, var(--mc-accent) 58%, transparent); --b2: color-mix(in srgb, var(--mc-highlight) 90%, transparent);
+      --glass: color-mix(in srgb, var(--mc-surface) 80%, transparent); --edge: color-mix(in srgb, var(--mc-surface) 94%, transparent);
+      --card: var(--mc-surface); --cardink: var(--mc-text); background: var(--base); color: var(--ink); }
+    #mcb-logo-spark-stage[data-field=bg] { --b1: transparent; --b2: transparent; }
+    #mcb-logo-spark-stage[data-field=accent] { --ink: var(--mc-on-accent); --pay: var(--mc-highlight); --sub: color-mix(in srgb, var(--mc-on-accent) 72%, transparent);
+      --base: var(--mc-accent); --b1: color-mix(in srgb, var(--mc-on-accent) 30%, transparent); --b2: color-mix(in srgb, var(--mc-highlight) 40%, transparent);
+      --glass: color-mix(in srgb, var(--mc-on-accent) 16%, transparent); --edge: color-mix(in srgb, var(--mc-on-accent) 36%, transparent); }
+    #mcb-logo-spark-stage[data-field=night] { --ink: var(--mc-bg); --pay: color-mix(in srgb, var(--mc-accent) 45%, white); --sub: color-mix(in srgb, var(--mc-bg) 62%, transparent);
+      --base: color-mix(in srgb, var(--mc-accent) 14%, black); --b1: color-mix(in srgb, var(--mc-accent) 72%, transparent); --b2: color-mix(in srgb, var(--mc-accent) 26%, transparent);
+      --glass: color-mix(in srgb, white 9%, transparent); --edge: color-mix(in srgb, white 20%, transparent); }
+    .mcb-logo-spark-glow { position: absolute; inset: -12%; pointer-events: none;
+      background: radial-gradient(44% 48% at 50% 106%, var(--b1), transparent 74%),
+        radial-gradient(32% 40% at 92% 2%, var(--b2), transparent 72%), radial-gradient(28% 36% at 4% 24%, var(--b2), transparent 72%); }
+    .mcb-logo-spark-rays { position: absolute; left: 18%; right: 18%; bottom: 8%; height: 44%; filter: blur(9px); opacity: 0.7;
+      background: repeating-linear-gradient(90deg, transparent 0 2.6%, var(--b1) 2.6% 3.6%);
+      -webkit-mask-image: radial-gradient(50% 85% at 50% 100%, black, transparent); mask-image: radial-gradient(50% 85% at 50% 100%, black, transparent); }
+    .mcb-logo-spark-glass { background: var(--glass); border: calc(var(--mc-stroke) * 1px) solid var(--edge); border-radius: calc(var(--mc-radius) * 1px);
+      box-shadow: var(--mc-shadow); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
+    .mcb-logo-spark-tile { display: inline-flex; align-items: center; justify-content: center; border-radius: 28%; color: var(--mc-on-accent);
+      background: linear-gradient(160deg, color-mix(in srgb, var(--mc-accent) 62%, white), var(--mc-accent) 70%);
+      box-shadow: 0 10px 30px color-mix(in srgb, var(--mc-accent) 40%, transparent), inset 0 2px 0 color-mix(in srgb, white 45%, transparent); }
+    .mcb-logo-spark-tile svg { width: 56%; height: 56%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .mcb-logo-spark-face { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--mc-on-accent); font-weight: 700;
+      border: 0.08em solid var(--mc-surface); box-shadow: 0 4px 14px color-mix(in srgb, var(--mc-text) 18%, transparent); }
+    .mcb-logo-spark-src { display: none; }
+    .mcb-logo-spark-hide { display: none !important; }
+    #mcb-logo-spark-night { position: absolute; inset: 0; background: radial-gradient(40% 50% at 50% 50%, color-mix(in srgb, var(--mc-accent) 34%, transparent), transparent 70%),
+      radial-gradient(ellipse at 50% 120%, color-mix(in srgb, var(--mc-accent) 30%, transparent), transparent 60%), color-mix(in srgb, var(--mc-accent) 12%, black); }
+    #mcb-logo-spark-dust { position: absolute; inset: 0; opacity: 0.5;
+      background-image: radial-gradient(circle, color-mix(in srgb, white 70%, transparent) 0.06em, transparent 0.08em),
+        radial-gradient(circle, color-mix(in srgb, white 45%, transparent) 0.05em, transparent 0.07em);
+      background-size: 7.3em 6.1em, 4.1em 5.3em; background-position: 0 0, 2em 3em; }
+    #mcb-logo-spark-cam { position: absolute; inset: 0; }
+    #mcb-logo-spark-lock { position: absolute; left: 50%; top: 50%; display: flex; align-items: center; gap: 0.32em; white-space: nowrap;
+      font-family: var(--mc-font-display); font-weight: var(--mc-weight-display); letter-spacing: calc(var(--mc-tracking) * 1em);
+      font-size: calc(var(--mc-size-display) * 0.9px); line-height: 1; color: var(--ink); }
+    #mcb-logo-spark-stage[data-tall=yes] #mcb-logo-spark-lock { font-size: calc(var(--mc-size-display) * 0.7px); }
+    #mcb-logo-spark-icon { width: 1.25em; height: 1.25em; font-size: 1em; }
+    #mcb-logo-spark-mark { color: var(--mc-on-accent); font-size: 0.62em; letter-spacing: -0.04em; }
+    #mcb-logo-spark-name { display: flex; align-items: center; }
+    #mcb-logo-spark-caret { display: inline-block; width: 0.06em; height: 0.9em; margin-left: 0.04em; background: var(--mc-accent); }
+    #mcb-logo-spark-more { position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; align-items: center; gap: 0.7em; margin-top: calc(var(--mc-size-display) * 0.72px);
+      font-size: calc(var(--mc-size-title) * 0.72px); white-space: nowrap; }
+    #mcb-logo-spark-tagline { font-weight: 550; color: var(--sub); }
+    #mcb-logo-spark-tagline em { font-style: normal; color: var(--pay); }
+    #mcb-logo-spark-btns { display: flex; gap: 0.5em; font-size: 0.72em; }
+    .mcb-logo-spark-btn { padding: 0.55em 1.2em; border-radius: 999px; font-weight: 650; }
+    .mcb-logo-spark-btn.mcb-logo-spark-primary { background: var(--mc-accent); color: var(--mc-on-accent); box-shadow: 0 0.6em 1.4em color-mix(in srgb, var(--mc-accent) 35%, transparent); }
+    .mcb-logo-spark-btn.mcb-logo-spark-glass { color: var(--ink); }
+    #mcb-logo-spark-link { font-size: 0.66em; color: var(--sub); }
+    #mcb-logo-spark-fx { position: absolute; left: 50%; top: 50%; width: 0; height: 0; font-size: calc(var(--mc-size-display) * 0.9px); }
+    #mcb-logo-spark-stage[data-tall=yes] #mcb-logo-spark-fx { font-size: calc(var(--mc-size-display) * 0.7px); }
+    #mcb-logo-spark-ringsvg { position: absolute; left: -0.95em; top: -0.95em; width: 1.9em; height: 1.9em; overflow: visible;
+      filter: drop-shadow(0 0 0.12em var(--mc-accent)) drop-shadow(0 0 0.35em var(--mc-accent)); }
+    #mcb-logo-spark-ringsvg circle { fill: none; stroke: color-mix(in srgb, var(--mc-accent) 35%, white); stroke-width: 5; stroke-linecap: round; }
+    #mcb-logo-spark-orbit { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+    #mcb-logo-spark-spark { position: absolute; left: -0.3em; top: -1.17em; width: 0.6em; height: 0.6em; overflow: visible;
+      filter: drop-shadow(0 0 0.1em white) drop-shadow(0 0 0.3em var(--mc-accent)); }
+    #mcb-logo-spark-spark path { fill: white; }
+    #mcb-logo-spark-flash { position: absolute; inset: 0; background: var(--mc-surface); opacity: 0; pointer-events: none; }
+  </style>
+  <div id="root" data-composition-id="mcb-logo-spark" data-width="1920" data-height="1080"
+    data-composition-variables='[{"id": "brand", "type": "string", "label": "Product name", "default": "Your product", "maxLength": 24}, {"id": "mark", "type": "string", "label": "One or two letters for the app icon", "default": "Y", "maxLength": 2}, {"id": "tagline", "type": "string", "label": "Tagline (optional)", "default": "Bring your team together", "maxLength": 60}, {"id": "buttons", "type": "string", "label": "Buttons, | between (up to 2, optional)", "default": "Start free|Book a demo", "maxLength": 50}, {"id": "link", "type": "string", "label": "Link (optional)", "default": "example.com", "maxLength": 40}, {"id": "end", "type": "string", "label": "End on light (flash) or night", "default": "light", "maxLength": 5}]'>
+    <div id="mcb-logo-spark-stage" class="clip" data-start="0" data-duration="4.2" data-track-index="0">
+      <div id="mcb-logo-spark-glow" class="mcb-logo-spark-glow"><div class="mcb-logo-spark-rays"></div></div>
+      <div id="mcb-logo-spark-night"><div id="mcb-logo-spark-dust"></div></div>
+      <div id="mcb-logo-spark-cam">
+        <div id="mcb-logo-spark-fx">
+          <svg id="mcb-logo-spark-ringsvg" viewBox="0 0 100 100"><circle id="mcb-logo-spark-ring" cx="50" cy="50" r="46" pathLength="1" transform="rotate(-90 50 50)" /></svg>
+          <div id="mcb-logo-spark-orbit"><svg id="mcb-logo-spark-spark" viewBox="0 0 24 24"><path d="M12 0c1 7 5 11 12 12c-7 1-11 5-12 12c-1-7-5-11-12-12c7-1 11-5 12-12z" /></svg></div>
+        </div>
+        <div id="mcb-logo-spark-lock"><span id="mcb-logo-spark-icon" class="mcb-logo-spark-tile"><span id="mcb-logo-spark-mark"></span></span><span id="mcb-logo-spark-name"></span></div>
+        <div id="mcb-logo-spark-more"><div id="mcb-logo-spark-tagline"></div><div id="mcb-logo-spark-btns"></div><div id="mcb-logo-spark-link"></div></div>
+      </div>
+      <div id="mcb-logo-spark-flash"></div>
+      <span id="mcb-logo-spark-src-brand" class="mcb-logo-spark-src" data-var-text="brand">Your product</span>
+      <span id="mcb-logo-spark-src-mark" class="mcb-logo-spark-src" data-var-text="mark">Y</span>
+      <span id="mcb-logo-spark-src-tagline" class="mcb-logo-spark-src" data-var-text="tagline">Bring your team together</span>
+      <span id="mcb-logo-spark-src-buttons" class="mcb-logo-spark-src" data-var-text="buttons">Start free|Book a demo</span>
+      <span id="mcb-logo-spark-src-link" class="mcb-logo-spark-src" data-var-text="link">example.com</span>
+      <span id="mcb-logo-spark-src-end" class="mcb-logo-spark-src" data-var-text="end">light</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const P = "mcb-logo-spark";
+      const stage = document.getElementById(P + "-stage");
+      const css = getComputedStyle(stage);
+      const tok = (n, d) => css.getPropertyValue("--" + n).trim() || d;
+      const num = (n, d) => { const v = parseFloat(tok(n, "")); return Number.isFinite(v) ? v : d; };
+      const $ = (s) => stage.querySelector(s);
+      const txt = (id) => ((stage.querySelector("#" + P + "-src-" + id) || {}).textContent || "").trim();
+      const list = (id) => txt(id).split("|").map((s) => s.trim()).filter(Boolean);
+      const pair = (s) => { const i = s.indexOf(":"); return i < 0 ? [s, ""] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; };
+      const k = 1.5 - Math.min(1, Math.max(0, num("mc-energy", 0.7)));
+      const EO = tok("mc-ease-out", "expo.out");
+      const ST = num("mc-stagger", 0.07);
+      const D = (d) => d * k;
+      const host = document.querySelector('[data-composition-id="' + P + '"]');
+      const DUR = parseFloat(host.getAttribute("data-duration")) || 4.2;
+      const W = parseFloat(host.getAttribute("data-width")) || 1920, H = parseFloat(host.getAttribute("data-height")) || 1080;
+      stage.dataset.tall = H > W ? "yes" : "no";
+      const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+      stage.dataset.field = pick(txt("field"), ["glow", "bg", "accent", "night"], "glow");
+      const drift = Math.max(0, Math.min(0.2, num("drift", 0)));
+      const BLUR = (y) => ({ opacity: 0, y: y == null ? 24 : y, filter: "blur(16px)" });
+      const SHARP = { opacity: 1, y: 0, filter: "blur(0px)" };
+      const box = (el) => { let x = 0, y = 0, e = el; while (e && e !== stage) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
+      const ICONS = { chat: "M4 4h16v12H8l-4 4z", user: "M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21c0-4 4-6 8-6s8 2 8 6", chart: "M4 20V10M10 20V4M16 20v-8M2 20h20",
+        clock: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 6v6l4 2", bolt: "M13 2 4 14h7l-1 8 9-12h-7z", lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+        globe: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20", star: "M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z",
+        check: "M4 12l5 5L20 6", spark: "M12 2v6M12 16v6M2 12h6M16 12h6M5 5l4 4M15 15l4 4M19 5l-4 4M9 15l-4 4", search: "M10.5 3a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15M16 16l5 5",
+        file: "M6 2h8l5 5v15H6zM14 2v5h5", calendar: "M4 5h16v16H4zM4 10h16M9 3v4M15 3v4", mail: "M3 5h18v14H3zM3 6l9 7 9-7", code: "M8 6l-6 6 6 6M16 6l6 6-6 6", heart: "M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3a4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z" };
+      const svg = (name) => '<svg viewBox="0 0 24 24"><path d="' + (ICONS[name] || ICONS.spark) + '"/></svg>';
+      const faceBg = (i) => { const s = "var(--mc-series-" + [1, 3, 5, 2][i % 4] + ")"; return "linear-gradient(150deg, color-mix(in srgb, " + s + " 82%, black), color-mix(in srgb, " + s + " 58%, black))"; };
+      const tl = gsap.timeline({ paused: true });
+      const light = txt("end") !== "night";
+      stage.dataset.field = light ? "glow" : "night";
+      const cam = $("#" + P + "-cam"), lock = $("#" + P + "-lock"), icon = $("#" + P + "-icon"), nameEl = $("#" + P + "-name");
+      $("#" + P + "-mark").textContent = (txt("mark") || txt("brand").slice(0, 1)).slice(0, 2);
+      const chars = Array.from(txt("brand")).map((ch) => { const s = document.createElement("span"); s.textContent = ch; s.style.whiteSpace = "pre"; nameEl.appendChild(s); return s; });
+      const caret = document.createElement("span"); caret.id = P + "-caret"; nameEl.appendChild(caret);
+      // The tagline's last two words take the accent, like the headlines.
+      const tg = txt("tagline").split(/\s+/).filter(Boolean), tagEl = $("#" + P + "-tagline");
+      if (tg.length) { const cut = Math.max(1, tg.length - 1); tagEl.textContent = tg.slice(0, cut).join(" ") + " "; const em = document.createElement("em"); em.textContent = tg.slice(cut).join(" "); tagEl.appendChild(em); }
+      else tagEl.classList.add(P + "-hide");
+      const btns = list("buttons").slice(0, 2).map((b, i) => { const e = document.createElement("span"); e.className = P + "-btn " + (i ? P + "-glass" : P + "-primary"); e.textContent = b; $("#" + P + "-btns").appendChild(e); return e; });
+      const link = $("#" + P + "-link"); link.textContent = txt("link"); if (!txt("link")) link.classList.add(P + "-hide");
+      gsap.set([lock, "#" + P + "-more"], { xPercent: -50 });
+      gsap.set(lock, { yPercent: -50 });
+      gsap.set(chars, { display: "none" });
+      gsap.set(caret, { opacity: 0 });
+      gsap.set("#" + P + "-ring", { strokeDasharray: 1, strokeDashoffset: 1 });
+      if (!light) gsap.set("#" + P + "-night", { opacity: 1 });
+
+      // Night: a spark flares, sweeps the ring once around, and the ring becomes the icon.
+      tl.fromTo("#" + P + "-spark", { scale: 0, rotation: -90 }, { scale: 1, rotation: 0, duration: 0.2, ease: "back.out(2)" }, 0);
+      tl.fromTo("#" + P + "-orbit", { rotation: 0 }, { rotation: 360, duration: 0.75, ease: "power2.inOut" }, 0.15);
+      tl.to("#" + P + "-ring", { strokeDashoffset: 0, duration: 0.75, ease: "power2.inOut" }, 0.15);
+      tl.to("#" + P + "-spark", { scale: 1.8, opacity: 0, duration: 0.25, ease: "power2.in" }, 0.85);
+      tl.to("#" + P + "-ringsvg", { scale: 0.72, opacity: 0, duration: 0.3, ease: "power2.in" }, 0.95);
+      tl.fromTo(icon, { scale: 0.4, opacity: 0, filter: "blur(10px)" }, { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.5, ease: "back.out(1.8)" }, 1.0);
+      tl.fromTo("#" + P + "-dust", { scale: 1 }, { scale: 1.12, duration: DUR, ease: "sine.inOut" }, 0);
+      // The flash: the ground turns light.
+      let t = 1.5;
+      if (light) {
+        tl.fromTo("#" + P + "-flash", { opacity: 0 }, { opacity: 1, duration: 0.1, ease: "power1.in" }, 1.4);
+        tl.set("#" + P + "-night", { opacity: 0 }, 1.5);
+        tl.to("#" + P + "-flash", { opacity: 0, duration: 0.35, ease: "power2.out" }, 1.5);
+        t = 1.62;
+      }
+      tl.fromTo("#" + P + "-glow", { scale: 1 }, { scale: 1.08, duration: DUR, ease: "sine.inOut" }, 0);
+      // The name types beside the icon (the row stays centred, so the icon slides left as it grows).
+      chars.forEach((s, i) => { tl.set(s, { display: "inline" }, t); t += 0.045 * (1 + 0.3 * Math.sin(i * 2.1)); });
+      for (let b = t, on = false; b < t + 0.9; b += 0.3, on = !on) tl.set(caret, { opacity: on ? 1 : 0 }, b);
+      tl.set(caret, { opacity: 0 }, t + 0.9);
+      if (tg.length) tl.fromTo(tagEl, BLUR(20), { ...SHARP, duration: D(0.5), ease: EO }, t + 0.1);
+      btns.forEach((b, i) => tl.fromTo(b, { scale: 0.7, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.4, ease: "back.out(2)" }, t + 0.25 + i * 0.08));
+      if (txt("link")) tl.fromTo(link, { opacity: 0 }, { opacity: 1, duration: 0.3 }, t + 0.4);
+      tl.fromTo(cam, { scale: 1.04 }, { scale: 1, duration: DUR, ease: "sine.out" }, 0);
+
+      tl.set({}, {}, DUR);
+      window.__timelines[P] = tl;
+    })();
+  </script>
+</template>
