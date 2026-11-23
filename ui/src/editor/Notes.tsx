@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import type { Note } from '../model/types'
+import { useEffect, useRef, useState } from 'react'
+import type { Note, Ratio } from '../model/types'
 import { Button, Panel } from '../parts'
 import { stamp } from '../pages/format'
+import { openNotes, thumbBox } from './layout'
 import type { Draft } from './Preview'
 
 /**
@@ -10,9 +11,12 @@ import type { Draft } from './Preview'
  * every open note to the project's chat; the agent closes each with
  * `note_done`, and its reply shows under the note.
  */
-export function Notes({ notes, draft, stillUrl, onSave, onCancel, onJump, onRemove, onSend }: {
+export function Notes({ notes, draft, ratio, saving, stillUrl, onSave, onCancel, onJump, onRemove, onSend }: {
   notes: Note[]
   draft: Draft | null
+  ratio: Ratio
+  /** A note is being saved: Enter and Save wait, so it is saved once. */
+  saving: boolean
   stillUrl: (rel: string) => string
   onSave: (text: string) => void
   onCancel: () => void
@@ -20,7 +24,8 @@ export function Notes({ notes, draft, stillUrl, onSave, onCancel, onJump, onRemo
   onRemove: (n: Note) => void
   onSend: () => void
 }) {
-  const open = notes.filter((n) => n.status === 'open').sort((a, b) => a.time - b.time)
+  const open = openNotes(notes)
+  const box = thumbBox(ratio, 54)
   const done = notes.filter((n) => n.status === 'done')
   const unsent = open.filter((n) => !n.sentAt).length
   const [showDone, setShowDone] = useState(false)
@@ -32,17 +37,17 @@ export function Notes({ notes, draft, stillUrl, onSave, onCancel, onJump, onRemo
         <span className="grow" />
         <Button kind="primary" icon="send" disabled={!open.length} onClick={onSend}>Send to agent</Button>
       </div>
-      {draft && <DraftRow draft={draft} onSave={onSave} onCancel={onCancel} />}
+      {draft && <DraftRow draft={draft} saving={saving} onSave={onSave} onCancel={onCancel} />}
       {!open.length && !draft && <p className="status-line">Use Comment or Draw on the preview to leave a note.</p>}
       {open.map((n, i) => (
         <div key={n.id} className="note">
           <span className="num" aria-hidden="true">{i + 1}</span>
           <button type="button" className="note-body" onClick={() => onJump(n)} aria-label={`Jump to ${stamp(n.time)}: ${n.text}`}>
             <div className="w">{n.text}</div>
-            <div className="at">{stamp(n.time)}{n.circle ? ' · circled' : ''}{n.sentAt ? ' · sent' : ''}</div>
+            <div className="at">{stamp(n.time)}{n.stroke ? ' · drawn' : n.circle ? ' · circled' : ''}{n.target ? ` · on ${n.target}` : ''}{n.sentAt ? ' · sent' : ''}</div>
           </button>
           <div className="note-side">
-            <div className="thumb" aria-hidden="true">
+            <div className="thumb" aria-hidden="true" style={{ ...box, aspectRatio: 'auto' }}>
               {n.still ? <img src={stillUrl(n.still)} alt="" loading="lazy" /> : <span className="faint micro">{n.stillJob ? 'Still…' : ''}</span>}
             </div>
             <Button kind="quiet" icon="x" aria-label={`Remove note ${i + 1}`} onClick={() => onRemove(n)} />
@@ -71,22 +76,31 @@ export function Notes({ notes, draft, stillUrl, onSave, onCancel, onJump, onRemo
   )
 }
 
-function DraftRow({ draft, onSave, onCancel }: { draft: Draft; onSave: (text: string) => void; onCancel: () => void }) {
+function DraftRow({ draft, saving, onSave, onCancel }: {
+  draft: Draft
+  saving: boolean
+  onSave: (text: string) => void
+  onCancel: () => void
+}) {
   const [text, setText] = useState('')
+  const field = useRef<HTMLInputElement>(null)
+  // Focus without scrolling the page down to the tray: the pin was just placed on the preview.
+  useEffect(() => field.current?.focus({ preventScroll: true }), [])
+  const save = () => { if (text.trim() && !saving) onSave(text.trim()) }
   return (
     <div className="note draft">
       <span className="num" aria-hidden="true">+</span>
       <div>
-        <input className="field" autoFocus placeholder="What should change here?" aria-label="New note" value={text}
+        <input ref={field} className="field" placeholder="What should change here?" aria-label="New note" value={text}
           maxLength={2000} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') onCancel()
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing && text.trim()) onSave(text.trim())
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) save()
           }} />
-        <div className="at">{stamp(draft.time)}{draft.circle ? ' · circled' : ''} · Enter saves, Esc drops</div>
+        <div className="at">{stamp(draft.time)}{draft.stroke ? ' · drawn' : draft.circle ? ' · circled' : ''}{draft.target ? ` · on ${draft.target}` : ''} · Enter saves, Esc drops</div>
       </div>
       <div className="note-side">
-        <Button kind="quiet" disabled={!text.trim()} onClick={() => onSave(text.trim())}>Save</Button>
+        <Button kind="quiet" disabled={!text.trim() || saving} onClick={save}>{saving ? 'Saving' : 'Save'}</Button>
       </div>
     </div>
   )

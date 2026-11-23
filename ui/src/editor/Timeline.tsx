@@ -1,7 +1,7 @@
-import { useMemo, useState, type PointerEvent as RPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import type { Timeline as TL, TlRow } from '../model/types'
 import { Button, Panel } from '../parts'
-import { lanes as laneList, localTime, round } from './layout'
+import { lanes as laneList, localTime, moveDelta, round } from './layout'
 
 export type Edit =
   | { op: 'move'; ref: string; time: number }
@@ -37,15 +37,33 @@ export function Timeline({ tl, problem, length, time, sceneSrc, selected, busy, 
   const rows = lanes.flatMap((l) => l.rows)
   const row = rows.find((r) => r.ref === selected) ?? null
   const [drag, setDrag] = useState<{ ref: string; mode: 'move' | 'trim'; dx: number } | null>(null)
+  const [zoom, setZoom] = useState(1)
   const ticks = useMemo(() => {
-    const step = L <= 20 ? 2 : L <= 60 ? 5 : L <= 180 ? 15 : 30
+    const span = L / zoom
+    const step = span <= 4 ? 0.5 : span <= 10 ? 1 : span <= 20 ? 2 : span <= 60 ? 5 : span <= 180 ? 15 : 30
     return Array.from({ length: Math.floor(L / step) + 1 }, (_, i) => i * step)
-  }, [L])
+  }, [L, zoom])
 
+  // Zoom: 1 fits the film; more widens the lanes, which then scroll sideways and follow the playhead.
+  const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = scroller.current
+    if (!el || zoom === 1) return
+    const names = (el.querySelector('.tl-names') as HTMLElement | null)?.offsetWidth ?? 104
+    const x = names + (Math.min(time, L) / L) * (el.scrollWidth - names)
+    if (x < el.scrollLeft + names + 20 || x > el.scrollLeft + el.clientWidth - 20) el.scrollLeft = Math.max(0, x - names - el.clientWidth / 3)
+  }, [time, zoom, L])
+
+  /** Press on the ruler or an empty lane and drag: the playhead follows. */
   const seek = (e: RPointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('.clip')) return
-    const r = e.currentTarget.getBoundingClientRect()
-    onSeek(Math.max(0, Math.min(L, ((e.clientX - r.left) / r.width) * L)))
+    if ((e.target as HTMLElement).closest('.clip') || e.button !== 0) return
+    const box = e.currentTarget.getBoundingClientRect()
+    const to = (x: number) => onSeek(Math.max(0, Math.min(L, ((x - box.left) / box.width) * L)))
+    to(e.clientX)
+    const mv = (ev: PointerEvent) => to(ev.clientX)
+    const stop = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', stop) }
+    addEventListener('pointermove', mv)
+    addEventListener('pointerup', stop)
   }
 
   /** Drag a clip (move) or its edge (trim); one edit on release. */
@@ -58,7 +76,7 @@ export function Timeline({ tl, problem, length, time, sceneSrc, selected, busy, 
     let dx = 0
     const mv = (ev: PointerEvent) => {
       dx = ((ev.clientX - x0) / lane.width) * L
-      if (mode === 'move') dx = Math.max(-r.absStart, dx)
+      if (mode === 'move') dx = moveDelta(r, dx)
       else dx = Math.max(0.1 - r.duration, dx)
       setDrag({ ref: r.ref, mode, dx })
     }
@@ -79,8 +97,15 @@ export function Timeline({ tl, problem, length, time, sceneSrc, selected, busy, 
     <Panel as="section" className="tl" aria-label="Timeline">
       <div className="tl-head">
         <span className="label">Timeline</span>
-        {row && <span className="faint micro mono">{row.ref} · {row.absStart.toFixed(2)}–{row.absEnd.toFixed(2)} s</span>}
+        {row
+          ? <span className="faint micro mono">{row.ref} · {row.absStart.toFixed(2)}–{row.absEnd.toFixed(2)} s</span>
+          : <span className="faint micro hide-n">Drag a clip to move it, its right edge to trim · S splits · ⌫ deletes · ⌘Z undoes</span>}
         <span className="grow" />
+        <div className="tl-zoom" aria-label="Zoom">
+          <Button kind="quiet" icon="minus" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 1.5))} />
+          <input type="range" className="slider" aria-label="Zoom" min={1} max={12} step={0.1} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
+          <Button kind="quiet" icon="plus" aria-label="Zoom in" disabled={zoom >= 12} onClick={() => setZoom((z) => Math.min(12, z * 1.5))} />
+        </div>
         <Button kind="quiet" icon="cut" disabled={!inside || busy} onClick={() => row && onEdit({ op: 'split', ref: row.ref, time: localTime(row, time) })}
           title={row && !inside ? 'Put the playhead inside the clip' : undefined}>Split</Button>
         <Button kind="quiet" icon="x" disabled={!row || busy} onClick={() => row && onEdit({ op: 'delete', ref: row.ref })}>Delete</Button>
@@ -88,15 +113,16 @@ export function Timeline({ tl, problem, length, time, sceneSrc, selected, busy, 
           aria-label={tl?.undo ? `Undo ${tl.undo.what}` : 'Undo'}>{tl?.undo ? `Undo ${tl.undo.what}` : 'Undo'}</Button>
       </div>
       {problem && !tl ? <p className="status-line" data-tone="problem">{problem}</p> : (
-        <div className="tl-body">
+        <div className="tl-scroll" ref={scroller}>
+        <div className="tl-body" style={{ width: zoom === 1 ? undefined : `calc(var(--tl-names, 104px) + (100% - var(--tl-names, 104px)) * ${zoom.toFixed(2)})` }}>
           <div className="tl-names">
             <div className="rul" />
-            {lanes.map((l) => <div key={l.key} className={l.inner ? 'inner' : ''} title={l.name}>{l.name}</div>)}
+            {lanes.map((l) => <div key={l.key} className={l.inner ? 'inner' : ''} title={l.inner ? `${l.rows[0].ref} in ${l.rows[0].file}` : l.name}>{l.name}</div>)}
             {tl?.waveform && <div>Voice</div>}
           </div>
           <div className="tl-lanes" onPointerDown={seek}>
             <div className="ruler" aria-hidden="true">
-              {ticks.map((t) => <span key={t} style={{ left: pct(t) }}>{`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`}</span>)}
+              {ticks.map((t) => <span key={t} style={{ left: pct(t) }}>{`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}${t % 1 ? '.5' : ''}`}</span>)}
             </div>
             {lanes.map((l, li) => (
               <div key={l.key} className={`lane${l.inner ? ' inner' : ''}`} role="group" aria-label={l.name}>
@@ -114,7 +140,7 @@ export function Timeline({ tl, problem, length, time, sceneSrc, selected, busy, 
                       style={{ left: pct(start), width: `calc(${pct(dur)} - 3px)` }}
                       aria-pressed={r.ref === selected}
                       aria-label={`${r.label || r.id}, ${r.absStart.toFixed(1)} to ${r.absEnd.toFixed(1)} seconds`}
-                      onClick={() => onSelect(r)}
+                      onClick={() => { onSelect(r); if (time < r.absStart || time >= r.absEnd) onSeek(r.absStart + 0.01) }}
                       onKeyDown={(e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && !busy) onEdit({ op: 'delete', ref: r.ref }) }}
                       onPointerDown={(e) => grab(e, r, 'move')}>
                       <span className="trunc">{r.label || r.id}</span>
@@ -132,6 +158,7 @@ export function Timeline({ tl, problem, length, time, sceneSrc, selected, busy, 
             {(tl?.cuts ?? []).map((c) => <div key={c} className="cut" style={{ left: pct(c) }} />)}
             <div className="playhead" style={{ left: pct(Math.min(time, L)) }} />
           </div>
+        </div>
         </div>
       )}
     </Panel>

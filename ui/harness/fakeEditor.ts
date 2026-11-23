@@ -5,7 +5,7 @@
  * ones, served by `vite.harness.config.ts`.
  */
 
-import type { Job, Note, RenderReport, Timeline, TlRow, Variable } from '../src/model/types'
+import type { Job, Note, ProjectFile, RenderReport, Timeline, TlRow, Variable } from '../src/model/types'
 import fixture from './project.json'
 
 const base = fixture as unknown as { duration: number; tracks: Timeline['tracks']; variables: Variable[] }
@@ -61,6 +61,47 @@ if (q.get('render') === 'running') {
 if (q.get('agent') === 'busy') {
   s.jobs.push({ id: 'check-77aa', kind: 'check', state: 'running', progress: 0.3, message: 'Checking scene 3 for overlaps' })
 }
+// ?agent=render: the agent starts a render through a request file a few seconds in (the page only sees it in GET /jobs).
+if (q.get('agent') === 'render') setTimeout(() => startRender({ format: 'webm', quality: 'high', fps: 60 }), 4000)
+
+type RenderArgs = { format: RenderReport['format']; quality: RenderReport['quality']; fps: number }
+
+/** A render job as the runner writes it: queued, then running with progress; args kept (runner._accept). */
+function startRender(a: RenderArgs): string {
+  const job: Job = { id: `render-${Math.random().toString(16).slice(2, 12)}`, kind: 'render', state: 'queued', progress: 0, message: 'Queued', args: a, createdAt: now() }
+  s.jobs.unshift(job)
+  const t = setInterval(() => {
+    job.state = 'running'
+    job.progress = Math.min(1, (job.progress ?? 0) + 0.12)
+    job.message = `Rendering ${Math.round(job.progress * 100)}%`
+    if (job.progress >= 1) {
+      clearInterval(t)
+      job.state = 'done'
+      const n = (s.renders[0]?.n ?? 0) + 1
+      s.renders.unshift({ ...s.renders[s.renders.length - 1], n, file: `renders/${n}.${a.format}`, format: a.format, quality: a.quality, fps: a.fps, endedAt: now() })
+    }
+  }, 700)
+  return job.id
+}
+
+/** A note's still: a quick-lane snapshot job that is done a moment later. */
+function snapshot(): string {
+  const job: Job = { id: `snapshot-${Math.random().toString(16).slice(2, 12)}`, kind: 'snapshot', state: 'queued', progress: 0, message: 'Queued', createdAt: now() }
+  s.jobs.unshift(job)
+  setTimeout(() => { job.state = 'running'; job.message = 'Taking stills' }, 400)
+  setTimeout(() => { job.state = 'done'; job.progress = 1; job.message = '1 still(s)' }, 1800)
+  return job.id
+}
+
+/** The Files panel: the harness project's real files (served by vite), plus what was "added". */
+const file = (path: string, kind: ProjectFile['kind'], size: number): ProjectFile =>
+  ({ path, name: path.split('/').pop()!, kind, size, modified: 1 })
+const files: ProjectFile[] = [
+  file('assets/thumb.png', 'image', 48213),
+  file('compositions/captions.html', 'scene', 3120), file('compositions/intro.html', 'scene', 4410),
+  file('compositions/outro.html', 'scene', 2980), file('compositions/quote.html', 'scene', 3305), file('compositions/steps.html', 'scene', 5120),
+]
+const folders = ['assets', 'assets/brand', 'compositions', 'renders']
 
 const rows = () => s.tracks.flatMap((t) => t.rows)
 const find = (ref: string) => {
@@ -129,6 +170,23 @@ export function fakeEditorRoute(method: string, path: string, body?: unknown): u
   switch (key) {
     case 'GET ': return read()
     case 'GET /changed': return { changed: s.changed }
+    case 'GET /files': return { folders, files, upload: { maxBytes: 1024 ** 3, types: ['.png', '.jpg', '.svg', '.mp4', '.mov', '.mp3', '.wav'] } }
+    case 'POST /files': {
+      const dir = String(b.folder || 'assets')
+      const added = (b.names as [string, number][]).map(([n, size]) => {
+        const ext = n.slice(n.lastIndexOf('.')).toLowerCase()
+        const kind: ProjectFile['kind'] = /png|jpe?g|svg|gif|webp/.test(ext) ? 'image' : /mp4|mov|webm/.test(ext) ? 'video' : /mp3|wav|m4a/.test(ext) ? 'audio' : 'file'
+        return file(`${dir}/${n.replace(/[^A-Za-z0-9._-]+/g, '-')}`, kind, size)
+      })
+      files.push(...added)
+      return { added }
+    }
+    case 'POST /files/remove': {
+      const i = files.findIndex((f) => f.path === b.path)
+      if (i < 0) throw new Error('That file is not there')
+      files.splice(i, 1)
+      return { removed: b.path }
+    }
     case 'GET /timeline': return timeline()
     case 'POST /timeline': return edit(b as never)
     case 'POST /undo': {
@@ -141,11 +199,16 @@ export function fakeEditorRoute(method: string, path: string, body?: unknown): u
     }
     case 'GET /variables': return { variables: s.variables }
     case 'PUT /variables': {
-      remember('variables')
-      for (const [k, v] of Object.entries(b.values as Record<string, Variable['default']>)) {
+      // Checked like editor._checked, so a refused value behaves as it does in the app.
+      const values = b.values as Record<string, Variable['default']>
+      for (const [k, v] of Object.entries(values)) {
         const x = s.variables.find((y) => y.id === k)
-        if (x) x.default = v
+        if (!x) throw new Error(`No variable '${k}' in this video`)
+        if (x.type === 'color' && !(typeof v === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(v))) throw new Error(`${k} takes a colour like #3f7a64`)
+        if (x.type === 'number' && typeof v !== 'number') throw new Error(`${k} takes a number`)
       }
+      remember('variables')
+      for (const [k, v] of Object.entries(values)) s.variables.find((y) => y.id === k)!.default = v
       return { variables: s.variables }
     }
     case 'PUT /scenes/order': {
@@ -161,13 +224,21 @@ export function fakeEditorRoute(method: string, path: string, body?: unknown): u
       return { scenes: read().scenes, duration: base.duration }
     }
     case 'PUT /text': remember(`text of #${b.id}`); return { ok: true }
-    case 'GET /notes': return { notes: s.notes }
+    case 'GET /notes': {
+      // Like editor.notes: a finished snapshot job fills the still.
+      for (const n of s.notes) {
+        const j = n.stillJob && !n.still ? s.jobs.find((x) => x.id === n.stillJob) : undefined
+        if (j?.state === 'done') n.still = 'thumb.png'
+      }
+      return { notes: s.notes }
+    }
     case 'POST /notes': {
+      // Like editor.add_note: the still comes from a snapshot job; notes.json is not a video change.
       const n = note(`n-${Math.random().toString(16).slice(2, 10)}`, Number(b.time), 0, 0, String(b.text), {
-        spot: b.spot as Note['spot'], circle: (b.circle as Note['circle']) ?? null, still: 'thumb.png', createdAt: now(),
+        spot: b.spot as Note['spot'], circle: (b.circle as Note['circle']) ?? null, stroke: (b.stroke as Note['stroke']) ?? null,
+        target: (b.target as string) ?? null, stillJob: snapshot(), createdAt: now(),
       })
       s.notes.push(n)
-      s.changed++
       return { note: n }
     }
     case 'POST /notes/:id/remove': {
@@ -179,24 +250,9 @@ export function fakeEditorRoute(method: string, path: string, body?: unknown): u
       const open = s.notes.filter((n) => n.status === 'open')
       if (!open.length) throw new Error('No open notes to send')
       open.forEach((n) => { n.sentAt = now() })
-      return { message: `${open.length} note(s) on the video.`, notes: open, stills: [] }
+      return { message: `Project "${read().project.title}" (id week): ${open.length} note(s) on the video.`, notes: open, stills: [] }
     }
-    case 'POST /render': {
-      const job: Job = { id: `render-${Math.random().toString(16).slice(2, 12)}`, kind: 'render', state: 'running', progress: 0.05, message: 'Starting the render' }
-      s.jobs.unshift(job)
-      const t = setInterval(() => {
-        job.progress = Math.min(1, (job.progress ?? 0) + 0.12)
-        job.message = `Rendering ${Math.round(job.progress * 100)}%`
-        if (job.progress >= 1) {
-          clearInterval(t)
-          job.state = 'done'
-          const n = (s.renders[0]?.n ?? 0) + 1
-          const a = b as { format: RenderReport['format']; quality: RenderReport['quality']; fps: number }
-          s.renders.unshift({ ...s.renders[s.renders.length - 1], n, file: `renders/${n}.${a.format}`, format: a.format, quality: a.quality, fps: a.fps, endedAt: now() })
-        }
-      }, 700)
-      return { job: job.id }
-    }
+    case 'POST /render': return { job: startRender(b as RenderArgs) }
     case 'GET /renders': return { renders: s.renders, folder: '/Users/you/Motioncut/week/renders' }
     case 'POST /renders/:n/reveal': return { shown: 'renders/002.mp4' }
     case 'GET /jobs': return { jobs: s.jobs }

@@ -60,12 +60,15 @@ def parse_detect(text: str) -> dict[str, Any]:
             "maxVolumeDb": max_db, "clipped": max_db is not None and max_db >= CLIP_DB}
 
 
-def _run(tool: Path, args: list[str], key: str) -> str:
+def _run(tool: Path, args: list[str], key: str, writable: tuple[Path, ...] = (), timeout: float = 900) -> str:
+    """Run FFmpeg or ffprobe in a fresh ``runs/`` folder; its output, or :class:`hf_runner.Refusal`."""
     tmp = paths.runs_dir() / uuid.uuid4().hex[:12]
     tmp.mkdir(parents=True, exist_ok=True)
     try:
         code, text = procs.run(key, [str(tool), *args], cwd=tmp, env={"PATH": str(tool.parent)}, tmpdir=tmp,
-                               timeout=900)
+                               writable=writable, timeout=timeout)
+    except procs.TimedOut as exc:
+        raise hf_runner.Refusal(f"{tool.stem} failed: {exc}") from None
     finally:
         procs.delete(tmp)
     if code != 0:

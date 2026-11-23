@@ -24,9 +24,29 @@ from . import _host
 
 WINDOWS = sys.platform.startswith("win")
 
+#: Output kept from one run, from the end. Bounded by size, not lines: a ``--json``
+#: answer (a long timeline) is one document of many lines and must come back whole.
+MAX_OUTPUT_CHARS = 16 * 1024 * 1024
+
 
 class Cancelled(Exception):
     """The run was cancelled; its processes are gone."""
+
+
+class TimedOut(TimeoutError):
+    """The run passed its time limit and was stopped; ``seconds`` is the limit.
+
+    A ``TimeoutError`` (so an ``OSError``): callers that already treat a failed
+    spawn as "not available" keep doing so. ``str()`` is one plain sentence.
+    """
+
+    def __init__(self, seconds: float) -> None:
+        self.seconds = seconds
+        limit = f"{seconds / 60:g} min" if seconds >= 60 else f"{seconds:g} s"
+        super().__init__(f"It took longer than its {limit} limit and was stopped")
+
+    def __str__(self) -> str:
+        return str(self.args[0]) if self.args else "Timed out"
 
 
 @dataclass
@@ -36,6 +56,7 @@ class Run:
     proc: subprocess.Popen[str]
     tmpdir: Path | None
     cancelled: threading.Event = field(default_factory=threading.Event)
+    timed_out: threading.Event = field(default_factory=threading.Event)
 
 
 _live: dict[str, Run] = {}
@@ -55,8 +76,9 @@ def run(
 ) -> tuple[int, str]:
     """Run *argv* to the end; ``(exit code, output)``. BLOCKING.
 
-    Raises :class:`_host.SandboxUnavailableError` (nothing started) or
-    :class:`Cancelled` (``cancel(key)`` was called).
+    Raises :class:`_host.SandboxUnavailableError` (nothing started),
+    :class:`Cancelled` (``cancel(key)`` was called) or :class:`TimedOut` (it ran
+    past *timeout* seconds and was stopped).
     """
     wrapped, child_env, cleanup = _host.sandboxed_spawn_argv(
         argv,
@@ -88,27 +110,38 @@ def run(
     live = Run(proc, tmpdir)
     with _live_lock:
         _live[key] = live
-    timer = threading.Timer(timeout, lambda: _stop(live))
+    def expire() -> None:
+        live.timed_out.set()
+        _stop(live)
+
+    timer = threading.Timer(timeout, expire)
     timer.daemon = True
     timer.start()
     lines: list[str] = []
+    kept = 0
     try:
         assert proc.stdout is not None
         for line in proc.stdout:
             lines.append(line)
+            kept += len(line)
+            while kept > MAX_OUTPUT_CHARS and len(lines) > 1:
+                kept -= len(lines.pop(0))
             if on_line:
                 on_line(line.rstrip("\n"))
         code = proc.wait()
     finally:
         timer.cancel()
+        if proc.stdout is not None:
+            proc.stdout.close()
         with _live_lock:
             if _live.get(key) is live:
                 del _live[key]
         _unlink(cleanup)
     if live.cancelled.is_set():
         raise Cancelled(key)
-    # shortcut: output is kept whole in memory; fine for setup and one render.
-    return code, "".join(lines[-400:])
+    if live.timed_out.is_set():
+        raise TimedOut(timeout)
+    return code, "".join(lines)
 
 
 def cancel(key: str) -> bool:
@@ -153,18 +186,65 @@ def kill_by_profile(tmpdir: Path) -> None:
 
     ``ps`` is refused in the sandbox; ``pgrep -f`` works (spike row 4).
     """
+    kill_matching("--user-data-dir=" + re.escape(str(tmpdir)))
+
+
+def kill_matching(pattern: str, *, group: bool = False) -> int:
+    """SIGKILL every process whose command line matches *pattern* (``pgrep -f``).
+
+    *group*: kill each one's whole process group (our children start their own),
+    never this process's own group. Returns how many matched. No-op on Windows.
+    """
     pgrep = shutil.which("pgrep")
-    if not pgrep:
-        return
-    pattern = "--user-data-dir=" + re.escape(str(tmpdir))
-    out = subprocess.run(  # noqa: S603 - fixed argv, a pattern we built
-        [pgrep, "-f", "--", pattern], capture_output=True, text=True, check=False
-    ).stdout
-    for pid in (int(p) for p in out.split() if p.isdigit()):
+    if WINDOWS or not pgrep:
+        return 0
+    try:
+        out = subprocess.run(  # noqa: S603 - fixed argv, a pattern we built
+            [pgrep, "-f", "--", pattern], capture_output=True, text=True, check=False, timeout=10
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return 0
+    me, mine = os.getpid(), os.getpgrp()
+    pids = [int(p) for p in out.split() if p.isdigit() and int(p) != me]
+    for pid in pids:
         try:
-            os.kill(pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
+            pgid = os.getpgid(pid) if group else -1
+            if group and pgid not in (mine, 0, 1):
+                os.killpg(pgid, signal.SIGKILL)
+            else:
+                os.kill(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError, OSError):
             pass
+    return len(pids)
+
+
+def sweep_runs(runs: Path, engine_entry: Path | None = None) -> int:
+    """After a crash: kill what earlier runs left behind and delete their folders.
+
+    Each ``runs/*`` folder is a run's private TMPDIR (or work folder); any Chrome
+    still using a profile under it is killed, then the folder goes. With
+    *engine_entry*, any process still running that HyperFrames entry is killed with
+    its group (FFmpeg and the like), but only while this process runs none itself.
+    Folders of runs live in this process are left alone. Returns folders deleted.
+    """
+    with _live_lock:
+        live = {r.tmpdir.resolve() for r in _live.values() if r.tmpdir is not None}
+    if engine_entry is not None and not live:
+        kill_matching(re.escape(str(engine_entry)), group=True)
+    if not runs.is_dir():
+        return 0
+    count = 0
+    for folder in sorted(runs.iterdir()):
+        if folder.resolve() in live or folder.is_symlink():
+            continue
+        if folder.is_dir():
+            kill_by_profile(folder)
+        try:
+            delete(folder)
+            count += 1
+        except OSError:
+            pass
+    return count
 
 
 def _unlink(path: str | None) -> None:

@@ -110,8 +110,32 @@ def parse_progress(line: str) -> float | None:
     return max(0.0, min(1.0, pct / 100))
 
 
+def json_error(text: str) -> str | None:
+    """The message of a ``--json`` failure envelope (``{"ok": false, "error": {code, message}}``) in *text*."""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.strip() != "{":
+            continue
+        for j in range(len(lines), i, -1):
+            try:
+                data = json.loads("\n".join(lines[i:j]))
+            except ValueError:
+                continue
+            if isinstance(data, dict) and data.get("ok") is False:
+                err = data.get("error")
+                if isinstance(err, dict) and str(err.get("message") or "").strip():
+                    return str(err["message"]).strip()
+                if isinstance(err, str) and err.strip():
+                    return err.strip()
+            break
+    return None
+
+
 def reason(text: str, what: str = "HyperFrames") -> str:
-    """One plain sentence from a failed run's output."""
+    """One plain sentence from a failed run's output (the ``--json`` error first)."""
+    found = json_error(text)
+    if found:
+        return f"{what} failed: {found[:240]}"
     lines = [
         ln.strip()
         for ln in text.splitlines()
@@ -127,14 +151,32 @@ def needs_chrome_sandbox_off(text: str) -> bool:
     return any(marker in text for marker in _CHROME_SANDBOX_FAILED)
 
 
+#: Top-level project folders that are not part of the video (outputs and job state).
+_NOT_VIDEO = frozenset({"renders", "snapshots", "jobs", "node_modules"})
+
+
 def web_urls(project: Path) -> list[str]:
-    """Files in *project* that load something from the web (refused when Chrome is unsandboxed)."""
+    """Files of the video in *project* that load something from the web (refused when Chrome is unsandboxed).
+
+    Skips hidden folders (``.undo/``, ``.hyperframes/``) and the app's outputs
+    (``renders/``, ``snapshots/``, ``jobs/``): an old copy there is never rendered.
+    """
     found = []
-    for path in sorted(project.rglob("*")):
-        if path.suffix.lower() in {".html", ".htm", ".css"} and path.is_file():
+    for folder, dirs, files in os.walk(project):
+        here = Path(folder)
+        top = here == project
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and not (top and d.casefold() in _NOT_VIDEO))
+        for name in sorted(files):
+            path = here / name
+            if name.startswith(".") or path.suffix.lower() not in {".html", ".htm", ".css"} or not path.is_file():
+                continue
             if _WEB_URL.search(path.read_text(encoding="utf-8", errors="replace")):
                 found.append(path.relative_to(project).as_posix())
-    return found
+    return sorted(found)
+
+
+def _limit(seconds: float) -> str:
+    return f"{seconds / 60:g} min" if seconds >= 60 else f"{seconds:g} s"
 
 
 def run(
@@ -177,16 +219,20 @@ def run(
             if off and web_urls(cwd):
                 raise Refusal("This video loads files from the web; Motioncut renders local files only")
             env = build_env(tools, tmpdir, chrome_sandbox_off=off)
-            code, text = procs.run(
-                key,
-                [str(tools.node), str(entry), *args],
-                cwd=cwd,
-                env=env,
-                writable=writable,
-                tmpdir=tmpdir,
-                timeout=timeout,
-                on_line=line,
-            )
+            try:
+                code, text = procs.run(
+                    key,
+                    [str(tools.node), str(entry), *args],
+                    cwd=cwd,
+                    env=env,
+                    writable=writable,
+                    tmpdir=tmpdir,
+                    timeout=timeout,
+                    on_line=line,
+                )
+            except procs.TimedOut as exc:
+                raise Refusal(f"HyperFrames {args[0] if args else ''} took longer than its "
+                              f"{_limit(exc.seconds)} limit and was stopped".replace("  ", " ")) from None
             sandbox_failed = chrome and not off and needs_chrome_sandbox_off(text)
             if code == 0 or (code in ok_codes and not sandbox_failed):
                 if off:

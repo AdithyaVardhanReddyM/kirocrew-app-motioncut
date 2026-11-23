@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Job, RenderFormat, RenderQuality, RenderReport } from '../model/types'
 import { Button, Panel, Progress, Segmented } from '../parts'
 import { clock } from '../pages/format'
@@ -11,8 +12,26 @@ export interface RenderOptions {
 
 const FMT: Record<RenderFormat, string> = { mp4: 'MP4', webm: 'WebM', gif: 'GIF', png: 'PNG stills' }
 
+const QUALITY: Record<RenderQuality, string> = { draft: 'draft', standard: 'standard', high: 'high' }
+
+/** "MP4 · high · 30 fps". Args may come from an agent's request file, so only known values show. */
 const title = (a: { format?: RenderFormat; quality?: RenderQuality; fps?: number }) =>
-  [a.format ? FMT[a.format] : 'Render', a.quality, a.fps ? `${a.fps} fps` : ''].filter(Boolean).join(' · ')
+  [FMT[a.format as RenderFormat] ?? 'Render', QUALITY[a.quality as RenderQuality], typeof a.fps === 'number' ? `${a.fps} fps` : '']
+    .filter(Boolean).join(' · ')
+
+const when = (iso?: string) => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) ? t : 0 }
+
+/**
+ * The failed render worth showing: the newest one, only if no render has finished
+ * since it (an old failure does not stay on top of newer reports).
+ */
+export function latestFailure(jobs: Job[], reports: RenderReport[], dismissed: ReadonlySet<string> = new Set()): Job | null {
+  const newest = Math.max(0, ...reports.map((r) => when(r.endedAt)))
+  const failed = jobs.filter((j) => j.state === 'failed' && !dismissed.has(j.id))
+    .map((j) => ({ j, at: when((j as Job & { endedAt?: string }).endedAt) || when(j.createdAt) }))
+    .sort((a, b) => b.at - a.at)[0]
+  return failed && failed.at > newest ? failed.j : null
+}
 
 /** What the report's checks found, in a few words. */
 export function checkLine(r: RenderReport): { checks: string; frozen: string; problem: boolean; stuck: boolean } {
@@ -58,7 +77,9 @@ export function RenderQueue({ jobs, reports, options, onOptions, onRender, onCan
   onReveal: (n: number) => void
 }) {
   const live = jobs.filter((j) => j.state === 'running' || j.state === 'queued')
-  const failed = jobs.filter((j) => j.state === 'failed').slice(0, 1)
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set())
+  const failure = latestFailure(jobs, reports, dismissed)
+  const failed = failure ? [failure] : []
   return (
     <Panel as="section" className="queue" aria-label="Render queue">
       <div className="row" style={{ marginBottom: 6 }}>
@@ -88,7 +109,10 @@ export function RenderQueue({ jobs, reports, options, onOptions, onRender, onCan
       ))}
       {failed.map((j) => (
         <div key={j.id} className="job">
-          <div className="top"><b>{title(j.args ?? {})}</b><span className="grow" /><span className="faint" style={{ fontSize: 12 }}>Failed</span></div>
+          <div className="top">
+            <b>{title(j.args ?? {})}</b><span className="grow" /><span className="faint" style={{ fontSize: 12 }}>Failed</span>
+            <Button kind="quiet" icon="x" aria-label="Dismiss the failed render" onClick={() => setDismissed((d) => new Set(d).add(j.id))} />
+          </div>
           {j.message && <p className="status-line" data-tone="problem">{j.message}</p>}
         </div>
       ))}

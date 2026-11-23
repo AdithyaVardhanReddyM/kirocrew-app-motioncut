@@ -148,7 +148,7 @@ class Runner:
         kind = str(req.get("kind", ""))
         args = req.get("args") if isinstance(req.get("args"), dict) else {}
         job = Job(job_id, kind, project, args or {}, {
-            "id": job_id, "kind": kind, "state": "queued", "progress": 0.0, "message": "Queued",
+            "id": job_id, "kind": kind, "args": args or {}, "state": "queued", "progress": 0.0, "message": "Queued",
             "result": None, "createdAt": req.get("createdAt"), "startedAt": None, "endedAt": None,
         })
         if kind not in self._kinds:
@@ -208,6 +208,6 @@ class Runner:
 
 def _plain(exc: Exception) -> bool:
     """Errors whose text is already one plain sentence for the user."""
-    from . import _host, hf_runner
+    from . import _host, hf_runner, procs
 
-    return isinstance(exc, (hf_runner.Refusal, _host.SandboxUnavailableError, ValueError))
+    return isinstance(exc, (hf_runner.Refusal, _host.SandboxUnavailableError, ValueError, procs.TimedOut))

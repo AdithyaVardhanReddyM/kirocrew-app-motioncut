@@ -12,7 +12,7 @@
 import type { AppApi } from '@kirocrew/app-sdk'
 import { BUILTIN_STYLE_IDS, FAKE_PROJECTS, FAKE_SETUP_BUSY, FAKE_STYLES } from './fake'
 import type {
-  DraftView, Host, Job, KeyCheck, Note, ProjectRead, ProjectSummary, Ratio, RenderFormat, RenderQuality, RenderReport, SetupStatus, StyleSummary,
+  DraftView, Host, Job, KeyCheck, Note, ProjectFile, ProjectFiles, ProjectRead, ProjectSummary, Ratio, RenderFormat, RenderQuality, RenderReport, SetupStatus, StyleSummary,
   StyleTokens, Timeline, TokenPatch, Variable, Voice, VoiceSettings, VoiceSettingsRead,
 } from './types'
 
@@ -147,6 +147,9 @@ interface WireCard {
   style?: string
   duration?: number
   lastRender?: { format?: string; quality?: string; at?: string } | string | null
+  poster?: string | null
+  updatedAt?: string
+  chat?: { slotKey?: string } | null
 }
 
 const RATIOS: Ratio[] = ['16:9', '9:16', '1:1', '4:5']
@@ -159,9 +162,15 @@ function renderLine(r: WireCard['lastRender']): string {
   return ['Rendered', [r.format?.toUpperCase(), r.quality].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
 }
 
+/** The project's own still (written by its first snapshot), else its style's thumbnail. */
+function posterOf(c: WireCard): string | undefined {
+  if (c.poster) return `${fileUrl(c.id, c.poster)}?v=${encodeURIComponent(c.updatedAt ?? '')}`
+  return c.style ? `${API_BASE}/styles/${encodeURIComponent(c.style)}/thumb.png` : undefined
+}
+
 export function fromCard(c: WireCard): ProjectSummary {
-  // shortcut: no poster until spec 03's files route serves poster.png.
-  return { id: c.id, title: c.title || c.id, length: c.duration ?? 0, ratio: asRatio(c.ratio), style: styleName(c.style ?? ''), lastRender: renderLine(c.lastRender) }
+  return { id: c.id, title: c.title || c.id, length: c.duration ?? 0, ratio: asRatio(c.ratio), style: styleName(c.style ?? ''),
+    lastRender: renderLine(c.lastRender), poster: posterOf(c), linked: !!c.chat?.slotKey, updatedAt: c.updatedAt }
 }
 
 export const projects = {
@@ -169,6 +178,10 @@ export const projects = {
     const a = await withFallback<{ projects: WireCard[] } | ProjectSummary[]>('/projects', () => clone(fakeProjects))
     return a.demo ? (a as Answer<ProjectSummary[]>) : { demo: false, data: ((a.data as { projects?: WireCard[] }).projects ?? []).map(fromCard) }
   },
+  /** Ties a project to a chat (the Video tab's "Show here"); `slotKey` is the chat's session key. */
+  link: (id: string, slotKey: string) => send<unknown>('PUT', `/projects/${encodeURIComponent(id)}/chat`, { slotKey, agent: '' }),
+  /** Moves the project to Motioncut's deleted-projects folder, cleared after `days`. 409 while a job runs. */
+  remove: (id: string) => send<{ deleted: string; bin: string; days: number }>('DELETE', `/projects/${encodeURIComponent(id)}`),
 }
 
 // ── spec 03: editor ────────────────────────────────────────────────────────
@@ -220,7 +233,10 @@ export const editor = {
   text: (id: string, file: string, element: string, text: string) =>
     send<{ ok: true }>('PUT', `${at(id)}/text`, { file, id: element, text }),
   notes: (id: string) => send<{ notes: Note[] }>('GET', `${at(id)}/notes`),
-  addNote: (id: string, body: { time: number; text: string; spot: { x: number; y: number }; circle?: { x: number; y: number; r: number } }) =>
+  addNote: (id: string, body: {
+    time: number; text: string; spot: { x: number; y: number }; circle?: { x: number; y: number; r: number }
+    stroke?: [number, number][]; target?: string
+  }) =>
     send<{ note: Note }>('POST', `${at(id)}/notes`, body),
   removeNote: (id: string, note: string) => send<{ removed: string }>('POST', `${at(id)}/notes/${encodeURIComponent(note)}/remove`),
   sendNotes: (id: string) => send<{ message: string; notes: Note[]; stills: string[] }>('POST', `${at(id)}/notes/send`),
@@ -231,6 +247,17 @@ export const editor = {
   jobs: (id: string) => send<{ jobs: Job[] } | Job[]>('GET', `${at(id)}/jobs`).then((a) => (Array.isArray(a) ? a : a.jobs ?? [])),
   job: (id: string, job: string) => send<Job>('GET', `${at(id)}/jobs/${encodeURIComponent(job)}`),
   cancel: (id: string, job: string) => send<unknown>('POST', `${at(id)}/jobs/${encodeURIComponent(job)}/cancel`),
+  /** The Files panel: assets/, audio/, compositions/, renders/. */
+  files: (id: string) => send<ProjectFiles>('GET', `${at(id)}/files`),
+  /** Adds files to assets/ (or a folder inside it). Answers what was saved, renamed if the name was taken. */
+  addFiles: async (id: string, files: File[], folder = 'assets'): Promise<{ added: ProjectFile[] }> => {
+    if (fakeMode && fakeRoute) return send('POST', `${at(id)}/files`, { folder, names: files.map((f) => [f.name, f.size]) })
+    const form = new FormData()
+    form.append('folder', folder)
+    for (const f of files) form.append('file', f, f.name)
+    return call(`${at(id)}/files`, { method: 'POST', body: form })
+  },
+  removeFile: (id: string, path: string) => send<{ removed: string }>('POST', `${at(id)}/files/remove`, { path }),
   /** The raw text of a project file (index.html, a scene), for scene lines and text edits. */
   source: async (id: string, rel: string): Promise<string> => {
     if (fakeMode) {
@@ -259,14 +286,38 @@ export const voice = {
 
 const draftAt = (id: string) => `/styles/learn/${encodeURIComponent(id)}`
 
+/** One unsaved style draft, as `GET /styles/learn/drafts` lists it. */
+export interface DraftCard {
+  id: string
+  title: string
+  from?: string | null
+  hasVideo: boolean
+  measuring: boolean
+  palette: Partial<Record<'bg' | 'surface' | 'text' | 'accent', string>>
+  updatedAt: string
+}
+
+/** The browser keeps the draft that was open, so coming back to Motioncut can reopen it. */
+const OPEN_DRAFT = 'motioncut.openDraft'
+export const openDraft = {
+  get: (): string => { try { return localStorage.getItem(OPEN_DRAFT) ?? '' } catch { return '' } },
+  set: (id: string) => { try { if (id) localStorage.setItem(OPEN_DRAFT, id); else localStorage.removeItem(OPEN_DRAFT) } catch { /* storage off */ } },
+}
+
 export const learn = {
   /** Upload the dropped file (multipart field `video`). */
-  drop: async (file: File): Promise<DraftView & { job: string }> => {
-    if (fakeMode && fakeRoute) return send('POST', '/styles/learn', { name: file.name })
+  drop: async (file: File, signal?: AbortSignal): Promise<DraftView & { job: string }> => {
+    if (fakeMode && fakeRoute) {
+      await new Promise((ok) => setTimeout(ok, 1200))
+      if (signal?.aborted) throw new ApiError('The upload was cancelled.', 0)
+      return send('POST', '/styles/learn', { name: file.name })
+    }
     const form = new FormData()
     form.append('video', file, file.name)
-    return call('/styles/learn', { method: 'POST', body: form })
+    return call('/styles/learn', { method: 'POST', body: form, signal })
   },
+  /** The upload limit the backend enforces (`styles_user.MAX_VIDEO`). */
+  maxVideo: 2 * 1024 ** 3,
   dropPath: (path: string) => send<DraftView & { job: string }>('POST', '/styles/learn', { path }),
   create: (from?: string, title?: string) => send<DraftView>('POST', '/styles/learn/new', { ...(from ? { from } : {}), ...(title ? { title } : {}) }),
   fonts: () => send<{ fonts: { family: string; file: string; weights: string }[]; eases: string[] }>('GET', '/styles/learn/fonts'),
@@ -275,7 +326,11 @@ export const learn = {
   analyze: (id: string) => send<{ job: string }>('POST', `${draftAt(id)}/analyze`),
   compare: (id: string) => send<{ job: string }>('POST', `${draftAt(id)}/compare`, {}),
   save: (id: string, name: string, keepVideo: boolean) =>
-    send<{ style: { id: string; name: string } }>('POST', `${draftAt(id)}/save`, { name, keepVideo }),
+    send<{ style: { id: string; name: string; summary?: string; keptVideo?: boolean } }>('POST', `${draftAt(id)}/save`, { name, keepVideo }),
+  /** Unsaved drafts, newest first (Home's Style drafts row). */
+  drafts: () => send<{ drafts: DraftCard[] }>('GET', '/styles/learn/drafts').then((a) => a.drafts ?? []),
+  /** Deletes the draft and its copied video. 409 while measuring or comparing. */
+  discard: (id: string) => send<{ deleted: string }>('DELETE', draftAt(id)),
   deleteVideo: (id: string) => send<{ deleted: boolean }>('DELETE', `${draftAt(id)}/video`),
   deleteStyle: (id: string) => send<{ deleted: string }>('DELETE', `/styles/mine/${encodeURIComponent(id)}`),
   stillUrl: (id: string, name: string) => `${API_BASE}${draftAt(id)}/stills/${encodeURIComponent(name)}`,
@@ -291,15 +346,22 @@ export const panel = {
 // ── spec 05: styles ────────────────────────────────────────────────────────
 
 /** Built-ins are cut to the four shipped styles; learned styles all show. */
-export function shownStyles(list: StyleSummary[]): StyleSummary[] {
+export function shownStyles<T extends StyleSummary>(list: T[]): T[] {
   const order = BUILTIN_STYLE_IDS as readonly string[]
   const built = list.filter((s) => s.builtIn && order.includes(s.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
   return [...built, ...list.filter((s) => !s.builtIn)]
 }
 
+/** A gallery tile: saved styles also say how they were made and carry their colours. */
+export type StyleCard = StyleSummary & {
+  source?: 'built-in' | 'learned' | 'custom' | string
+  palette?: Partial<Record<'bg' | 'surface' | 'text' | 'accent', string>>
+}
+
 export const styles = {
-  list: async () => {
-    const a = await withFallback<StyleSummary[]>('/styles', () => clone(FAKE_STYLES))
+  list: async (): Promise<Answer<StyleCard[]>> => {
+    if (fakeMode && fakeRoute) return { data: shownStyles(await send<StyleCard[]>('GET', '/styles')), demo: true }
+    const a = await withFallback<StyleCard[]>('/styles', () => clone(FAKE_STYLES))
     return { ...a, data: shownStyles(a.data) }
   },
 }

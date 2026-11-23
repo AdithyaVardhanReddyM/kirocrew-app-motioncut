@@ -12,7 +12,7 @@ import pytest
 from aiohttp import web
 from fakehost import FakeRequest, FakeScrub
 
-from backend import _host, editor, editor_routes, job_files, project_jobs, report, routes, safe_path, timeline
+from backend import _host, editor, editor_routes, job_files, project_jobs, report, routes, runner, safe_path, timeline
 
 INDEX = """<html data-composition-variables='[
   {"id": "mc-bg", "type": "color", "label": "Colour: bg", "default": "#ffffff"},
@@ -113,6 +113,42 @@ def test_undo_refuses_after_an_agent_edit(ctx: Any, project: Path) -> None:
     assert "agent" in (project / "compositions" / "b.html").read_text(encoding="utf-8")
 
 
+def test_undo_info_goes_away_once_the_files_change(project: Path) -> None:
+    editor.set_variables(project, {"mc-bg": "#000000"})
+    assert editor.undo_info(project)["what"] == "variables"
+    (project / "compositions" / "b.html").write_text("<template>agent</template>", encoding="utf-8")
+    assert editor.undo_info(project) is None
+
+
+def test_a_failed_edit_only_puts_back_its_own_files(project: Path) -> None:
+    with pytest.raises(ValueError):
+        with editor.edit(project, "text of #cap", files=["compositions/a.html"]):
+            (project / "compositions" / "a.html").write_text("half written", encoding="utf-8")
+            (project / "compositions" / "b.html").write_text("<template>agent</template>", encoding="utf-8")
+            raise ValueError("node failed")
+    assert "SECRET" in (project / "compositions" / "a.html").read_text(encoding="utf-8")
+    assert "agent" in (project / "compositions" / "b.html").read_text(encoding="utf-8")
+    assert not list(project.glob(".undo*"))
+
+
+def test_undo_restores_only_the_files_the_edit_wrote(ctx: Any, project: Path) -> None:
+    with editor.edit(project, "text of #cap", files=["compositions/a.html"]):
+        (project / "compositions" / "a.html").write_text("edited", encoding="utf-8")
+        (project / "compositions" / "b.html").write_text("<template>agent</template>", encoding="utf-8")
+    assert answer(call(editor_routes.post_undo, ctx))["undone"] == "text of #cap"
+    assert "SECRET" in (project / "compositions" / "a.html").read_text(encoding="utf-8")
+    assert "agent" in (project / "compositions" / "b.html").read_text(encoding="utf-8")
+
+
+def test_a_busy_file_is_a_clean_refusal(ctx: Any, project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def busy(*a: Any, **k: Any) -> None:
+        raise OSError("locked")
+
+    monkeypatch.setattr(editor, "set_variables", busy)
+    resp = call(editor_routes.put_variables, ctx, {"values": {"mc-bg": "#112233"}})
+    assert resp.status == 409 and answer(resp)["code"] == "busy"
+
+
 def test_scene_reorder_rewrites_starts(ctx: Any, project: Path) -> None:
     scenes = answer(call(editor_routes.put_scene_order, ctx, {"order": ["b", "a"]}))["scenes"]
     assert [(s["id"], s["start"], s["duration"]) for s in scenes] == [("b", 0, 4), ("a", 4, 2)]
@@ -189,6 +225,41 @@ def test_notes_add_send_remove(ctx: Any, project: Path) -> None:
     assert [n["id"] for n in answer(call(editor_routes.get_notes, ctx))["notes"]] == [a["id"]]
 
 
+def test_notes_read_fills_stills_from_the_snapshot_result(ctx: Any, project: Path) -> None:
+    a = answer(call(editor_routes.post_note, ctx, {"time": 1, "spot": {"x": 5, "y": 5}, "text": "One"}))["note"]
+    b = answer(call(editor_routes.post_note, ctx, {"time": 2, "spot": {"x": 5, "y": 5}, "text": "Two"}))["note"]
+    got = {n["id"]: n for n in answer(call(editor_routes.get_notes, ctx))["notes"]}
+    assert got[a["id"]]["still"] is None and got[a["id"]]["stillJob"] == a["stillJob"]  # still queued
+    still = project / "snapshots" / a["stillJob"] / "frame-0001.png"
+    still.parent.mkdir(parents=True)
+    still.write_bytes(b"\x89PNG\r\n")
+    rel = still.relative_to(project).as_posix()
+    job_files.write_json(job_files.state_path(project, a["stillJob"]),
+                         {"id": a["stillJob"], "state": "done", "result": {"frames": [{"file": rel, "time": 1}]}})
+    job_files.write_json(job_files.state_path(project, b["stillJob"]),
+                         {"id": b["stillJob"], "state": "failed", "message": "no browser"})
+    got = {n["id"]: n for n in answer(call(editor_routes.get_notes, ctx))["notes"]}
+    assert got[a["id"]]["still"] == rel
+    assert got[b["id"]]["still"] is None and got[b["id"]]["stillJob"] is None  # stops waiting
+
+
+def test_send_names_the_project_and_skips_odd_notes(ctx: Any, project: Path) -> None:
+    job_files.write_json(project / "project.json", {"id": "demo-1234", "title": "Launch", "ratio": "16:9"})
+    job_files.write_json(project / "notes.json", {"notes": [
+        {"text": "no id", "status": "open"},
+        {"id": "n-1", "time": "x", "spot": "odd", "text": "Odd", "status": "open"},
+    ]})
+    sent = answer(call(editor_routes.send_notes, ctx))
+    assert 'Project "Launch" (id demo-1234)' in sent["message"] and "[n-1]" in sent["message"]
+
+
+def test_the_runner_keeps_a_request_args_in_the_job_state(project: Path) -> None:
+    r = runner.Runner(lambda: project.parent, {"render": (lambda job: {}, "render")})
+    job_id = job_files.submit(project, "render", {"format": "webm", "quality": "high", "fps": 60})
+    r.scan()
+    assert job_files.read(project, job_id)["args"] == {"format": "webm", "quality": "high", "fps": 60}
+
+
 # ── render options and report ───────────────────────────────────────────────
 
 
@@ -231,3 +302,88 @@ def test_report_parses_freezes_silence_and_clipping() -> None:
                                                "r_frame_rate": "30/1"}]})
     assert probe == {"duration": 3.0, "sizeBytes": 48000, "width": 1280, "height": 720, "fps": "30/1",
                      "hasAudio": False}
+
+
+# ── files panel ─────────────────────────────────────────────────────────────
+
+
+class _FilePart:
+    def __init__(self, name: str, filename: str = "", chunks: list[bytes] | None = None, text: str = "") -> None:
+        self.name, self.filename, self.chunks, self._text = name, filename, list(chunks or []), text
+
+    async def read_chunk(self, size: int) -> bytes:  # noqa: ARG002
+        return self.chunks.pop(0) if self.chunks else b""
+
+    async def text(self) -> str:
+        return self._text
+
+
+class _Form:
+    content_type = "multipart/form-data"
+
+    def __init__(self, parts: list[_FilePart]) -> None:
+        self.parts = parts
+        self.match_info = {"project_id": "demo-1234"}
+
+    async def multipart(self) -> "_Form":
+        return self
+
+    async def next(self) -> _FilePart | None:
+        return self.parts.pop(0) if self.parts else None
+
+
+def test_files_list_add_and_remove(ctx: Any, project: Path) -> None:
+    (project / "renders").mkdir()
+    (project / "renders" / "001.mp4").write_bytes(b"x")
+    (project / "renders" / "001.report.json").write_text("{}", encoding="utf-8")
+    listed = answer(call(editor_routes.get_files, ctx))
+    paths = [f["path"] for f in listed["files"]]
+    assert "assets/x.png" in paths and "renders/001.mp4" in paths and "compositions/a.html" in paths
+    assert "renders/001.report.json" not in paths and not any(p.startswith("jobs/") for p in paths)
+
+    form = _Form([_FilePart("folder", text="assets/brand"),
+                  _FilePart("file", "Team Photo.JPG", [b"\xff\xd8", b"\xff"]),
+                  _FilePart("file", "Team Photo.JPG", [b"\xff"])])
+    resp = asyncio.run(editor_routes.post_files(form, ctx))
+    assert resp.status == 201
+    added = [f["path"] for f in answer(resp)["added"]]
+    assert added == ["assets/brand/Team-Photo.jpg", "assets/brand/Team-Photo-2.jpg"]
+    assert (project / "assets" / "brand" / "Team-Photo.jpg").read_bytes() == b"\xff\xd8\xff"
+    assert not list((project / "assets" / "brand").glob(".*.part"))
+
+    # The agent sees what the user added; the stock script and fonts are not offered.
+    (project / "assets" / "gsap.min.js").write_text("x", encoding="utf-8")
+    from backend import projects
+    mine = [a["path"] for a in projects.read(project.parent, project.name)["assets"]]
+    assert "assets/brand/Team-Photo.jpg" in mine and "assets/gsap.min.js" not in mine
+
+    bad = asyncio.run(editor_routes.post_files(_Form([_FilePart("file", "run.sh", [b"x"])]), ctx))
+    assert bad.status == 400
+    out = asyncio.run(editor_routes.post_files(_Form([_FilePart("folder", text="compositions"),
+                                                      _FilePart("file", "a.png", [b"x"])]), ctx))
+    assert out.status == 400 and not (project / "compositions" / "a.png").exists()
+
+    assert answer(call(editor_routes.remove_file, ctx, {"path": "assets/brand/Team-Photo-2.jpg"}))["removed"]
+    assert call(editor_routes.remove_file, ctx, {"path": "compositions/a.html"}).status == 400
+    assert call(editor_routes.remove_file, ctx, {"path": "assets/../index.html"}).status == 400
+    (project / "compositions" / "b.html").write_text('<template><img src="assets/x.png"></template>', encoding="utf-8")
+    used = call(editor_routes.remove_file, ctx, {"path": "assets/x.png"})
+    assert used.status == 400 and "compositions/b.html" in answer(used)["error"]
+
+
+def test_too_big_uploads_leave_nothing(ctx: Any, project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend import project_files
+    monkeypatch.setattr(project_files, "MAX_UPLOAD", 3)
+    resp = asyncio.run(editor_routes.post_files(_Form([_FilePart("file", "big.png", [b"12", b"34"])]), ctx))
+    assert resp.status == 413
+    assert sorted(p.name for p in (project / "assets").iterdir()) == ["x.png"]
+
+
+def test_drawn_notes_say_where_and_on_what(ctx: Any, project: Path) -> None:
+    n = answer(call(editor_routes.post_note, ctx, {"time": 2, "spot": {"x": 10, "y": 20}, "text": "Shorter",
+                                                   "stroke": [[10, 20], [30, 25], [40, 35]], "target": "#title"}))["note"]
+    assert n["stroke"] == [[10, 20], [30, 25], [40, 35]] and n["target"] == "#title"
+    msg = answer(call(editor_routes.send_notes, ctx))["message"]
+    assert "marked by hand from 10% to 40% across, 20% to 35% down, on element #title" in msg
+    for bad in ({"stroke": [[10, 20]]}, {"stroke": [[10, 200], [1, 1]]}, {"target": "title\"><script>"}):
+        assert call(editor_routes.post_note, ctx, {"time": 1, "spot": {"x": 1, "y": 1}, "text": "x", **bad}).status == 400

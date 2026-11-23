@@ -31,8 +31,13 @@ def _tools() -> hf_runner.Tools:
     return tools
 
 
-def _envelope(text: str, project: Path) -> dict[str, Any]:
-    """The ``--json`` envelope: the saved report file if named, else the JSON on stdout."""
+def _envelope(text: str, project: Path, what: str = "check") -> dict[str, Any]:
+    """The ``--json`` envelope: the saved report file if named, else the JSON on stdout.
+
+    A failure envelope (``{"ok": false, "error": {code, message}}``: the command
+    itself crashed, so there are no findings) becomes a :class:`hf_runner.Refusal`
+    naming HyperFrames' message.
+    """
     m = _REPORT.search(text)
     if m:
         path = Path(m.group(1))
@@ -48,8 +53,10 @@ def _envelope(text: str, project: Path) -> dict[str, Any]:
             except ValueError:
                 continue
             if isinstance(data, dict):
+                if data.get("ok") is False and isinstance(data.get("error"), (dict, str)):
+                    raise hf_runner.Refusal(hf_runner.reason(text, what))
                 return data
-    raise hf_runner.Refusal(hf_runner.reason(text, "check"))
+    raise hf_runner.Refusal(hf_runner.reason(text, what))
 
 
 def findings(report: dict[str, Any]) -> list[str]:
@@ -82,7 +89,7 @@ def check(job: Job) -> dict[str, Any]:
         _tools(), ["check", str(job.project), "--json"], key=job.key, cwd=job.project,
         writable=(job.project,), timeout=300, chrome=True, ok_codes=(0, 1),
     )
-    report = _envelope(text, job.project)
+    report = _envelope(text, job.project, "check")
     lines = findings(report)
     errors = sum(1 for x in lines if x.startswith("error:"))
     warnings = sum(1 for x in lines if x.startswith("warning:"))
@@ -106,27 +113,96 @@ def _times(raw: Any) -> list[float]:
     return times
 
 
+#: Snapshot folders kept per project (plus any a note still points at).
+KEEP_SNAPSHOTS = 20
+#: Previews for the agent: JPEGs that fit in this many pixels each way.
+PREVIEW_PX = 960
+
+
+def _rel(project: Path, path: Path) -> str:
+    return path.resolve().relative_to(project.resolve()).as_posix()
+
+
+def _previews(tools: hf_runner.Tools, project: Path, frames: list[dict[str, Any]], out: Path, key: str) -> None:
+    """Add ``preview`` (a small JPEG beside the full PNG) to each frame, in one FFmpeg run.
+
+    A failure leaves the frames without previews (the contact sheet stands in).
+    """
+    if tools.ffmpeg is None or not frames:
+        return
+    from . import report as checks
+
+    folder = out / "preview"
+    folder.mkdir(parents=True, exist_ok=True)
+    args = ["-hide_banner", "-loglevel", "error", "-y"]
+    for f in frames:
+        args += ["-i", str(project / f["file"])]
+    targets = []
+    for i, f in enumerate(frames):
+        target = folder / (Path(f["file"]).stem + ".jpg")
+        targets.append(target)
+        args += ["-map", f"{i}:v", "-vf", f"scale={PREVIEW_PX}:{PREVIEW_PX}:force_original_aspect_ratio=decrease",
+                 "-frames:v", "1", "-q:v", "4", str(target)]
+    try:
+        checks._run(tools.ffmpeg, args, key, writable=(out,), timeout=120)
+    except (hf_runner.Refusal, OSError):
+        return
+    for f, target in zip(frames, targets):
+        if target.is_file():
+            f["preview"] = _rel(project, target)
+
+
+def _prune_snapshots(project: Path, keep_folder: Path) -> None:
+    """Keep the newest :data:`KEEP_SNAPSHOTS` per-job folders and any a note uses."""
+    root = project / "snapshots"
+    used = json.dumps(job_files.read_json(project / "notes.json") or {})
+    folders = [p for p in root.iterdir() if p.is_dir() and not p.is_symlink() and job_files.JOB_ID.match(p.name)]
+    folders.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    for folder in folders[KEEP_SNAPSHOTS:]:
+        if folder == keep_folder or f"snapshots/{folder.name}/" in used:
+            continue
+        try:
+            procs.delete(folder)
+        except OSError:
+            pass
+
+
 def snapshot(job: Job) -> dict[str, Any]:
+    """Stills in ``snapshots/<job id>/``, so no snapshot clears another's (or a note's).
+
+    Result: ``{frames: [{file, time, preview?}], sheets: [...], folder}``, paths
+    relative to the project: ``file`` the full-size PNG
+    (``snapshots/<job id>/frame-00-at-1.5s.png``), ``preview`` a JPEG at most
+    :data:`PREVIEW_PX` px each way (``snapshots/<job id>/preview/frame-00-at-1.5s.jpg``),
+    ``sheets`` HyperFrames' contact sheet(s).
+    """
     times = _times(job.args.get("at"))
-    out = job.project / "snapshots"
+    out = job.project / "snapshots" / job.id
+    out.mkdir(parents=True, exist_ok=True)
     args = ["snapshot", str(job.project), "-o", str(out), "--json"]
     args += ["--at", ",".join(f"{t:g}" for t in times), "--no-end"] if times else ["--frames", "4"]
     job.progress(0.05, "Taking stills")
-    text = hf_runner.run(_tools(), args, key=job.key, cwd=job.project, writable=(job.project,),
+    tools = _tools()
+    text = hf_runner.run(tools, args, key=job.key, cwd=job.project, writable=(job.project,),
                          timeout=300, chrome=True)
-    report = _envelope(text, job.project)
+    report = _envelope(text, job.project, "snapshot")
     frames = []
     for f in report.get("frames") or []:
         path = Path(str(f.get("path", "")))
         if path.is_file() and path.resolve().is_relative_to(out.resolve()):
-            frames.append({"file": path.resolve().relative_to(job.project.resolve()).as_posix(),
-                           "time": f.get("time")})
+            frames.append({"file": _rel(job.project, path), "time": f.get("time")})
     if not frames:
         raise hf_runner.Refusal("The snapshot finished but saved no stills")
+    sheets = [_rel(job.project, Path(str(p))) for p in report.get("contactSheets") or []
+              if Path(str(p)).is_file() and Path(str(p)).resolve().is_relative_to(out.resolve())]
+    job.progress(0.9, "Making previews")
+    _previews(tools, job.project, frames, out, job.key)
     poster = job.project / "poster.png"
     if not poster.exists():
         shutil.copy2(job.project / frames[len(frames) // 2]["file"], poster)
-    return {"frames": frames, "message": f"{len(frames)} still(s)"}
+    _prune_snapshots(job.project, out)
+    return {"frames": frames, "sheets": sheets, "folder": _rel(job.project, out),
+            "message": f"{len(frames)} still(s)"}
 
 
 def _next_number(renders: Path) -> int:
@@ -196,13 +272,17 @@ def render(job: Job) -> dict[str, Any]:
 
         try:
             report["checks"] = checks.build(tools, final, job.key)
+        except procs.Cancelled:  # the video is done: keep it, skip only the checks
+            report["checks"] = {"error": "cancelled"}
         except (hf_runner.Refusal, OSError) as exc:  # a check that fails never loses the render
             report["checks"] = {"error": str(exc)}
     report["endedAt"] = job_files.now()
     job_files.write_json(renders / f"{name}.report.json", report)
     projects.update_meta(job.project, lastRender={"file": report["file"], "n": n, "at": report["endedAt"],
-                                                  "quality": quality}, status="rendered")
-    return {**report, "path": str(final), "message": f"Rendered {report['file']}"}
+                                                  "quality": quality, "format": fmt, "fps": fps},
+                         status="rendered")
+    skipped = " (checks skipped: cancelled)" if report.get("checks") == {"error": "cancelled"} else ""
+    return {**report, "path": str(final), "message": f"Rendered {report['file']}{skipped}"}
 
 
 KINDS: FileKinds = {

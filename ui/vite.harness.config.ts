@@ -23,7 +23,7 @@ const STYLES = here('../styles')
 const FONTS = here('../fonts')
 // The app copies a style's font into the project's assets/fonts/ (styles_user.write_tokens).
 const font = (rel: string) => { const m = /^assets\/fonts\/(([\w-]+)\.woff2)$/.exec(rel); return m ? inside(FONTS, `${m[2]}/${m[1]}`) : null }
-const ENGINE = process.env.MC_ENGINE ?? here('../../../motioncut-spike/engine')
+const ENGINE = process.env.MC_ENGINE ?? here('../../motioncut-spike/engine')
 const PLAYER: Record<string, string> = {
   'hyperframes-player.js': '@hyperframes/player/dist/hyperframes-player.global.js',
   'hyperframe.runtime.iife.js': '@hyperframes/core/dist/hyperframe.runtime.iife.js',
@@ -47,7 +47,7 @@ function projectFiles(): Plugin {
         let file: string | null = null
         const f = /^\/api\/apps\/motioncut\/projects\/([^/]+)\/files\/(.+)$/.exec(url)?.slice(1)
         if (f && f[0].startsWith('draft-')) file = inside(DRAFT, f[1]) ?? inside(DRAFT_STYLE, f[1]) ?? font(f[1]) ?? inside(SAMPLE, f[1])
-        else if (f) file = inside(STARTER, f[1]) ?? font(f[1]) ?? inside(SAMPLE, f[1])
+        else if (f) file = inside(STARTER, f[1]) ?? font(f[1]) ?? inside(SAMPLE, f[1]) ?? inside(STARTER, f[1].replace(/^assets\//, ''))
         const st = /^\/api\/apps\/motioncut\/styles\/learn\/[^/]+\/stills\/([\w.-]+)$/.exec(url)
         if (st) file = inside(STILLS, st[1])
         const sg = /^\/api\/apps\/motioncut\/styles\/([a-z0-9-]+)\/(sample\.mp4|thumb\.png)$/.exec(url)

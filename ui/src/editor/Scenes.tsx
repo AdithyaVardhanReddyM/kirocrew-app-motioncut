@@ -1,8 +1,8 @@
-import { useState } from 'react'
-import type { Host } from '../model/types'
+import { useState, type ReactNode } from 'react'
+import type { Host, Ratio } from '../model/types'
 import { Panel, Px } from '../parts'
 import { clock } from '../pages/format'
-import type { SceneInfo } from './layout'
+import { thumbBox, type SceneInfo } from './layout'
 
 /** The video's own colours, so a card's still reads like its scene. */
 export interface Palette {
@@ -18,18 +18,23 @@ export interface Palette {
  * While the agent works, the rail shows the step it is on over the pixel build
  * fill, which is the editor's one moving pattern.
  */
-export function Scenes({ scenes, info, total, selected, palette, busy, onSelect, onOrder }: {
+export function Scenes({ scenes, info, total, selected, palette, ratio, busy, head, onSelect, onOrder }: {
   scenes: Host[]
+  /** The video's ratio: each still is drawn in it, so a 9:16 card is not cut to a band. */
+  ratio: Ratio
   info: Record<string, SceneInfo>
   total: number
   selected: string
   palette: Palette
   /** The agent's current step ("Checking the video"), from a running job. */
   busy: string
+  /** Replaces the "Scenes" label (the editor's Scenes / Files switch). */
+  head?: ReactNode
   onSelect: (h: Host) => void
   onOrder: (ids: string[]) => void
 }) {
   const [drag, setDrag] = useState<number | null>(null)
+  const box = thumbBox(ratio, 62)
   const [over, setOver] = useState<number | null>(null)
   const move = (from: number, to: number) => {
     const ids = scenes.map((s) => s.id)
@@ -40,7 +45,7 @@ export function Scenes({ scenes, info, total, selected, palette, busy, onSelect,
   return (
     <Panel as="aside" className="scenes" aria-label="Scenes">
       <div className="row" style={{ padding: '2px 4px 4px' }}>
-        <span className="label">Scenes</span><span className="grow" /><span className="faint mono" style={{ fontSize: 11 }}>{clock(total)}</span>
+        {head ?? <span className="label">Scenes</span>}<span className="grow" /><span className="faint mono" style={{ fontSize: 11 }}>{clock(total)}</span>
       </div>
       {busy && (
         <div className="busy" role="status">
@@ -68,7 +73,7 @@ export function Scenes({ scenes, info, total, selected, palette, busy, onSelect,
                 onDragLeave={() => setOver((o) => (o === i ? null : o))}
                 onDrop={(e) => { e.preventDefault(); if (drag !== null && drag !== i) move(drag, i); setDrag(null); setOver(null) }}
                 onDragEnd={() => { setDrag(null); setOver(null) }}>
-                <div className="still" style={{ background: palette.bg, color: palette.text, fontFamily: palette.font }}>
+                <div className="still" style={{ ...box, aspectRatio: 'auto', justifySelf: 'center', background: palette.bg, color: palette.text, fontFamily: palette.font }}>
                   <i className="rule" style={{ background: palette.accent }} />
                   <b>{line}</b>
                 </div>

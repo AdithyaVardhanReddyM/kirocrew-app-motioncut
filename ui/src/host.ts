@@ -46,19 +46,30 @@ export function useStartChat() {
       openChat({ agent, ...NEW_CHAT })
       return
     }
-    // The agent's project_create ties the project to this chat (spec 02 stores
-    // chat.slotKey in project.json), so the page sends no project request here.
+    // The new project is tied to this chat from the chat's Video tab ("Show here"),
+    // which knows its own session key; the shared tool server does not.
     openChat({ slotKey })
   }, [openChat])
 }
 
-/** Open the project's own chat, or a new director chat when it has none yet. */
-export function useOpenProjectChat() {
+/**
+ * Open the project's own chat, or a new director chat when it has none yet. A new
+ * chat does not know the project, so its first message names it (title and id);
+ * the user then ties the chat to the project from its Video tab.
+ */
+export function useOpenProjectChat(project?: { id: string; title?: string }) {
   const { openChat } = useChatLauncher()
+  const id = project?.id
+  const title = project?.title
   return useCallback((slotKey: string | undefined, message?: string) => {
-    if (slotKey) openChat(message ? { slotKey, message } : { slotKey })
-    else openChat(message ? { agent: AGENTS.guided, message, autoSend: false, ...NEW_CHAT } : { agent: AGENTS.guided, ...NEW_CHAT })
-  }, [openChat])
+    if (slotKey) {
+      openChat(message ? { slotKey, message } : { slotKey })
+      return
+    }
+    const named = id ? `Motioncut project “${title || id}” (id ${id}). ` : ''
+    const text = `${named}${message ?? (id ? 'Read it with project_read, then ask me what to change.' : '')}`.trim()
+    openChat(text ? { agent: AGENTS.guided, message: text, autoSend: false, ...NEW_CHAT } : { agent: AGENTS.guided, ...NEW_CHAT })
+  }, [openChat, id, title])
 }
 
 /**

@@ -4,7 +4,7 @@
  * index.html, and variable groups. No DOM, so vitest runs them in Node.
  */
 
-import type { Host, Timeline, TlRow, Variable } from '../model/types'
+import type { Host, Note, Ratio, Timeline, TlRow, Variable } from '../model/types'
 
 export interface Lane {
   key: string
@@ -15,7 +15,7 @@ export interface Lane {
 }
 
 const NAMES: Record<string, string> = { graphics: 'Scenes', captions: 'Captions', audio: 'Audio', video: 'Video' }
-const MAX_INNER = 5
+const MAX_INNER = 10
 
 /**
  * One lane per top-level track (scenes, captions, audio), then one lane per
@@ -30,14 +30,39 @@ export function lanes(tl: Timeline | null, sceneSrc?: string): Lane[] {
     if (!top.has(key)) top.set(key, { key, name: NAMES[r.trackKind] ?? cap(r.trackKind), rows: [] })
     top.get(key)!.rows.push(r)
   }
+  const host = rows.find((r) => !r.nested && r.src === sceneSrc)
   const inner = sceneSrc
     ? rows.filter((r) => r.nested && r.file === sceneSrc).slice(0, MAX_INNER)
-      .map((r) => ({ key: r.ref, name: r.label || r.id, rows: [r], inner: true }))
+      .map((r) => ({ key: r.ref, name: innerName(r, host?.id), rows: [r], inner: true }))
     : []
   return [...top.values(), ...inner]
 }
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : 'Track')
+
+/** "intro-stage" inside scene "intro" reads "Stage"; a label the agent wrote is kept. */
+export function innerName(r: TlRow, sceneId?: string): string {
+  if (r.label) return r.label
+  const id = sceneId && r.id.startsWith(`${sceneId}-`) && r.id.length > sceneId.length + 1 ? r.id.slice(sceneId.length + 1) : r.id
+  return cap(id.replace(/[-_]+/g, ' ').trim())
+}
+
+/**
+ * How far a drag may move a clip: never before 0 in the film, nor before 0 in its
+ * own file (an element inside a scene that starts at 0 there cannot go earlier).
+ */
+export const moveDelta = (r: TlRow, dx: number) => Math.max(-Math.min(r.start, r.absStart), dx)
+
+/** Open notes in the order the tray and the preview pins number them: by time. */
+export const openNotes = (notes: Note[]) => notes.filter((n) => n.status === 'open').sort((a, b) => a.time - b.time)
+
+const RATIO: Record<Ratio, number> = { '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 }
+
+/** A thumbnail box for the video's ratio whose long side is *side* px. */
+export function thumbBox(ratio: Ratio, side: number): { width: number; height: number } {
+  const a = RATIO[ratio] ?? 16 / 9
+  return a >= 1 ? { width: side, height: Math.round(side / a) } : { width: Math.round(side * a), height: side }
+}
 
 /** A film time as the row's own file counts it (HyperFrames edits take file-local times). */
 export const localTime = (row: TlRow, abs: number) => round(row.start + (abs - row.absStart))

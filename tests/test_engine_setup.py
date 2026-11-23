@@ -161,3 +161,95 @@ def test_status_lists_every_row(ctx, monkeypatch) -> None:
     ]
     assert body["ready"] is False
     assert body["rows"][0]["actions"] == ["install"]
+
+
+def test_web_urls_skip_hidden_folders_and_outputs(tmp_path: Path) -> None:
+    web = '<img src="https://e.com/a.png">'
+    for rel in (".undo/index.html", "renders/001-frames/x.html", "snapshots/s/x.html", "jobs/x.html",
+                "compositions/.old.html", "assets/.cache/y.css"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(web, encoding="utf-8")
+    (tmp_path / "index.html").write_text("<div></div>", encoding="utf-8")
+    assert hf_runner.web_urls(tmp_path) == []
+    (tmp_path / "compositions" / "intro.html").write_text(web, encoding="utf-8")
+    assert hf_runner.web_urls(tmp_path) == ["compositions/intro.html"]
+
+
+@pytest.fixture
+def plain_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+
+    monkeypatch.setattr(_host, "sandboxed_spawn_argv", lambda argv, mode, **kw: (argv, kw.get("env") or {}, None))
+    monkeypatch.setattr(_host, "popen_limited", lambda argv, **kw: subprocess.Popen(argv, **kw))
+
+
+@pytest.mark.skipif(not Path("/bin/sleep").exists(), reason="needs /bin/sleep")
+def test_a_run_past_its_time_limit_says_so(plain_spawn: None, tmp_path: Path) -> None:
+    with pytest.raises(procs.TimedOut) as info:
+        procs.run("t", ["/bin/sleep", "5"], cwd=tmp_path, env={}, timeout=0.3)
+    assert info.value.seconds == 0.3 and "0.3 s limit" in str(info.value)
+    assert isinstance(info.value, OSError)  # callers that treat a failed spawn as "missing" still do
+
+
+def test_engine_timeouts_become_a_plain_refusal(ctx, monkeypatch: pytest.MonkeyPatch) -> None:
+    _host.bind(ctx)
+    entry = hf_runner.paths.hyperframes_entry()
+    entry.parent.mkdir(parents=True)
+    entry.write_text("", encoding="utf-8")
+
+    def slow(*a, **k):
+        raise procs.TimedOut(300)
+
+    monkeypatch.setattr(procs, "run", slow)
+    with pytest.raises(hf_runner.Refusal, match="HyperFrames check took longer than its 5 min limit"):
+        hf_runner.run(hf_runner.Tools(node=Path("node")), ["check", "x"], key="k", cwd=ctx.data_dir)
+
+
+def test_startup_clears_old_runs_but_not_live_ones(tmp_path: Path) -> None:
+    runs = tmp_path / "runs"
+    for name in ("abc123", "npm", "voice-1"):
+        (runs / name / "deep").mkdir(parents=True)
+    live = procs.Run(proc=None, tmpdir=runs / "abc123")  # type: ignore[arg-type]
+    procs._live["test-live"] = live
+    try:
+        assert procs.sweep_runs(runs, tmp_path / "engine" / "hyperframes.mjs") == 2
+    finally:
+        procs._live.pop("test-live", None)
+    assert sorted(p.name for p in runs.iterdir()) == ["abc123"]
+    assert procs.sweep_runs(runs) == 1 and list(runs.iterdir()) == []
+
+
+@pytest.mark.skipif(not __import__("shutil").which("ffmpeg"), reason="needs ffmpeg")
+def test_snapshot_previews_are_small_jpegs(ctx, plain_spawn: None, tmp_path: Path) -> None:
+    import shutil
+    import subprocess
+
+    from backend import project_jobs
+
+    _host.bind(ctx)
+    ff = Path(shutil.which("ffmpeg") or "")
+    project = tmp_path / "p"
+    out = project / "snapshots" / "snapshot-0001"
+    out.mkdir(parents=True)
+    subprocess.run([str(ff), "-v", "error", "-f", "lavfi", "-i", "color=red:s=1920x1080", "-frames:v", "1",
+                    str(out / "frame-00-at-1s.png")], check=True)
+    frames = [{"file": "snapshots/snapshot-0001/frame-00-at-1s.png", "time": 1}]
+    project_jobs._previews(hf_runner.Tools(node=Path("node"), ffmpeg=ff), project, frames, out, "k")
+    assert frames[0]["preview"] == "snapshots/snapshot-0001/preview/frame-00-at-1s.jpg"
+    assert (project / frames[0]["preview"]).read_bytes()[:3] == b"\xff\xd8\xff"
+
+
+def test_a_long_json_answer_comes_back_whole(plain_spawn: None, tmp_path: Path) -> None:
+    """A ``--json`` answer of many lines (a long timeline) must not lose its start."""
+    import json
+    import sys
+
+    from backend import timeline
+
+    doc = {"timeline": {"tracks": [{"rows": [{"id": f"r{i}", "laneError": None} for i in range(300)]}]}}
+    script = tmp_path / "say.py"
+    script.write_text(f"import json; print(json.dumps({doc!r}, indent=2))", encoding="utf-8")
+    code, text = procs.run("j", [sys.executable, str(script)], cwd=tmp_path, env={})
+    assert code == 0 and text.count("\n") > 400
+    assert len(timeline._json(text)["timeline"]["tracks"][0]["rows"]) == 300
+    assert json.loads(text) == json.loads(json.dumps(doc))

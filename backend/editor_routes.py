@@ -15,7 +15,7 @@ from typing import Any, Awaitable, Callable
 
 from aiohttp import web
 
-from . import _host, editor, hf_runner, job_files, paths, project_jobs, projects, safe_path, timeline
+from . import _host, editor, hf_runner, job_files, paths, project_files, project_jobs, projects, safe_path, timeline
 
 NO_STORE = "no-store"
 #: Served HTML and SVG are agent-written documents. Script may run (the composition
@@ -92,9 +92,20 @@ async def _do(request: Any, ctx: Any, operation: str | None, work: Work) -> web.
         if operation:
             _host.audit(operation, "error", resources=project.name, error=str(exc))
         return _refuse(str(exc), 400, "refused")
+    except FileNotFoundError:
+        return _fail(operation, project, "A project file is missing; it may have been moved or deleted", 404,
+                     "missing")
+    except OSError:
+        return _fail(operation, project, "A project file is busy or could not be written; try again", 409, "busy")
     if operation:
         _host.audit(operation, "ok", resources=project.name)
     return web.json_response(_clean(answer))
+
+
+def _fail(operation: str | None, project: Any, message: str, status: int, code: str) -> web.Response:
+    if operation:
+        _host.audit(operation, "error", resources=project.name, error=message)
+    return _refuse(message, status, code)
 
 
 # ── preview files and the player ────────────────────────────────────────────
@@ -185,7 +196,7 @@ async def post_undo(request: Any, ctx: Any) -> web.Response:
 
 
 async def get_notes(request: Any, ctx: Any) -> web.Response:
-    return await _do(request, ctx, None, lambda p: {"notes": projects.notes(p)})
+    return await _do(request, ctx, None, lambda p: {"notes": editor.notes(p)})
 
 
 async def post_note(request: Any, ctx: Any) -> web.Response:
@@ -259,6 +270,78 @@ async def reveal_render(request: Any, ctx: Any) -> web.Response:
     return await _do(request, ctx, "editor_reveal", work)
 
 
+# ── files panel ─────────────────────────────────────────────────────────────
+
+UPLOAD_CHUNK = 1 << 20
+
+
+class _TooBig(Exception):
+    pass
+
+
+async def get_files(request: Any, ctx: Any) -> web.Response:
+    return await _do(request, ctx, None, project_files.listing)
+
+
+async def post_files(request: Any, ctx: Any) -> web.Response:
+    """``POST /projects/{id}/files``: multipart ``file`` (one or more), optional ``folder`` (``assets/...``).
+
+    Each file is streamed to a hidden part file, then renamed into place, so a cut-off
+    upload leaves nothing behind. Answers ``{added: [entry]}``.
+    """
+    _host.bind(ctx)
+    if (denied := await _host.require_owner(ctx, request, "editor_file_add")) is not None:
+        return denied
+    try:
+        project = safe_path.project_dir(paths.projects_dir(), request.match_info.get("project_id", ""))
+    except safe_path.PathRefused as exc:
+        return _refuse(str(exc), 404, "no_project")
+    if not str(getattr(request, "content_type", "") or "").startswith("multipart/"):
+        return _refuse("Send the files as a multipart form", 400, "no_file")
+    added: list[dict[str, Any]] = []
+    folder_rel = "assets"
+    part_path = None
+    try:
+        reader = await request.multipart()
+        while (part := await reader.next()) is not None:
+            if getattr(part, "name", "") == "folder":
+                folder_rel = (await part.text()).strip() or "assets"
+                continue
+            if getattr(part, "name", "") != "file":
+                continue
+            name = project_files.safe_name(str(part.filename or ""))
+            folder = await asyncio.to_thread(project_files.folder_for, project, folder_rel)
+            part_path = project_files.part_file(folder)
+            size = 0
+            with part_path.open("wb") as fh:
+                while chunk := await part.read_chunk(UPLOAD_CHUNK):
+                    size += len(chunk)
+                    if size > project_files.MAX_UPLOAD:
+                        raise _TooBig
+                    fh.write(chunk)
+            added.append(await asyncio.to_thread(project_files.finish, project, part_path, folder, name))
+            part_path = None
+    except _TooBig:
+        return _fail("editor_file_add", project, "That file is over 1 GB", 413, "too_big")
+    except (ValueError, safe_path.PathRefused) as exc:
+        return _fail("editor_file_add", project, str(exc), 400, "bad_file")
+    except OSError:
+        return _fail("editor_file_add", project, "The file could not be saved; try again", 409, "busy")
+    finally:
+        if part_path is not None:
+            part_path.unlink(missing_ok=True)
+    if not added:
+        return _refuse("Send at least one file in a form field named file", 400, "no_file")
+    _host.audit("editor_file_add", "ok", resources=project.name)
+    return web.json_response(_clean({"added": added}), status=201)
+
+
+async def remove_file(request: Any, ctx: Any) -> web.Response:
+    body = await _body(request)
+    return await _do(request, ctx, "editor_file_remove",
+                     lambda p: {"removed": project_files.remove(p, str(body.get("path") or ""))})
+
+
 def _file_paths() -> list[str]:
     return ["/projects/{project_id}/files/" + "/".join(f"{{p{i}}}" for i in range(1, d + 1))
             for d in range(1, editor.MAX_DEPTH + 1)]
@@ -283,4 +366,7 @@ ROUTES: tuple[tuple[str, str, _Handler], ...] = (
     ("POST", "/projects/{project_id}/render", post_render),
     ("GET", "/projects/{project_id}/renders", get_renders),
     ("POST", "/projects/{project_id}/renders/{n}/reveal", reveal_render),
+    ("GET", "/projects/{project_id}/files", get_files),
+    ("POST", "/projects/{project_id}/files", post_files),
+    ("POST", "/projects/{project_id}/files/remove", remove_file),
 )

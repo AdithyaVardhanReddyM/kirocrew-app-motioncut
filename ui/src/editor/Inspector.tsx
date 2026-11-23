@@ -24,18 +24,26 @@ export function textSpots(source: string): TextSpot[] {
   return out.slice(0, 8)
 }
 
+/** A timing change, for the clip it was typed on (not whatever is selected when it lands). */
+export type TimingChange = { ref: string; start?: number; duration?: number }
+
 /**
  * The inspector. Element: the selected clip's words (text-only elements) and its
  * start and length, written through the timeline route. Video: the style's
  * variables, changed in one place for the whole video.
  */
-export function Inspector({ row, texts, variables, onTiming, onText, onVariables, onAsk }: {
+export function Inspector({ row, texts, textsFile, variables, focus, onTiming, onText, onVariables, onAsk }: {
   row: TlRow | null
+  /** The element picked on the video: its text field is outlined and scrolled to. */
+  focus?: string
   texts: TextSpot[]
+  /** The scene file `texts` were read from; text edits go to it. */
+  textsFile: string
   variables: Variable[]
-  onTiming: (change: { start?: number; duration?: number }) => void
-  onText: (id: string, text: string) => void
-  onVariables: (values: Record<string, Variable['default']>) => void
+  onTiming: (change: TimingChange) => void
+  onText: (file: string, id: string, text: string) => void
+  /** Resolves false when the write was refused, so the typed values are dropped. */
+  onVariables: (values: Record<string, Variable['default']>) => Promise<boolean>
   onAsk: () => void
 }) {
   const [tab, setTab] = useState<Tab>('element')
@@ -46,7 +54,7 @@ export function Inspector({ row, texts, variables, onTiming, onText, onVariables
         { value: 'video', label: 'Video' },
       ]} />
       {tab === 'element'
-        ? <ElementTab row={row} texts={texts} onTiming={onTiming} onText={onText} onAsk={onAsk} onMotion={() => setTab('video')} />
+        ? <ElementTab row={row} texts={texts} textsFile={textsFile} focus={focus} onTiming={onTiming} onText={onText} onAsk={onAsk} onMotion={() => setTab('video')} />
         : <VideoTab variables={variables} onVariables={onVariables} />}
     </Panel>
   )
@@ -54,21 +62,23 @@ export function Inspector({ row, texts, variables, onTiming, onText, onVariables
 
 const short = (id: string) => (id.length > 18 ? `${id.slice(0, 17)}…` : id)
 
-function ElementTab({ row, texts, onTiming, onText, onAsk, onMotion }: {
+function ElementTab({ row, texts, textsFile, focus, onTiming, onText, onAsk, onMotion }: {
   row: TlRow | null
   texts: TextSpot[]
-  onTiming: (change: { start?: number; duration?: number }) => void
-  onText: (id: string, text: string) => void
+  focus?: string
+  textsFile: string
+  onTiming: (change: TimingChange) => void
+  onText: (file: string, id: string, text: string) => void
   onAsk: () => void
   onMotion: () => void
 }) {
-  if (!row) return <p className="status-line">Pick a scene or a clip on the timeline.</p>
+  if (!row) return <p className="status-line">Click something in the video, a scene, or a clip on the timeline.</p>
   return (
     <>
       <div className="grp">
         <span className="label">Text</span>
         {texts.length
-          ? texts.map((t) => <TextSpotField key={`${row.ref}-${t.id}`} spot={t} onText={onText} />)
+          ? texts.map((t) => <TextSpotField key={`${textsFile}#${t.id}`} spot={t} focus={t.id === focus} onText={(id, text) => onText(textsFile, id, text)} />)
           : (
             <div className="hint">
               <p>These words come from the scene's script.</p>
@@ -79,8 +89,11 @@ function ElementTab({ row, texts, onTiming, onText, onAsk, onMotion }: {
       <div className="grp">
         <span className="label">Timing</span>
         <div className="timing">
-          <NumberField label="Start" unit="s" value={row.start} min={0} onCommit={(v) => onTiming({ start: v })} />
-          <NumberField label="Length" unit="s" value={row.duration} min={0.1} onCommit={(v) => onTiming({ duration: v })} />
+          {/* Keyed by clip: a value typed on one clip is committed to that clip, even if another is picked first. */}
+          <NumberField key={`${row.ref}-start`} label="Start" unit="s" value={row.start} min={0}
+            onCommit={(v) => onTiming({ ref: row.ref, start: v })} />
+          <NumberField key={`${row.ref}-length`} label="Length" unit="s" value={row.duration} min={0.1}
+            onCommit={(v) => onTiming({ ref: row.ref, duration: v })} />
           <button type="button" className="field link" onClick={onMotion}><span>Ease</span>Motion</button>
         </div>
         <p className="faint micro">{row.file === 'index.html' ? 'Film time' : `Inside ${row.file.replace(/^compositions\//, '')}`}</p>
@@ -89,11 +102,13 @@ function ElementTab({ row, texts, onTiming, onText, onAsk, onMotion }: {
   )
 }
 
-function TextSpotField({ spot, onText }: { spot: TextSpot; onText: (id: string, text: string) => void }) {
+function TextSpotField({ spot, focus, onText }: { spot: TextSpot; focus?: boolean; onText: (id: string, text: string) => void }) {
   const [v, setV] = useState(spot.text)
+  const box = useRef<HTMLLabelElement>(null)
   useEffect(() => setV(spot.text), [spot.text])
+  useEffect(() => { if (focus) box.current?.scrollIntoView({ block: 'nearest' }) }, [focus])
   return (
-    <label className="tspot">
+    <label ref={box} className={`tspot${focus ? ' focus' : ''}`}>
       <span className="faint micro mono">#{spot.id}</span>
       <textarea className="field" rows={v.length > 40 ? 2 : 1} value={v} onChange={(e) => setV(e.target.value)}
         onBlur={() => v.trim() && v !== spot.text && onText(spot.id, v.trim())}
@@ -102,7 +117,11 @@ function TextSpotField({ spot, onText }: { spot: TextSpot; onText: (id: string, 
   )
 }
 
-/** A number that commits on Enter or blur, not per keystroke (each commit is one edit). */
+/**
+ * A number that commits on Enter or blur, not per keystroke (each commit is one
+ * edit). A value still being typed when the field goes away (another clip picked)
+ * is committed too, through the `onCommit` of the clip it was typed on.
+ */
 function NumberField({ label, unit, value, min, step = 0.1, onCommit }: {
   label: string
   unit?: string
@@ -112,18 +131,32 @@ function NumberField({ label, unit, value, min, step = 0.1, onCommit }: {
   onCommit: (v: number) => void
 }) {
   const [v, setV] = useState(String(round(value)))
-  useEffect(() => setV(String(round(value))), [value])
-  const commit = () => {
-    const n = Number(v)
-    if (Number.isFinite(n) && n !== round(value) && (min === undefined || n >= min)) onCommit(round(n))
-    else setV(String(round(value)))
+  const typed = useRef<string | null>(null)
+  const last = useRef({ value, min, onCommit })
+  last.current = { value, min, onCommit }
+  useEffect(() => { if (typed.current === null) setV(String(round(value))) }, [value])
+  /** Commit what was typed, if it is a new valid number; true if it was. */
+  const flush = () => {
+    const text = typed.current
+    typed.current = null
+    if (text === null) return false
+    const { value: was, min: lo, onCommit: commit } = last.current
+    const n = Number(text)
+    if (text.trim() === '' || !Number.isFinite(n) || round(n) === round(was) || (lo !== undefined && n < lo)) return false
+    commit(round(n))
+    return true
   }
+  useEffect(() => () => { flush() }, [])
   return (
     <label className="field num">
       <span>{label}</span>
       <input type="number" inputMode="decimal" value={v} step={step} min={min} aria-label={label}
-        onChange={(e) => setV(e.target.value)} onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+        onChange={(e) => { typed.current = e.target.value; setV(e.target.value) }}
+        onBlur={() => { if (!flush()) setV(String(round(value))) }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') { typed.current = null; setV(String(round(value))); e.currentTarget.blur() }
+        }} />
       {unit && <i>{unit}</i>}
     </label>
   )
@@ -132,7 +165,7 @@ function NumberField({ label, unit, value, min, step = 0.1, onCommit }: {
 /** Variables by group. Changes wait 450 ms, so a colour drag is one write. */
 function VideoTab({ variables, onVariables }: {
   variables: Variable[]
-  onVariables: (values: Record<string, Variable['default']>) => void
+  onVariables: (values: Record<string, Variable['default']>) => Promise<boolean>
 }) {
   const [draft, setDraft] = useState<Record<string, Variable['default']>>({})
   const timer = useRef(0)
@@ -148,7 +181,10 @@ function VideoTab({ variables, onVariables }: {
     timer.current = window.setTimeout(() => {
       const values = pending.current
       pending.current = {}
-      onVariables(values)
+      void onVariables(values).then((ok) => {
+        // Refused (a bad colour, say): show what is saved again, unless typed over since.
+        if (!ok) setDraft((d) => Object.fromEntries(Object.entries(d).filter(([k]) => k in pending.current || !(k in values))))
+      })
     }, 450)
   }
   if (!variables.length) return <p className="status-line">This video has no style variables yet.</p>

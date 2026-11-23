@@ -40,6 +40,9 @@ export interface ProjectSummary {
   lastRender: string
   poster?: string
   art?: ArtKey
+  /** Tied to a chat already (its Video tab shows it). */
+  linked?: boolean
+  updatedAt?: string
 }
 
 export interface StyleSummary {
@@ -116,6 +119,10 @@ export interface Note {
   /** Percent of the frame. */
   spot: { x: number; y: number }
   circle: { x: number; y: number; r: number } | null
+  /** A Draw mark, points in percent of the frame. */
+  stroke?: [number, number][] | null
+  /** The element the note is on (`#id`), when the editor could tell. */
+  target?: string | null
   text: string
   /** Project path of the still, once taken. */
   still: string | null
@@ -194,6 +201,8 @@ export interface VoiceSettingsRead {
   /** Whether a key is saved. The key itself never comes back. */
   elevenlabs: { hasKey: boolean; canSave: boolean; reason: string }
   musicNote: string
+  /** The saved music folder is not on this Mac right now (kept, not cleared). */
+  musicFolderMissing?: boolean
 }
 
 export interface Voice {
@@ -255,4 +264,21 @@ export interface DraftView {
   compareJob: DraftJob | null
   compare: string[]
   changed: number
+}
+
+/** One file in the editor's Files panel (`GET /projects/{id}/files`). */
+export interface ProjectFile {
+  /** Project-relative, like `assets/logo.svg`. */
+  path: string
+  name: string
+  kind: 'image' | 'video' | 'audio' | 'font' | 'scene' | 'script' | 'data' | 'style' | 'text' | 'captions' | 'file'
+  size: number
+  /** Unix seconds. */
+  modified: number
+}
+
+export interface ProjectFiles {
+  folders: string[]
+  files: ProjectFile[]
+  upload: { maxBytes: number; types: string[] }
 }
