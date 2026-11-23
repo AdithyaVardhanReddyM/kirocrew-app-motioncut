@@ -132,7 +132,6 @@
 .mc .start .ic { width: 32px; height: 32px; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--sunk); color: var(--ink-2); }
 .mc .start .go { position: absolute; top: 16px; right: 14px; color: var(--ink-3); transition: transform var(--dur) ease, color var(--dur) ease; }
 .mc .start button:hover .go { transform: translateX(2px); color: var(--ink); }
-.mc .start button:first-child .ic { background: var(--lilac); color: var(--lilac-ink); }
 
 .mc .sec-head { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; min-height: 32px; }
 .mc .sec-head .h2 { font-size: calc(var(--t-h2) + 2px); }
