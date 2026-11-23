@@ -632,17 +632,16 @@ var MODES = {
 	mark(ctx, w, h, _t, _e, C) {
 		const { pitch: P, square: S } = PIXELS.mark;
 		const cols = Math.floor(w / P), rows = Math.floor(h / P);
+		const ox = Math.floor((w - (cols * P - (P - S))) / 2), oy = Math.floor((h - (rows * P - (P - S))) / 2);
+		const th = Math.max(3, rows - 4 | 1), tw = (th + 1) / 2;
+		const ty = Math.floor((rows - th) / 2), tx = Math.floor((cols - tw) / 2) + (tw > 2 ? 1 : 0);
 		ctx.clearRect(0, 0, w, h);
 		for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-			if ((i === 0 || i === cols - 1) && (j === 0 || j === rows - 1)) continue;
-			const cx = (i + .5) / cols - .5, cy = (j + .5) / rows - .5;
-			if (cx > -.12 && cx < .16 && Math.abs(cy) < .2 - (cx + .12) * .7) {
-				ctx.fillStyle = C.accent;
-				ctx.fillRect(i * P, j * P, S, S);
-				continue;
-			}
-			ctx.fillStyle = .2 + .6 * (i / cols * .5 + (1 - j / rows) * .5) > bay(i, j) ? C.pale : C.faint;
-			ctx.fillRect(i * P, j * P, S, S);
+			const edgeI = i === 0 || i === cols - 1, edgeJ = j === 0 || j === rows - 1;
+			if (edgeI && edgeJ) continue;
+			const k = j - ty;
+			ctx.fillStyle = k >= 0 && k < th && i >= tx && i < tx + Math.min(k, th - 1 - k) + 1 ? C.accent : edgeI || edgeJ ? C.pale : C.faint;
+			ctx.fillRect(ox + i * P, oy + j * P, S, S);
 		}
 	},
 	skel(ctx, w, h, _t, _e, C) {

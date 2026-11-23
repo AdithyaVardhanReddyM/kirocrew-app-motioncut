@@ -101,19 +101,23 @@ const MODES: Record<PxMode, (ctx: Ctx, w: number, h: number, t: number, e: Entry
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++)
       if (smooth(0.15, 1, i / cols) * 0.55 * (0.7 + 0.3 * Math.sin(j * 0.9 + i * 0.13)) > bay(i, j)) ctx.fillRect(i * P, j * P, S, S)
   },
-  /* Empty-state mark: a pixel film frame with a play shape. Still. */
+  /* Empty-state mark: a pixel screen (pale frame with cut corners, faint inside) with a play
+     triangle built cell by cell, so it stays crisp at any size. Still. */
   mark(ctx, w, h, _t, _e, C) {
     const { pitch: P, square: S } = PIXELS.mark
     const cols = Math.floor(w / P), rows = Math.floor(h / P)
+    const ox = Math.floor((w - (cols * P - (P - S))) / 2), oy = Math.floor((h - (rows * P - (P - S))) / 2)
+    // Odd triangle height, rows - 4 at most; each row k is min(k, th - 1 - k) + 1 cells wide.
+    const th = Math.max(3, (rows - 4) | 1), tw = (th + 1) / 2
+    const ty = Math.floor((rows - th) / 2), tx = Math.floor((cols - tw) / 2) + (tw > 2 ? 1 : 0)
     ctx.clearRect(0, 0, w, h)
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-      if ((i === 0 || i === cols - 1) && (j === 0 || j === rows - 1)) continue
-      const cx = (i + 0.5) / cols - 0.5, cy = (j + 0.5) / rows - 0.5
-      const inTri = cx > -0.12 && cx < 0.16 && Math.abs(cy) < 0.2 - (cx + 0.12) * 0.7
-      if (inTri) { ctx.fillStyle = C.accent; ctx.fillRect(i * P, j * P, S, S); continue }
-      const dens = 0.2 + 0.6 * ((i / cols) * 0.5 + (1 - j / rows) * 0.5)
-      ctx.fillStyle = dens > bay(i, j) ? C.pale : C.faint
-      ctx.fillRect(i * P, j * P, S, S)
+      const edgeI = i === 0 || i === cols - 1, edgeJ = j === 0 || j === rows - 1
+      if (edgeI && edgeJ) continue
+      const k = j - ty
+      const inTri = k >= 0 && k < th && i >= tx && i < tx + Math.min(k, th - 1 - k) + 1
+      ctx.fillStyle = inTri ? C.accent : edgeI || edgeJ ? C.pale : C.faint
+      ctx.fillRect(ox + i * P, oy + j * P, S, S)
     }
   },
   /* Skeleton poster: very faint still cells. Loading has no motion of its own. */
