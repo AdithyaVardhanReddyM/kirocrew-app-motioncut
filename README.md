@@ -10,11 +10,6 @@ video in chat, watch it get built, fix it by hand, and render an MP4 on your own
 machine. It runs on [HyperFrames](https://github.com/heygen-com/hyperframes)
 (Apache 2.0).
 
-**Status: early, not tested end to end yet.** Every screen is built and talks
-to the app's backend, and the backend and agents have unit tests. But no one has
-installed the app in Kiro Crew and made a video from start to finish yet. Read
-[What is not tested yet](#what-is-not-tested-yet) before you install it.
-
 ## What it is
 
 When you turn the app on, you get:
@@ -83,13 +78,12 @@ your video, change what you like, and save it as your own style.
 
 ## Watch it
 
-There's no walkthrough recording yet. It will be made from a real install once
-the app has been tested end to end.
+There's no walkthrough recording yet.
 
 ## Install
 
 1. In Kiro Crew, open **App Store** and find **Motioncut**. It isn't listed
-   yet; the listing will be requested after owner testing.
+   yet.
 2. Click **Install**.
 3. When Kiro Crew asks, **trust** the app. Motioncut has a Python backend, so
    it can't run until you trust it. Without trust you'll see
@@ -190,27 +184,6 @@ this is the case.
 Uninstalling also keeps the `data/` folder by default, so your projects are
 still there if you reinstall. Delete that folder to remove everything.
 
-## What is not tested yet
-
-- **The whole app inside Kiro Crew.** No one has installed it from a clone,
-  trusted it and made a video from start to finish. The screenshots above come
-  from a local test page that runs the real screens on sample data, and the
-  editor and Video tab previews in them play a real HyperFrames video.
-- **The Video tab in a live chat**, including **Show here**.
-- **Settings and Learn a style against a live install.** Each screen follows
-  its backend route contract and the routes have tests, but nothing has run
-  together yet.
-- **Windows and Linux.** They're listed in `app.json`, but only macOS has been
-  tried.
-- **Rendering in CI.** CI runs lint, type checks and unit tests only, and
-  doesn't render a video.
-- **ElevenLabs.** The calls are tested against fake responses only, not the
-  live service.
-- **macOS FFmpeg updates.** The macOS FFmpeg URLs carry no version number. If
-  osxexperts.net ships a new build, the pinned SHA-256 stops matching and the
-  FFmpeg row fails until a new app version comes out. When a system FFmpeg is
-  found, **Use system FFmpeg** is offered first.
-
 ## Troubleshooting / FAQ
 
 - **The page says `app_execution_denied`.** You haven't trusted the app yet.
@@ -224,6 +197,9 @@ still there if you reinstall. Delete that folder to remove everything.
   memory only. Paste it again in **Voice and music**.
 - **The chat keeps asking me to approve tools.** That's expected. Kiro Crew asks
   about every tool call an app makes.
+- **The FFmpeg row fails on macOS after it worked before.** The macOS FFmpeg
+  download has no version number, so a new build from osxexperts.net no longer
+  matches the pinned SHA-256. Pick **Use system FFmpeg**, or update the app.
 
 ## Development
 
